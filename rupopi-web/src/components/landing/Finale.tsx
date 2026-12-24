@@ -28,15 +28,26 @@ export function Finale() {
         // Titik tengah pupil kanan Rupi, dihitung dari layout wajah raksasa
         const pupil = () => ({
           x: face.offsetLeft + face.offsetWidth * (119.5 / 176),
-          y: face.offsetTop + face.offsetHeight * (110 / 154),
-          r: face.offsetWidth * (11 / 176),
+          y: face.offsetTop + face.offsetHeight * (112.9 / 154),
         });
 
+        // Malam tumbuh dari titik tengah pupil, ke mana pun wajahnya bergeser
+        const night = q(".lp-night")[0] as HTMLElement;
+        const lens = { r: 0 };
+        const openNight = () => {
+          const p = pupil();
+          const x = p.x + Number(gsap.getProperty(face, "x"));
+          const y = p.y + Number(gsap.getProperty(face, "y"));
+          night.style.clipPath = `circle(${lens.r}px at ${x}px ${y}px)`;
+        };
+        openNight();
+
         const split = SplitText.create(q(".lp-night h2"), { type: "words,chars" });
-        gsap.set(q(".lp-night"), { autoAlpha: 1 });
+        gsap.set(night, { autoAlpha: 1 });
 
         const tl = gsap.timeline({
           defaults: { ease: "none" },
+          onUpdate: openNight,
           scrollTrigger: {
             trigger: stage,
             start: "top top",
@@ -52,14 +63,23 @@ export function Finale() {
           .to(q(".rupi-star"), { opacity: 1, duration: 0.2 }, 0.1)
           .fromTo(q(".rupi-star"), { scale: 0.2, transformOrigin: "50% 50%" }, { scale: 1, rotation: 90, duration: 0.45, ease: "back.out(2)" }, 0.1)
           .to(q(".rupi-star"), { scale: 0, duration: 0.2, ease: "power2.in" }, 0.55)
+          // Geser dulu sampai matanya di tengah, baru membesar
+          .to(
+            face,
+            {
+              x: () => window.innerWidth / 2 - pupil().x,
+              y: () => window.innerHeight / 2 - pupil().y,
+              duration: 0.5,
+              ease: "power2.inOut",
+            },
+            0.35
+          )
           .to(
             face,
             {
               scale: desktop ? 2.6 : 3,
               transformOrigin: () =>
                 `${pupil().x - face.offsetLeft}px ${pupil().y - face.offsetTop}px`,
-              x: () => window.innerWidth / 2 - pupil().x,
-              y: () => window.innerHeight / 2 - pupil().y,
               duration: 1,
               ease: "power2.in",
             },
@@ -67,11 +87,10 @@ export function Finale() {
           )
           // Pupilnya melebar sampai jadi malam
           .fromTo(
-            q(".lp-night"),
-            { clipPath: () => `circle(0px at ${pupil().x}px ${pupil().y}px)` },
+            lens,
+            { r: 0 },
             {
-              clipPath: () =>
-                `circle(${Math.hypot(window.innerWidth, window.innerHeight) * 0.6}px at ${window.innerWidth / 2}px ${window.innerHeight / 2}px)`,
+              r: () => Math.hypot(stage.offsetWidth, stage.offsetHeight) * 0.62,
               duration: 0.75,
               ease: "power2.in",
             },
@@ -107,7 +126,10 @@ export function Finale() {
           stagger: { each: 0.2, from: "random" },
         });
 
-        return () => split.revert();
+        return () => {
+          split.revert();
+          night.style.clipPath = "";
+        };
       });
     },
     { scope: root }

@@ -1206,4 +1206,14 @@ html::-webkit-scrollbar {
   .lp-feed.is-live .lp-result__pic {
     width: clamp(44px, 8.4svh, 64px);
   }
+
+  /* Bintang menjauh dari judul dan catatan kecil */
+  .lp-star--0 { width: 58px; top: 10%; }
+  .lp-star--1 { top: 21%; }
+  .lp-star--3 { top: 9%; }
+  .lp-star--5 { top: 73%; }
+  .lp-star--6 { width: 46px; top: 15%; }
+  .lp-star--7 { top: 8%; }
+  .lp-star--9 { width: 46px; top: 69%; }
+  .lp-star--10 { top: 76%; }
 }

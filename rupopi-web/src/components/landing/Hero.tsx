@@ -179,8 +179,19 @@ export function Hero() {
             };
           };
 
+          // Lingkaran kuning selalu mengikuti Rupi yang sedang membesar
+          const scene = q(".lp-scene")[0] as HTMLElement;
+          const cover = q(".lp-dive")[0] as HTMLElement;
+          const lens = { r: 0 };
+          const openWallet = () => {
+            const y = target().y + Number(gsap.getProperty(scene, "y"));
+            cover.style.clipPath = `circle(${lens.r}px at 50% ${y}px)`;
+          };
+          openWallet();
+
           const dive = gsap.timeline({
             defaults: { ease: "none" },
+            onUpdate: openWallet,
             scrollTrigger: {
               trigger: scope,
               start: "top top",
@@ -194,7 +205,7 @@ export function Hero() {
             .to(q(".lp-hero__title"), { yPercent: -70, autoAlpha: 0, duration: 0.32, ease: "power1.in" }, 0)
             .to(q(".lp-hero__foot"), { y: 90, autoAlpha: 0, duration: 0.22, ease: "power1.in" }, 0)
             .to(
-              q(".lp-scene"),
+              scene,
               {
                 scale: desktop ? 3.4 : 3,
                 transformOrigin: () => `${target().x}px ${target().y}px`,
@@ -205,11 +216,10 @@ export function Hero() {
               0
             )
             .fromTo(
-              q(".lp-dive"),
-              { clipPath: () => `circle(0px at 50% ${target().y}px)` },
+              lens,
+              { r: 0 },
               {
-                clipPath: () =>
-                  `circle(${Math.hypot(window.innerWidth, window.innerHeight) * 0.62}px at 50% ${window.innerHeight * 0.5}px)`,
+                r: () => Math.hypot(scope.offsetWidth, scope.offsetHeight) * 0.62,
                 duration: 0.62,
                 ease: "power2.in",
               },
@@ -219,6 +229,7 @@ export function Hero() {
           return () => {
             window.removeEventListener("pointermove", onMove);
             split.revert();
+            cover.style.clipPath = "";
             rig.current = null;
           };
         }
