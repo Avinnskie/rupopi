@@ -1133,43 +1133,72 @@ html::-webkit-scrollbar {
     width: 62vw;
   }
 
+  /*
+   * Struk, Rupi, dan daftar kategori berbagi satu ruang di bawah judul: daftar
+   * menempati bekas struk yang sudah ditelan, jadi tidak pernah menimpa judulnya.
+   */
   .lp-feed.is-live {
-    height: 100svh;
-    align-content: start;
-    gap: 14px;
-    padding-top: 84px;
+    height: var(--screen);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    gap: 16px;
+    padding: clamp(56px, 11svh, 84px) var(--gutter) calc(20px + var(--bar));
   }
 
+  /* Satu langkah tampil bergantian, supaya tetap satu baris di layar sempit */
   .lp-feed.is-live .lp-steps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 14px;
     margin-top: 12px;
-    font-size: 15px;
+    font-size: 17px;
+  }
+
+  .lp-feed.is-live .lp-steps li {
+    grid-area: 1 / 1;
   }
 
   .lp-feed.is-live .lp-eater {
-    width: min(72vw, 34svh);
+    grid-area: 2 / 1;
+    align-self: end;
+    width: min(72vw, 46svh - 110px);
   }
 
   .lp-feed.is-live .lp-lane {
-    margin: 0 -20% 0;
+    margin: 0 calc((100% - 100vw) / 2 + var(--gutter));
     padding-top: 6px;
   }
 
+  /* Ukuran em, jadi struknya ikut mengecil di layar pendek */
   .lp-feed.is-live .lp-receipt {
-    width: 72%;
-    padding: 14px 16px 20px;
-    font-size: 13px;
+    width: min(17.8em, 100%);
+    padding: 1.1em 1.2em 1.5em;
+    font-size: clamp(8.5px, 1.75svh, 18px);
+  }
+
+  .lp-feed.is-live .lp-receipt__shop {
+    font-size: 1.3em;
+  }
+
+  .lp-feed.is-live .lp-receipt__line {
+    padding-block: 0.38em;
+  }
+
+  .lp-feed.is-live .lp-receipt ul,
+  .lp-feed.is-live .lp-receipt__total {
+    margin-top: 0.9em;
+  }
+
+  .lp-feed.is-live .lp-receipt__total {
+    padding-top: 0.9em;
+    font-size: 1.2em;
   }
 
   .lp-feed.is-live .lp-results {
-    position: absolute;
-    left: var(--gutter);
-    right: var(--gutter);
-    top: 27svh;
-    width: auto;
-    margin: 0 auto;
-    gap: 12px;
+    grid-area: 2 / 1;
+    align-self: start;
+    margin: 10px auto 0;
+    gap: clamp(6px, 1.6svh, 12px);
+  }
+
+  .lp-feed.is-live .lp-result__pic {
+    width: clamp(44px, 8.4svh, 64px);
   }
 }

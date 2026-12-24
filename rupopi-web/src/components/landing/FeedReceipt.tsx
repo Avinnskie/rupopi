@@ -27,11 +27,23 @@ export function FeedReceipt() {
         const steps = q(".lp-steps li");
 
         root.current!.classList.add("is-live");
-        const step = (i: number) =>
-          gsap.to(steps, { opacity: (n) => (n === i ? 1 : 0.28), duration: 0.25, overwrite: "auto" });
+
+        // Babak dibaca dari posisi gulir, jadi tetap benar saat digulir balik
+        const resting = desktop ? 0.28 : 0;
+        let scene = -1;
+        const sync = (t: number) => {
+          const next = t < 1.2 ? 0 : t < 3.5 ? 1 : 2;
+          rupi.look(0, t < 3.1 ? -1 : 0.4);
+          if (next === scene) return;
+          scene = next;
+          gsap.to(steps, { opacity: (n) => (n === next ? 1 : resting), duration: 0.25, overwrite: "auto" });
+          rupi.mood(next === 2 ? "happy" : "calm");
+        };
+        gsap.set(steps, { opacity: (n) => (n === 0 ? 1 : resting) });
 
         const tl = gsap.timeline({
           defaults: { ease: "power2.inOut" },
+          onUpdate: () => sync(tl.time()),
           scrollTrigger: {
             trigger: root.current,
             start: "top top",
@@ -47,12 +59,8 @@ export function FeedReceipt() {
           { y: () => -lane.offsetHeight - 40, rotation: -9 },
           { y: 0, rotation: 2, duration: 1.1, ease: "power2.out" }
         )
-          .call(() => rupi.look(0, -1), undefined, 0.3)
-          .call(() => rupi.mood("calm"), undefined, 0.3)
-          .call(step, [0], 0.05)
           // Berkas cahaya turun, tiap baris menyala saat terbaca
           .fromTo(q(".lp-beam"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.08 }, 1.2)
-          .call(step, [1], 1.2)
           .fromTo(
             q(".lp-beam"),
             { top: "4%" },
@@ -78,12 +86,9 @@ export function FeedReceipt() {
             },
             2.75
           )
-          .call(() => rupi.look(0, 0.4), undefined, 3.1)
-          .call(() => rupi.mood("happy"), undefined, 3.5)
           .to(q(".lp-eater__body"), { scaleY: 0.86, scaleX: 1.07, duration: 0.14, ease: "power1.out" }, 3.52)
           .to(q(".lp-eater__body"), { scaleY: 1.05, scaleX: 0.97, duration: 0.16 }, 3.68)
           .to(q(".lp-eater__body"), { scaleY: 1, scaleX: 1, duration: 0.3, ease: "elastic.out(1,0.4)" }, 3.84)
-          .call(step, [2], 3.5)
           // Hasilnya keluar per kategori
           .fromTo(
             rows,
