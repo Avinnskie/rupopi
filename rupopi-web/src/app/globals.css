@@ -9,6 +9,7 @@
 /* Variabel next/font dipasang di elemen, bukan di :root, jadi nilainya harus inline. */
 @theme inline {
   --font-sans: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-gabarito), var(--font-plus-jakarta), sans-serif;
 }
 
 /* ---------- Token web app ---------- */
@@ -49,6 +50,40 @@
     }
   }
 }
+
+/* ---------- Token landing page ---------- */
+/*
+ * Semua warna diambil dari badan Rupi (kuning, biru uang kertas, krem, tinta)
+ * ditambah hijau yang hanya dipakai untuk rumput.
+ */
+@theme {
+  --color-rupi: #ffc546;
+  --color-rupi-glow: #ffe3a0;
+  --color-cream: #fbf2e2;
+  --color-night: #29222e;
+  --color-night-soft: #5c5463;
+  --color-sky: #aae8ff;
+  --color-grass: #d4f872;
+  --color-mist: #f7f5f2;
+
+  --breakpoint-tab: 720px;
+  --breakpoint-desk: 900px;
+
+  --spacing-gutter: clamp(20px, 4.4vw, 72px);
+  /*
+   * Tinggi bilah alamat browser di HP. Latar tiap adegan setinggi layar penuh
+   * (h-lvh), sedangkan isinya diberi jarak ini supaya tetap terlihat saat
+   * bilahnya tampil.
+   */
+  --spacing-bar: calc(100lvh - 100svh);
+}
+
+/* ---------- Varian ---------- */
+/* Adegan yang sedang dipegang GSAP. Kelas is-live dipasang oleh komponennya. */
+@custom-variant live (&:where(.is-live, .is-live *));
+
+/* Hanya bila skrip dan gerak memang aktif */
+@custom-variant intro (@media (scripting: enabled) and (prefers-reduced-motion: no-preference));
 
 /* ---------- Utilitas ---------- */
 /* Jarak aman untuk poni dan bilah navigasi HP */

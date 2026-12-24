@@ -1,3 +1,5 @@
+/* Sisa CSS lama. Tiap bagian dihapus begitu komponennya pindah ke Tailwind. */
+@layer components {
 /*
  * Landing page Rupopi.
  * Semua warna diambil dari badan Rupi (kuning, biru uang kertas, krem, tinta)
@@ -1207,4 +1209,5 @@
   .lp-star--7 { top: 8%; }
   .lp-star--9 { width: 46px; top: 69%; }
   .lp-star--10 { top: 76%; }
+}
 }
