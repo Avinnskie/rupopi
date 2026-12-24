@@ -91,7 +91,7 @@ export function WalletsSection({
             <p className="text-xs font-semibold text-[#7B838F]">
               Total Saldo Aktif
             </p>
-            <p className="mt-1.5 text-[28px] font-extrabold tracking-[-0.03em] text-[#111315] tabular-nums-rupopi truncate">
+            <p className="mt-1.5 text-[28px] font-extrabold tracking-[-0.03em] text-[#111315] tabular-nums truncate">
               {areAllWalletBalancesHidden
                 ? "Rp ******"
                 : formatRupiah(totalBalance)}

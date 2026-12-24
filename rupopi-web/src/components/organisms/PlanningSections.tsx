@@ -260,10 +260,10 @@ export function PlanningSections({
                     </div>
 
                     <div className="mt-3 flex items-baseline justify-between gap-2 text-xs">
-                      <span className="text-base font-extrabold text-[#111315] tabular-nums-rupopi">
+                      <span className="text-base font-extrabold text-[#111315] tabular-nums">
                         {formatRupiah(g.currentAmount)}
                       </span>
-                      <span className="font-semibold text-[#7B838F] tabular-nums-rupopi">
+                      <span className="font-semibold text-[#7B838F] tabular-nums">
                         dari {formatRupiah(g.targetAmount)}
                       </span>
                     </div>
@@ -429,7 +429,7 @@ export function PlanningSections({
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between text-xs font-bold tabular-nums-rupopi">
+                    <div className="mt-3 flex items-center justify-between text-xs font-bold tabular-nums">
                       <span className="text-[#111315]">
                         {formatRupiah(spent)}
                       </span>
@@ -534,7 +534,7 @@ export function PlanningSections({
                         <p className="text-[11px] font-semibold text-[#7B838F]">
                           {paid ? "Total terbayar" : "Sisa kewajiban"}
                         </p>
-                        <p className="text-base font-extrabold text-[#111315] tabular-nums-rupopi">
+                        <p className="text-base font-extrabold text-[#111315] tabular-nums">
                           {formatRupiah(paid ? b.amount : rem)}
                         </p>
                       </div>
@@ -639,7 +639,7 @@ export function PlanningSections({
                         <p className="text-[11px] font-semibold text-[#7B838F]">
                           {f.isSettled ? "Total titipan" : "Masih dipegang"}
                         </p>
-                        <p className="text-base font-extrabold text-[#111315] tabular-nums-rupopi">
+                        <p className="text-base font-extrabold text-[#111315] tabular-nums">
                           {formatRupiah(f.isSettled ? f.amount : rem)}
                         </p>
                       </div>

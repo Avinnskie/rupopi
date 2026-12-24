@@ -16,7 +16,7 @@ export function AppEntryTemplate() {
     useFinance();
 
   const content = isInitializing ? (
-    <div className="min-h-[100dvh] rupopi-ambient-bg flex flex-col items-center justify-center p-6 text-center">
+    <div className="min-h-[100dvh] bg-ambient flex flex-col items-center justify-center p-6 text-center">
       <div className="w-16 h-16 rounded-[22px] bg-[#111315] text-[#D4F872] flex items-center justify-center shadow-lg">
         <span className="text-2xl font-extrabold tracking-[-0.04em]">Rp</span>
       </div>
@@ -30,7 +30,7 @@ export function AppEntryTemplate() {
   ) : needsOnboarding ? (
     <OnboardingTemplate />
   ) : isLoading ? (
-    <div className="min-h-[100dvh] rupopi-ambient-bg flex flex-col items-center justify-center p-6 text-center">
+    <div className="min-h-[100dvh] bg-ambient flex flex-col items-center justify-center p-6 text-center">
       <div className="w-14 h-14 rounded-2xl bg-[#111315] text-[#D4F872] flex items-center justify-center">
         <span className="text-xl font-extrabold">Rp</span>
       </div>

@@ -87,7 +87,7 @@ export function PlanningTemplate({
             </p>
             <p
               className={[
-                "mt-0.5 text-[24px] font-extrabold tracking-[-0.03em] tabular-nums-rupopi",
+                "mt-0.5 text-[24px] font-extrabold tracking-[-0.03em] tabular-nums",
                 safeToSpendSummary.isDeficit
                   ? "text-[#DC2626]"
                   : "text-[#111315]",

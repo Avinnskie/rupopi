@@ -59,7 +59,7 @@ export function TransactionRow({
       <div className="text-right shrink-0">
         <p
           className={[
-            "text-[14px] font-extrabold tabular-nums-rupopi",
+            "text-[14px] font-extrabold tabular-nums",
             amountColor,
           ].join(" ")}
         >

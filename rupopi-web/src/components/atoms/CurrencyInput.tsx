@@ -51,7 +51,7 @@ export function CurrencyInput({
             onChange(formatRupiahInputLive(e.target.value, allowNegative))
           }
           placeholder={placeholder}
-          className="w-full bg-transparent text-[15px] font-bold text-[#111315] placeholder:text-[#7B838F]/60 outline-none tabular-nums-rupopi"
+          className="w-full bg-transparent text-[15px] font-bold text-[#111315] placeholder:text-[#7B838F]/60 outline-none tabular-nums"
         />
       </div>
       {errorText && (

@@ -29,7 +29,7 @@ export function SpendingSummaryCard({
         <p className="text-xs font-medium text-[#7B838F]">
           Pengeluaran bulan ini
         </p>
-        <p className="text-[17px] font-extrabold text-[#111315] tracking-[-0.02em] tabular-nums-rupopi truncate">
+        <p className="text-[17px] font-extrabold text-[#111315] tracking-[-0.02em] tabular-nums truncate">
           {formatRupiah(monthlyExpense)}
         </p>
       </div>

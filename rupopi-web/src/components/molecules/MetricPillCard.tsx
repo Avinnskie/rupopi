@@ -37,7 +37,7 @@ export function MetricPillCard({
         )}
       </div>
       <p
-        className="mt-2 text-[17px] font-extrabold tracking-[-0.02em] tabular-nums-rupopi truncate"
+        className="mt-2 text-[17px] font-extrabold tracking-[-0.02em] tabular-nums truncate"
         style={{ color: accentColor }}
       >
         {value}

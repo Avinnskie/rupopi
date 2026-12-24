@@ -36,7 +36,7 @@ export function OnboardingTemplate() {
   };
 
   return (
-    <div className="min-h-[100dvh] rupopi-ambient-bg flex flex-col justify-center px-5 py-8 pt-safe pb-safe">
+    <div className="min-h-[100dvh] bg-ambient flex flex-col justify-center px-5 py-8 pt-safe pb-safe">
       <div className="w-full max-w-[440px] mx-auto space-y-5">
         <div className="text-center">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-[#D4F872] text-[#111315] flex items-center justify-center shadow-sm">

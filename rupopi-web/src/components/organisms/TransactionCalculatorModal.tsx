@@ -195,7 +195,7 @@ export function TransactionCalculatorModal({
           <div className="rounded-2xl bg-[#F5F6F2] px-4 py-3.5 text-right">
             <div className="flex items-center justify-between text-xs font-semibold text-[#7B838F]">
               <span>Nominal</span>
-              <span className="truncate max-w-[220px] tabular-nums-rupopi">
+              <span className="truncate max-w-[220px] tabular-nums">
                 {expression ? formatCalculatorExpression(expression) : "0"}
               </span>
             </div>
@@ -208,7 +208,7 @@ export function TransactionCalculatorModal({
               >
                 <Delete className="w-4 h-4" />
               </button>
-              <p className="text-[28px] font-extrabold tracking-[-0.03em] text-[#111315] tabular-nums-rupopi truncate">
+              <p className="text-[28px] font-extrabold tracking-[-0.03em] text-[#111315] tabular-nums truncate">
                 {formatRupiah(amount)}
               </p>
             </div>

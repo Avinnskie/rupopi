@@ -170,7 +170,7 @@ export function ReceiptReviewView({
               }
               placeholder="0"
               aria-label="Nominal total belanja"
-              className="w-full max-w-[260px] bg-transparent text-center text-[38px] font-extrabold tracking-[-0.03em] text-[#111315] placeholder:text-[#7B838F]/40 outline-none tabular-nums-rupopi"
+              className="w-full max-w-[260px] bg-transparent text-center text-[38px] font-extrabold tracking-[-0.03em] text-[#111315] placeholder:text-[#7B838F]/40 outline-none tabular-nums"
             />
           </div>
           {numericDiscount > 0 && (
@@ -250,7 +250,7 @@ export function ReceiptReviewView({
                   setDiscountText(formatRupiahInputLive(e.target.value))
                 }
                 placeholder="0"
-                className="w-28 bg-transparent text-right text-[13.5px] font-bold text-[#15803D] outline-none tabular-nums-rupopi placeholder:text-[#7B838F]/50"
+                className="w-28 bg-transparent text-right text-[13.5px] font-bold text-[#15803D] outline-none tabular-nums placeholder:text-[#7B838F]/50"
               />
             </div>
           </label>
@@ -353,7 +353,7 @@ export function ReceiptReviewView({
                   <span className="font-semibold text-[#111315] truncate">
                     {item.quantity}x {item.name}
                   </span>
-                  <span className="font-extrabold text-[#111315] tabular-nums-rupopi shrink-0">
+                  <span className="font-extrabold text-[#111315] tabular-nums shrink-0">
                     {formatCompactRupiah(item.price)}
                   </span>
                 </div>

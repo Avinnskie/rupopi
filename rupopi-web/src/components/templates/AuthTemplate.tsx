@@ -61,7 +61,7 @@ export function AuthTemplate() {
   };
 
   return (
-    <div className="min-h-[100dvh] rupopi-ambient-bg flex flex-col justify-center px-5 py-8 pt-safe pb-safe">
+    <div className="min-h-[100dvh] bg-ambient flex flex-col justify-center px-5 py-8 pt-safe pb-safe">
       <div className="w-full max-w-[420px] mx-auto space-y-5">
         {/* Brand Header */}
         <div className="text-center">

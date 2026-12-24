@@ -135,7 +135,7 @@ export function TryFirstSimulatorModal({
               <p className="text-[11px] font-semibold text-[#7B838F]">
                 Sisa Aman hingga {shortDate(safeToSpendSummary.nextAllowanceDate)}
               </p>
-              <p className="text-lg font-extrabold text-[#111315] tabular-nums-rupopi">
+              <p className="text-lg font-extrabold text-[#111315] tabular-nums">
                 {formatRupiah(safeToSpendSummary.safeToSpend)}
               </p>
             </div>

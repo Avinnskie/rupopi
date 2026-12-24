@@ -76,7 +76,7 @@ export function DigitalWalletCard({
         {wallet.isFrozen ? " - Dibekukan" : ""}
       </p>
 
-      <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] tabular-nums-rupopi truncate">
+      <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] tabular-nums truncate">
         {isBalanceHidden ? "Rp ******" : formatRupiah(wallet.balance)}
       </div>
 

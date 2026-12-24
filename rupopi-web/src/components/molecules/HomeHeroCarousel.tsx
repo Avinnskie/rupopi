@@ -305,7 +305,7 @@ export function HomeHeroCarousel({
 
               <div
                 className={[
-                  "mt-2.5 text-[28px] font-extrabold tracking-[-0.03em] tabular-nums-rupopi truncate",
+                  "mt-2.5 text-[28px] font-extrabold tracking-[-0.03em] tabular-nums truncate",
                   safeToSpendSummary.isDeficit
                     ? "text-[#DC2626]"
                     : "text-[#111315]",
@@ -364,7 +364,7 @@ export function HomeHeroCarousel({
                 />
               </div>
 
-              <div className="mt-2.5 text-[27px] font-extrabold tracking-[-0.03em] text-[#111315] tabular-nums-rupopi truncate">
+              <div className="mt-2.5 text-[27px] font-extrabold tracking-[-0.03em] text-[#111315] tabular-nums truncate">
                 {obscureBalance ? "Rp ******" : formatRupiah(totalSavings)}
               </div>
               <p className="text-xs font-semibold text-[#7B838F] truncate">
@@ -453,7 +453,7 @@ export function HomeHeroCarousel({
                 <span className="font-semibold text-[#7B838F]">
                   Budget Terpakai
                 </span>
-                <span className="font-extrabold text-[#111315] tabular-nums-rupopi truncate">
+                <span className="font-extrabold text-[#111315] tabular-nums truncate">
                   {totalBudgetLimit > 0
                     ? obscureBalance
                       ? `${budgetPct}% (Rp ******)`
@@ -489,7 +489,7 @@ export function HomeHeroCarousel({
                 </div>
                 <span
                   className={[
-                    "text-xs font-extrabold tabular-nums-rupopi",
+                    "text-xs font-extrabold tabular-nums",
                     unpaidBills.length === 0
                       ? "text-[#15803D]"
                       : "text-[#111315]",

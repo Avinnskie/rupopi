@@ -203,7 +203,7 @@ export function ReplanRecoveryModal({
               </p>
               <p
                 className={[
-                  "mt-1 text-base font-extrabold tabular-nums-rupopi",
+                  "mt-1 text-base font-extrabold tabular-nums",
                   preview.beforeBalance < 0
                     ? "text-[#DC2626]"
                     : "text-[#111315]",
@@ -230,7 +230,7 @@ export function ReplanRecoveryModal({
               </div>
               <p
                 className={[
-                  "mt-1 text-base font-extrabold tabular-nums-rupopi",
+                  "mt-1 text-base font-extrabold tabular-nums",
                   preview.isRecovered ? "text-[#15803D]" : "text-[#D97706]",
                 ].join(" ")}
               >
@@ -260,7 +260,7 @@ export function ReplanRecoveryModal({
                         <span className="font-bold text-[#111315]">
                           {cat.label}
                         </span>
-                        <span className="font-extrabold text-[#15803D] tabular-nums-rupopi">
+                        <span className="font-extrabold text-[#15803D] tabular-nums">
                           {trim > 0 ? `Hemat ${formatCompactRupiah(trim)}` : `Sisa ${formatCompactRupiah(maxTrim)}`}
                         </span>
                       </div>

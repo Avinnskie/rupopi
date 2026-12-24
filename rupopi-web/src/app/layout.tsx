@@ -48,8 +48,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={plusJakartaSans.variable}>
-      <body className="antialiased selection:bg-[#D4F872] selection:text-[#111315]">
+    <html
+      lang="id"
+      // Bilah gulir hanya disembunyikan di landing page (.lp). Halamannya tetap bisa digulir.
+      className={`${plusJakartaSans.variable} overscroll-y-none bg-canvas font-sans text-ink antialiased [-webkit-tap-highlight-color:transparent] has-[.lp]:[scrollbar-width:none] has-[.lp]:[&::-webkit-scrollbar]:hidden`}
+    >
+      <body className="overscroll-y-none bg-canvas selection:bg-lime-rupopi selection:text-ink">
         {children}
       </body>
     </html>

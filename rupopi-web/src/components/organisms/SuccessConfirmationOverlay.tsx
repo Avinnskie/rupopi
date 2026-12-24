@@ -39,7 +39,7 @@ export function SuccessConfirmationOverlay({
           Berhasil Dicatat
         </p>
 
-        <p className="mt-2 text-[34px] font-extrabold tracking-[-0.03em] tabular-nums-rupopi leading-tight">
+        <p className="mt-2 text-[34px] font-extrabold tracking-[-0.03em] tabular-nums leading-tight">
           {formatRupiah(amount)}
         </p>
 

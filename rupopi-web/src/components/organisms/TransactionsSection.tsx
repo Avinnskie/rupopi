@@ -263,7 +263,7 @@ export function TransactionsSection({
               <p className="text-xs font-semibold text-[#7B838F]">Nominal</p>
               <p
                 className={[
-                  "mt-1 text-[28px] font-extrabold tracking-[-0.03em] tabular-nums-rupopi",
+                  "mt-1 text-[28px] font-extrabold tracking-[-0.03em] tabular-nums",
                   selectedTx.type === "income"
                     ? "text-[#15803D]"
                     : "text-[#111315]",
@@ -331,7 +331,7 @@ export function TransactionsSection({
                       <span className="font-semibold text-[#111315] truncate">
                         {item.quantity}x {item.name}
                       </span>
-                      <span className="font-bold text-[#111315] tabular-nums-rupopi shrink-0">
+                      <span className="font-bold text-[#111315] tabular-nums shrink-0">
                         {formatCompactRupiah(item.price)}
                       </span>
                     </div>

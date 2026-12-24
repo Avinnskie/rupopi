@@ -70,15 +70,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Bilah gulir disembunyikan di landing page. Halamannya tetap bisa digulir. */
-html {
-  scrollbar-width: none;
-}
-
-html::-webkit-scrollbar {
-  display: none;
-}
-
 /* Topeng SplitText diberi ruang supaya ekor huruf g, j, p, y tidak terpotong */
 .lp-line-mask,
 .lp-word-mask {

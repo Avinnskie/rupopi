@@ -87,7 +87,7 @@ export function AppShellTemplate() {
     current.tab !== "scanner" && current.insightTab === null;
 
   return (
-    <div className="min-h-[100dvh] rupopi-ambient-bg">
+    <div className="min-h-[100dvh] bg-ambient">
       <div className="mx-auto max-w-[520px] min-h-[100dvh] pt-safe sm:border-x sm:border-[#E7EAE3]/70 sm:bg-[#F5F6F2]/70 sm:shadow-[0_0_60px_rgba(17,19,21,0.04)]">
         {current.insightTab !== null ? (
           <InsightTemplate

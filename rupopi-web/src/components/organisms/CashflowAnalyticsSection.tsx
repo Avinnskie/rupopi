@@ -189,7 +189,7 @@ export function CashflowAnalyticsSection({
             tone="positive"
           />
         </div>
-        <p className="mt-3 text-[26px] font-extrabold tracking-[-0.03em] text-[#15803D] tabular-nums-rupopi">
+        <p className="mt-3 text-[26px] font-extrabold tracking-[-0.03em] text-[#15803D] tabular-nums">
           {formatRupiah(metrics.voucherSaved)}
         </p>
       </GlassSurface>
@@ -221,7 +221,7 @@ export function CashflowAnalyticsSection({
             <span className="font-extrabold text-[#D4F872]">
               {selectedMonthPoint.label} {selectedMonthPoint.year}
             </span>
-            <div className="flex items-center gap-3 tabular-nums-rupopi">
+            <div className="flex items-center gap-3 tabular-nums">
               <span className="font-bold text-[#86EFAC]">
                 +{formatCompactRupiah(selectedMonthPoint.income)}
               </span>
@@ -301,7 +301,7 @@ export function CashflowAnalyticsSection({
                       </span>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="text-xs font-extrabold text-[#111315] tabular-nums-rupopi">
+                      <span className="text-xs font-extrabold text-[#111315] tabular-nums">
                         {formatRupiah(row.amount)}
                       </span>
                       <span className="ml-1.5 text-[11px] font-bold text-[#7B838F]">

@@ -19,7 +19,7 @@ export function HeroBalanceText({
     return (
       <div
         className={[
-          "text-[31px] sm:text-[34px] font-extrabold tracking-[0.08em] text-[#111315] leading-tight tabular-nums-rupopi",
+          "text-[31px] sm:text-[34px] font-extrabold tracking-[0.08em] text-[#111315] leading-tight tabular-nums",
           className,
         ].join(" ")}
       >
@@ -32,7 +32,7 @@ export function HeroBalanceText({
   return (
     <div
       className={[
-        "text-[31px] sm:text-[34px] font-extrabold tracking-[-0.035em] text-[#111315] leading-tight tabular-nums-rupopi truncate",
+        "text-[31px] sm:text-[34px] font-extrabold tracking-[-0.035em] text-[#111315] leading-tight tabular-nums truncate",
         className,
       ].join(" ")}
     >
