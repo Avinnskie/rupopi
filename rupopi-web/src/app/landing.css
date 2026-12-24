@@ -36,8 +36,7 @@
 
 .lp h1,
 .lp h2,
-.lp h3,
-.lp-try__price {
+.lp h3 {
   font-family: var(--font-gabarito), var(--font-plus-jakarta), sans-serif;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -53,8 +52,7 @@
   text-wrap: pretty;
 }
 
-.lp :where(a, button):focus-visible,
-.lp input[type="range"]:focus-visible {
+.lp :where(a, button):focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 4px;
   border-radius: 999px;
@@ -100,162 +98,6 @@
 .lp-btn--night {
   background: #443a4b;
   color: var(--cream);
-}
-
-/* ---------- Coba dulu ---------- */
-.lp-try {
-  position: relative;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 16svh var(--gutter) 18svh;
-  text-align: center;
-  background: #fff;
-}
-
-.lp-try__rupi {
-  width: min(330px, 62vw);
-  margin: clamp(56px, 9svh, 96px) 0 34px;
-}
-
-.lp-try__rupi svg {
-  display: block;
-  width: 100%;
-}
-
-.lp-try__panel {
-  width: 100%;
-  max-width: 640px;
-}
-
-.lp .lp-try__price {
-  font-size: clamp(2.8rem, 7vw, 5.4rem);
-  font-variant-numeric: tabular-nums;
-}
-
-.lp-slider {
-  position: relative;
-  margin: 38px 0 40px;
-  height: 44px;
-}
-
-.lp-slider__track {
-  position: absolute;
-  inset: 12px 0;
-  border-radius: 999px;
-  background: linear-gradient(var(--rupi), var(--rupi)) 0 0 / var(--fill) 100% no-repeat #f7f5f2;
-}
-
-.lp-slider__track[data-over="true"] {
-  background-image: linear-gradient(#ffb59b, #ffb59b);
-}
-
-.lp-slider__mark {
-  position: absolute;
-  left: var(--safe);
-  top: 44px;
-  padding-top: 8px;
-  translate: -50% 0;
-  font-size: 14px;
-  color: var(--ink-soft);
-}
-
-.lp-slider__mark::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -36px;
-  width: 3px;
-  height: 36px;
-  margin-left: -1.5px;
-  border-radius: 2px;
-  background: var(--ink);
-}
-
-.lp-slider input {
-  appearance: none;
-  background: transparent;
-  position: absolute;
-  inset: 0;
-  width: calc(100% + 44px);
-  margin-left: -22px;
-  height: 44px;
-  cursor: grab;
-}
-
-.lp-slider input:active {
-  cursor: grabbing;
-}
-
-.lp-slider input::-webkit-slider-runnable-track {
-  height: 44px;
-  background: transparent;
-}
-
-.lp-slider input::-moz-range-track {
-  height: 44px;
-  background: transparent;
-}
-
-.lp-slider input::-webkit-slider-thumb {
-  appearance: none;
-  border-radius: 999px;
-  width: 44px;
-  height: 44px;
-  margin-top: 0;
-  border: 9px solid var(--ink);
-  background: #fff;
-  box-shadow: none;
-}
-
-.lp-slider input::-moz-range-thumb {
-  border-radius: 999px;
-  width: 26px;
-  height: 26px;
-  border: 9px solid var(--ink);
-  background: #fff;
-  box-shadow: none;
-}
-
-.lp-try__result {
-  min-height: 5.6rem;
-  margin-top: 64px;
-}
-
-.lp-try__result p:first-child {
-  font-size: clamp(20px, 2.2vw, 28px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.lp-try__result p:first-child[data-over="true"] {
-  color: #b93815;
-}
-
-.lp-try__result p + p {
-  margin-top: 6px;
-  font-size: 17px;
-  color: var(--ink-soft);
-}
-
-.lp-try__presets {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.lp-try__presets button {
-  min-height: 48px;
-  padding: 0 20px;
-  border-radius: 999px;
-  background: #f7f5f2;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
 }
 
 /* ---------- Tim ---------- */
