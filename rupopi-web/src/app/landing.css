@@ -589,7 +589,7 @@ html::-webkit-scrollbar {
 
 .lp .lp-safe__number {
   margin: 28px 0;
-  font-size: clamp(3.3rem, 14.6vw, 15rem);
+  font-size: clamp(2.6rem, 14.6vw, 15rem);
   line-height: 1;
   letter-spacing: -0.045em;
   white-space: nowrap;
@@ -606,10 +606,14 @@ html::-webkit-scrollbar {
 
 .lp-safe__list li {
   display: grid;
-  grid-template-columns: minmax(170px, 1fr) auto;
-  gap: 28px;
+  grid-template-columns: minmax(min(170px, 42vw), 1fr) auto;
+  gap: clamp(16px, 5vw, 28px);
   text-align: left;
   font-variant-numeric: tabular-nums;
+}
+
+.lp-safe__list span:last-child {
+  white-space: nowrap;
 }
 
 .lp-taker {
@@ -1129,8 +1133,9 @@ html::-webkit-scrollbar {
   .lp-cloud--c { left: 3%; top: 53%; }
   .lp-cloud--d { right: -14%; top: 50%; }
 
+  /* Cukup pendek supaya tidak menutupi daftar potongannya */
   .lp-taker {
-    width: 62vw;
+    width: min(62vw, 25svh);
   }
 
   /*
