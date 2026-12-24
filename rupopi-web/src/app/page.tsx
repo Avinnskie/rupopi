@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 
 import { LandingPage } from "@/components/landing/LandingPage";
-import "./landing.css";
 
 const gabarito = localFont({
   src: "./fonts/Gabarito-Variable.woff2",

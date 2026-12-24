@@ -25,7 +25,7 @@ export function LandingPage() {
   );
 
   const press = contextSafe((e: React.PointerEvent, scale: number) => {
-    const btn = (e.target as HTMLElement).closest?.("[data-press], .lp-btn, .lp-try__presets button");
+    const btn = (e.target as HTMLElement).closest?.("[data-press]");
     if (!btn || e.pointerType === "touch") return;
     if (e.relatedTarget instanceof Node && btn.contains(e.relatedTarget)) return;
     gsap.to(btn, { scale, duration: 0.45, ease: "back.out(2.6)", overwrite: "auto" });

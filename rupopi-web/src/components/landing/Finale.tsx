@@ -6,9 +6,25 @@ import { DOWNLOAD, PLATFORMS } from "./download";
 import { RupiMascot } from "./RupiMascot";
 import { gsap, MEDIA, SplitText, useGSAP } from "./gsap";
 import { createRupiRig } from "./rupiRig";
+import { BUTTON } from "./styles";
 
 const STAR =
   "M50 0C54 30 70 47 100 50C70 54 54 70 50 100C46 70 30 54 0 50C30 47 46 30 50 0Z";
+
+/** Di layar sempit bintangnya menjauh dari judul dan catatan kecil. */
+const STARS = [
+  "left-[8%] top-[16%] w-[74px] max-desk:top-[10%] max-desk:w-[58px]",
+  "left-[21%] top-[30%] w-[26px] max-desk:top-[21%]",
+  "left-[13%] top-[66%] w-10",
+  "left-[32%] top-[14%] w-5 max-desk:top-[9%]",
+  "left-[5%] top-[44%] w-[30px]",
+  "left-[28%] top-[82%] w-[22px] max-desk:top-[73%]",
+  "right-[10%] top-[22%] w-14 max-desk:top-[15%] max-desk:w-[46px]",
+  "right-[26%] top-[13%] w-6 max-desk:top-[8%]",
+  "right-[5%] top-[56%] w-[34px]",
+  "right-[15%] top-[74%] w-[62px] max-desk:top-[69%] max-desk:w-[46px]",
+  "right-[33%] top-[86%] w-[18px] max-desk:top-[76%]",
+];
 
 export function Finale() {
   const root = useRef<HTMLElement>(null);
@@ -113,7 +129,7 @@ export function Finale() {
             { yPercent: 60, autoAlpha: 0, duration: 0.3, stagger: 0.012, ease: "power2.out" },
             1.24
           )
-          .from(q(".lp-night .lp-actions, .lp-night__small"), { y: 30, autoAlpha: 0, duration: 0.3, stagger: 0.08 }, 1.5)
+          .from(q(".lp-actions, .lp-night__small"), { y: 30, autoAlpha: 0, duration: 0.3, stagger: 0.08 }, 1.5)
           .to({}, { duration: 0.35 });
 
         gsap.to(q(".lp-star path"), {
@@ -136,34 +152,44 @@ export function Finale() {
   );
 
   return (
-    <section ref={root} id="download" className="lp-finale" aria-labelledby="finale-title">
-      <div className="lp-eye">
-        <div className="lp-eye__face" aria-hidden>
-          <RupiMascot />
+    <section ref={root} id="download" aria-labelledby="finale-title">
+      <div className="lp-eye relative h-lvh overflow-hidden bg-rupi">
+        {/* Wajah Rupi memenuhi layar: hanya mata dan senyumnya yang terlihat */}
+        <div
+          className="lp-eye__face absolute left-1/2 top-[50svh] -ml-[95vw] -mt-[125.4vw] aspect-[176/154] w-[190vw]"
+          aria-hidden
+        >
+          <RupiMascot className="block w-full" />
         </div>
-        <div className="lp-night">
-          {Array.from({ length: 11 }, (_, i) => (
-            <svg key={i} className={`lp-star lp-star--${i}`} viewBox="0 0 100 100" aria-hidden>
+        <div className="lp-night absolute inset-0 flex flex-col items-center justify-center gap-[38px] bg-night px-gutter pb-[calc(60px+var(--spacing-bar))] pt-20 text-center text-cream">
+          {STARS.map((place) => (
+            <svg key={place} className={`lp-star absolute overflow-visible ${place}`} viewBox="0 0 100 100" aria-hidden>
               <path d={STAR} fill="#FBF2E2" />
             </svg>
           ))}
-          <h2 id="finale-title" tabIndex={-1}>Mulai dari satu struk.</h2>
-          <div className="lp-actions">
+          <h2
+            id="finale-title"
+            tabIndex={-1}
+            className="relative max-w-[8em] text-balance font-display text-[clamp(3.2rem,10vw,10.5rem)] font-extrabold leading-[0.92] tracking-[-0.03em] focus:outline-none"
+          >
+            Mulai dari satu struk.
+          </h2>
+          <div className="lp-actions relative flex flex-wrap justify-center gap-2.5">
             {PLATFORMS.map(({ key, name }) => {
               const url = DOWNLOAD[key];
               if (url === null) return null;
               return url ? (
-                <a key={key} href={url} className="lp-btn lp-btn--rupi">
+                <a key={key} href={url} data-press className={`${BUTTON} bg-rupi text-night`}>
                   Download untuk {name}
                 </a>
               ) : (
-                <span key={key} className="lp-btn lp-btn--night">
+                <span key={key} data-press className={`${BUTTON} bg-[#443a4b] text-cream`}>
                   {name}, segera hadir
                 </span>
               );
             })}
           </div>
-          <p className="lp-night__small">
+          <p className="lp-night__small absolute inset-x-gutter bottom-[calc(max(26px,env(safe-area-inset-bottom,0px))+var(--spacing-bar))] text-pretty text-[15px] text-[#b9adbf]">
             Semua fitur utamanya gratis. Angka di halaman ini hanya contoh.
           </p>
         </div>
