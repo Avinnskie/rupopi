@@ -38,8 +38,7 @@
 .lp h2,
 .lp h3,
 .lp-safe__number,
-.lp-try__price,
-.lp-inside p {
+.lp-try__price {
   font-family: var(--font-gabarito), var(--font-plus-jakarta), sans-serif;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -72,8 +71,7 @@
 }
 
 /* Topeng SplitText diberi ruang supaya ekor huruf g, j, p, y tidak terpotong */
-.lp-line-mask,
-.lp-word-mask {
+.lp-line-mask {
   padding-bottom: 0.2em;
   margin-bottom: -0.2em;
 }
@@ -108,34 +106,6 @@
   background: #443a4b;
   color: var(--cream);
 }
-
-/* ---------- Di dalam dompet ---------- */
-.lp-inside {
-  position: relative;
-  overflow: hidden;
-  padding: 24svh var(--gutter) 30svh;
-  background: var(--rupi);
-}
-
-.lp-inside p {
-  position: relative;
-  max-width: 15.5em;
-  margin: 0 auto;
-  font-size: clamp(2.3rem, 6vw, 6rem);
-  line-height: 1.04;
-}
-
-.lp-float {
-  position: absolute;
-  overflow: visible;
-}
-
-.lp-float--1 { width: clamp(80px, 13vw, 200px); left: -2%; top: 20%; }
-.lp-float--2 { width: clamp(60px, 9vw, 140px); right: 3%; top: 14%; }
-.lp-float--3 { width: clamp(46px, 6vw, 92px); right: 15%; top: 58%; }
-.lp-float--4 { width: clamp(54px, 7vw, 110px); left: 7%; top: 78%; }
-.lp-float--5 { width: clamp(80px, 11vw, 170px); right: -1%; top: 84%; }
-.lp-float--6 { width: clamp(38px, 5vw, 76px); left: 34%; top: 88%; }
 
 /* ---------- Suapkan struk ---------- */
 .lp-feed {
