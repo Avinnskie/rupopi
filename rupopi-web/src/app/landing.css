@@ -78,13 +78,6 @@
   margin-bottom: -0.2em;
 }
 
-/* Konten intro disembunyikan hanya bila skrip dan gerak memang aktif */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .lp [data-intro] {
-    visibility: hidden;
-  }
-}
-
 /* ---------- Tombol ---------- */
 .lp-actions {
   display: flex;
@@ -114,141 +107,6 @@
 .lp-btn--night {
   background: #443a4b;
   color: var(--cream);
-}
-
-/* ---------- Hero ---------- */
-.lp-hero {
-  position: relative;
-  height: var(--screen);
-  min-height: 600px;
-  overflow: hidden;
-  background: var(--sky);
-}
-
-.lp-scene,
-.lp-hero__sky,
-.lp-clouds,
-.lp-dive {
-  position: absolute;
-  inset: 0;
-}
-
-.lp-hero__land {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.lp-cloud {
-  position: absolute;
-  overflow: visible;
-}
-
-.lp-cloud--a { width: clamp(96px, 15vw, 230px); left: 5%; top: 17%; }
-.lp-cloud--b { width: clamp(80px, 11vw, 170px); right: 7%; top: 13%; }
-.lp-cloud--c { width: clamp(64px, 8vw, 120px); left: 23%; top: 37%; }
-.lp-cloud--d { width: clamp(110px, 14vw, 210px); right: 3%; top: 42%; }
-
-.lp-rupi {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--bar) - 1.8svh);
-  margin: 0 auto;
-  width: min(76svh, 58vw);
-  aspect-ratio: 176 / 154;
-}
-
-.lp-rupi__rise {
-  position: relative;
-}
-
-.lp-rupi__btn {
-  display: block;
-  width: 100%;
-  cursor: pointer;
-  border-radius: 24%;
-}
-
-.lp-rupi__btn svg {
-  display: block;
-  width: 100%;
-}
-
-.lp-coins {
-  position: absolute;
-  left: 50%;
-  top: 34%;
-  pointer-events: none;
-}
-
-.lp-coin {
-  position: absolute;
-  left: -24px;
-  top: -24px;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff1cc 0 55%, #ffdf8e 56%);
-  visibility: hidden;
-}
-
-.lp-hero__front {
-  position: absolute;
-  left: -2%;
-  bottom: -1px;
-  width: 104%;
-  height: calc(29svh + var(--bar));
-  pointer-events: none;
-}
-
-/* Tanah di bawah layar, terlihat sesaat ketika kamera mulai mendekat */
-.lp-ground {
-  position: absolute;
-  inset: 100% -5% auto;
-  height: 40svh;
-  background: var(--lime);
-}
-
-.lp-hero__title {
-  position: absolute;
-  inset: 0 0 auto;
-  padding: max(88px, 10.4svh) var(--gutter) 0;
-  text-align: center;
-  pointer-events: none;
-}
-
-.lp .lp-hero__title h1 {
-  font-size: clamp(2.9rem, min(8.6vw, 13svh), 9.2rem);
-  line-height: 0.92;
-}
-
-.lp-hero__foot {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 0 var(--gutter) max(34px, 4.4svh);
-  pointer-events: none;
-}
-
-.lp-hero__foot > * {
-  pointer-events: auto;
-}
-
-.lp-hero__foot p {
-  max-width: 300px;
-  font-size: clamp(16px, 1.2vw, 18px);
-  font-weight: 500;
-  line-height: 1.5;
-}
-
-.lp-dive {
-  background: var(--rupi);
-  clip-path: circle(0px at 50% 60%);
-  pointer-events: none;
 }
 
 /* ---------- Di dalam dompet ---------- */
@@ -1005,48 +863,6 @@
 
 /* ---------- Ponsel kecil ---------- */
 @media (max-width: 899px) {
-  .lp .lp-hero__title h1 {
-    font-size: min(11.4vw, 8.4svh);
-  }
-
-  .lp-rupi {
-    width: min(112vw, 60svh);
-    left: -50vw;
-    right: -50vw;
-    bottom: calc(var(--bar) + 1svh);
-  }
-
-  .lp-hero__front {
-    height: calc(15svh + var(--bar));
-    left: -40%;
-    width: 180%;
-  }
-
-  .lp-hero__foot {
-    inset: 0;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 20px;
-    padding: calc(max(88px, 10.4svh) + min(11.4vw, 8.4svh) * 1.84 + 20px) var(--gutter) 0;
-    text-align: center;
-  }
-
-  .lp-hero__foot p {
-    max-width: 330px;
-  }
-
-  .lp-hero__foot .lp-btn {
-    min-height: 52px;
-    padding: 0 20px;
-    font-size: 16px;
-  }
-
-  .lp-cloud--a { left: -12%; top: 12%; }
-  .lp-cloud--b { right: -8%; top: 8%; }
-  .lp-cloud--c { left: 3%; top: 53%; }
-  .lp-cloud--d { right: -14%; top: 50%; }
-
   /* Cukup pendek supaya tidak menutupi daftar potongannya */
   .lp-taker {
     width: min(62vw, 25svh);

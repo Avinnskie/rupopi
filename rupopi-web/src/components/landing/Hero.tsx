@@ -6,6 +6,7 @@ import { DownloadLink } from "./DownloadLink";
 import { RupiMascot } from "./RupiMascot";
 import { gsap, MEDIA, SplitText, useGSAP } from "./gsap";
 import { createRupiRig, type RupiRig } from "./rupiRig";
+import { BUTTON, LINE_MASK } from "./styles";
 
 const CLOUD =
   "M28 78C10 78 0 66 0 53C0 40 11 31 25 32C28 14 45 2 64 3C82 4 95 15 99 30C104 26 111 24 118 25C133 27 143 39 142 52C141 67 130 78 114 78Z";
@@ -14,12 +15,20 @@ const CLOUD =
 const RIDGE =
   "M-160 740C-90 724 -50 700 0 670C150 580 360 566 560 660C720 734 880 744 1040 690C1220 628 1420 600 1600 676C1680 716 1720 736 1780 760";
 
+/** Posisi awan: di layar sempit digeser keluar supaya tidak menutupi judul. */
+const CLOUDS = {
+  a: "left-[5%] top-[17%] w-[clamp(96px,15vw,230px)] max-desk:left-[-12%] max-desk:top-[12%]",
+  b: "right-[7%] top-[13%] w-[clamp(80px,11vw,170px)] max-desk:right-[-8%] max-desk:top-[8%]",
+  c: "left-[23%] top-[37%] w-[clamp(64px,8vw,120px)] max-desk:left-[3%] max-desk:top-[53%]",
+  d: "right-[3%] top-[42%] w-[clamp(110px,14vw,210px)] max-desk:right-[-14%] max-desk:top-[50%]",
+};
+
 const COINS = Array.from({ length: 12 }, (_, i) => i);
 
 function Scenery() {
   return (
     <svg
-      className="lp-hero__land"
+      className="size-full overflow-visible"
       viewBox="0 0 1600 900"
       preserveAspectRatio="xMidYMax slice"
       aria-hidden
@@ -264,28 +273,31 @@ export function Hero() {
   };
 
   return (
-    <section ref={root} className="lp-hero" aria-labelledby="hero-title">
-      <div className="lp-scene">
-        <div data-intro className="lp-hero__sky">
+    <section ref={root} className="relative h-lvh min-h-[600px] overflow-hidden bg-sky" aria-labelledby="hero-title">
+      <div className="lp-scene absolute inset-0">
+        <div data-intro className="absolute inset-0 intro:invisible">
           <Scenery />
         </div>
 
-        <div className="lp-clouds" aria-hidden>
-          {["a", "b", "c", "d"].map((k) => (
-            <svg key={k} data-intro className={`lp-cloud lp-cloud--${k}`} viewBox="-20 0 182 80">
+        <div className="absolute inset-0" aria-hidden>
+          {Object.entries(CLOUDS).map(([k, place]) => (
+            <svg key={k} data-intro className={`lp-cloud absolute overflow-visible intro:invisible ${place}`} viewBox="-20 0 182 80">
               <path d={CLOUD} fill="#fff" />
             </svg>
           ))}
         </div>
 
-        <div className="lp-rupi">
-          <div data-intro className="lp-rupi__rise">
-            <button type="button" onClick={poke} aria-label="Colek Rupi" className="lp-rupi__btn">
-              <RupiMascot title="Rupi, maskot Rupopi: dompet kuning dengan telinga dari uang kertas" />
+        <div className="lp-rupi absolute inset-x-0 bottom-[calc(var(--spacing-bar)-1.8svh)] mx-auto aspect-[176/154] w-[min(76svh,58vw)] max-desk:inset-x-[-50vw] max-desk:bottom-[calc(var(--spacing-bar)+1svh)] max-desk:w-[min(112vw,60svh)]">
+          <div data-intro className="lp-rupi__rise relative intro:invisible">
+            <button type="button" onClick={poke} aria-label="Colek Rupi" className="block w-full cursor-pointer rounded-[24%]">
+              <RupiMascot className="block w-full" title="Rupi, maskot Rupopi: dompet kuning dengan telinga dari uang kertas" />
             </button>
-            <div className="lp-coins" aria-hidden>
+            <div className="pointer-events-none absolute left-1/2 top-[34%]" aria-hidden>
               {COINS.map((i) => (
-                <span key={i} className="lp-coin" />
+                <span
+                  key={i}
+                  className="lp-coin invisible absolute -left-6 -top-6 size-12 rounded-full bg-[radial-gradient(circle,#fff1cc_0_55%,#ffdf8e_56%)]"
+                />
               ))}
             </div>
           </div>
@@ -293,7 +305,7 @@ export function Hero() {
 
         <svg
           data-intro
-          className="lp-hero__front"
+          className="lp-hero__front pointer-events-none absolute bottom-[-1px] left-[-2%] h-[calc(29svh+var(--spacing-bar))] w-[104%] intro:invisible max-desk:left-[-40%] max-desk:h-[calc(15svh+var(--spacing-bar))] max-desk:w-[180%]"
           viewBox="0 0 1600 260"
           preserveAspectRatio="none"
           aria-hidden
@@ -303,28 +315,40 @@ export function Hero() {
             fill="#D4F872"
           />
         </svg>
-        <div className="lp-ground" aria-hidden />
+        {/* Tanah di bawah layar, terlihat sesaat ketika kamera mulai mendekat */}
+        <div className="absolute inset-x-[-5%] top-full h-[40svh] bg-grass" aria-hidden />
       </div>
 
-      <div className="lp-hero__title">
-        <h1 id="hero-title" data-intro>
+      <div className="lp-hero__title pointer-events-none absolute inset-x-0 top-0 px-gutter pt-[max(88px,10.4svh)] text-center">
+        <h1
+          id="hero-title"
+          data-intro
+          className={`font-display text-[clamp(2.9rem,min(8.6vw,13svh),9.2rem)] font-extrabold leading-[0.92] tracking-[-0.03em] intro:invisible max-desk:text-[min(11.4vw,8.4svh)] ${LINE_MASK}`}
+        >
           Belanja tenang.
           <br />
           Rupi yang hitung.
         </h1>
       </div>
 
-      <div className="lp-hero__foot">
-        <p data-intro>
+      <div className="lp-hero__foot pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-6 px-gutter pb-[max(34px,4.4svh)] max-desk:top-0 max-desk:flex-col max-desk:items-center max-desk:justify-start max-desk:gap-5 max-desk:pb-0 max-desk:pt-[calc(max(88px,10.4svh)+min(11.4vw,8.4svh)*1.84+20px)] max-desk:text-center">
+        <p
+          data-intro
+          className="pointer-events-auto max-w-[300px] text-pretty text-[clamp(16px,1.2vw,18px)] font-medium leading-[1.5] intro:invisible max-desk:max-w-[330px]"
+        >
           Rupopi mencatat pengeluaranmu, mengingat tagihanmu, lalu memberi tahu
           berapa yang aman dibelanjakan hari ini.
         </p>
-        <div data-intro className="lp-actions">
-          <DownloadLink className="lp-btn">Download aplikasinya</DownloadLink>
+        <div data-intro className="pointer-events-auto flex flex-wrap gap-2.5 intro:invisible">
+          <DownloadLink
+            className={`${BUTTON} bg-night text-white max-desk:min-h-13 max-desk:px-5 max-desk:text-[16px]`}
+          >
+            Download aplikasinya
+          </DownloadLink>
         </div>
       </div>
 
-      <div className="lp-dive" aria-hidden />
+      <div className="lp-dive pointer-events-none absolute inset-0 bg-rupi [clip-path:circle(0px_at_50%_60%)]" aria-hidden />
     </section>
   );
 }
