@@ -27,14 +27,14 @@ export const RECEIPT_GROUPS = [
 ] as const;
 
 export const TEAM = [
-  { img: "feat_pindai_struk", tint: "#F7E4D4", name: "Scan struk", body: "Foto struknya, isinya tercatat per barang." },
-  { img: "feat_tagihan", tint: "#DCEBF8", name: "Tagihan", body: "Kos, listrik, cicilan, lengkap dengan jatuh temponya." },
-  { img: "feat_nabung", tint: "#FBF0D9", name: "Nabung", body: "Pasang target, Rupi sarankan setoran bulanannya." },
-  { img: "feat_budget", tint: "#F7E4D4", name: "Budget", body: "Batas per kategori, diingatkan sebelum lewat." },
-  { img: "feat_titipan", tint: "#DCF3E6", name: "Uang titipan", body: "Uang teman dipisah, tidak ikut terpakai." },
-  { img: "feat_susun_ulang", tint: "#DCEBF8", name: "Susun ulang", body: "Gajian mundur? Geser rencananya, lihat hasilnya." },
-  { img: "feat_insight", tint: "#DCF3E6", name: "Insight", body: "Tahu uangmu paling banyak lari ke mana." },
-  { img: "feat_pengingat", tint: "#E7DFF6", name: "Pengingat", body: "Colekan kecil sebelum jatuh tempo." },
+  { img: "feat_pindai_struk", tint: "bg-[#F7E4D4]", name: "Scan struk", body: "Foto struknya, isinya tercatat per barang." },
+  { img: "feat_tagihan", tint: "bg-[#DCEBF8]", name: "Tagihan", body: "Kos, listrik, cicilan, lengkap dengan jatuh temponya." },
+  { img: "feat_nabung", tint: "bg-[#FBF0D9]", name: "Nabung", body: "Pasang target, Rupi sarankan setoran bulanannya." },
+  { img: "feat_budget", tint: "bg-[#F7E4D4]", name: "Budget", body: "Batas per kategori, diingatkan sebelum lewat." },
+  { img: "feat_titipan", tint: "bg-[#DCF3E6]", name: "Uang titipan", body: "Uang teman dipisah, tidak ikut terpakai." },
+  { img: "feat_susun_ulang", tint: "bg-[#DCEBF8]", name: "Susun ulang", body: "Gajian mundur? Geser rencananya, lihat hasilnya." },
+  { img: "feat_insight", tint: "bg-[#DCF3E6]", name: "Insight", body: "Tahu uangmu paling banyak lari ke mana." },
+  { img: "feat_pengingat", tint: "bg-[#E7DFF6]", name: "Pengingat", body: "Colekan kecil sebelum jatuh tempo." },
 ] as const;
 
 export const TRY_PRESETS = [

@@ -5,6 +5,7 @@ import Image from "next/image";
 
 import { TEAM } from "./copy";
 import { gsap, MEDIA, ScrollTrigger, useGSAP } from "./gsap";
+import { HEADING, HEADING_SIZE } from "./styles";
 
 export function Team() {
   const root = useRef<HTMLElement>(null);
@@ -75,17 +76,35 @@ export function Team() {
   );
 
   return (
-    <section ref={root} id="tim" className="lp-team" aria-labelledby="team-title">
-      <ul className="lp-team__rail">
-        <li className="lp-team__intro">
-          <h2 id="team-title">Rupi tidak kerja sendirian.</h2>
-          <p>Tiap urusan uang ada yang pegang.</p>
+    <section
+      ref={root}
+      id="tim"
+      className="overflow-hidden bg-white py-24 live:flex live:h-lvh live:items-center live:pb-bar live:pt-0"
+      aria-labelledby="team-title"
+    >
+      <ul className="lp-team__rail grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-4 px-gutter live:flex live:w-max live:items-center live:gap-[clamp(14px,1.6vw,26px)]">
+        <li className="col-span-full pb-8 live:w-[min(86vw,760px)] live:flex-none live:pb-0 live:pr-10">
+          <h2 id="team-title" className={`${HEADING} ${HEADING_SIZE} max-w-[7.5em] text-balance`}>
+            Rupi tidak kerja sendirian.
+          </h2>
+          <p className="mt-[22px] text-pretty text-[clamp(17px,1.5vw,22px)] text-night-soft">
+            Tiap urusan uang ada yang pegang.
+          </p>
         </li>
         {TEAM.map((m) => (
-          <li key={m.name} className="lp-mate" style={{ backgroundColor: m.tint }}>
-            <h3>{m.name}</h3>
-            <p>{m.body}</p>
-            <Image src={`/landing/${m.img}.webp`} alt="" width={768} height={768} />
+          <li
+            key={m.name}
+            className={`lp-mate relative flex flex-col overflow-hidden rounded-[36px] px-7 pt-[30px] live:h-[min(70svh,600px)] live:w-[min(78vw,400px,52svh)] live:flex-none live:justify-between ${m.tint}`}
+          >
+            <h3 className={`${HEADING} text-[clamp(28px,2.7vw,40px)]`}>{m.name}</h3>
+            <p className="mt-2.5 max-w-[17em] text-pretty text-[17px] leading-[1.4]">{m.body}</p>
+            <Image
+              src={`/landing/${m.img}.webp`}
+              alt=""
+              width={768}
+              height={768}
+              className="-ml-7 mt-3 block h-auto w-[calc(100%+28px)] max-w-none origin-[20%_100%] live:mt-auto"
+            />
           </li>
         ))}
       </ul>
