@@ -100,54 +100,6 @@
   color: var(--cream);
 }
 
-/* ---------- Ponsel ---------- */
-.lp-phones {
-  padding: 18svh var(--gutter) 0;
-  background: #fff;
-  text-align: center;
-}
-
-.lp .lp-phones h2 {
-  max-width: 13em;
-  margin: 0 auto;
-  font-size: clamp(2.3rem, 4.8vw, 5rem);
-}
-
-.lp-phones__stage {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  margin-top: 10svh;
-  height: min(118vw, 700px);
-  overflow: hidden;
-}
-
-.lp-phone {
-  flex: none;
-  width: min(62vw, 340px);
-  padding: 9px;
-  border-radius: 50px;
-  background: var(--ink);
-}
-
-.lp-phone img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 42px;
-}
-
-.lp-phone--1 {
-  position: relative;
-  z-index: 2;
-}
-
-.lp-phone--0,
-.lp-phone--2 {
-  display: none;
-}
-
 /* ---------- Penutup ---------- */
 .lp-eye {
   position: relative;
@@ -227,34 +179,6 @@
 .lp-star--8 { width: 34px; right: 5%; top: 56%; }
 .lp-star--9 { width: 62px; right: 15%; top: 74%; }
 .lp-star--10 { width: 18px; right: 33%; top: 86%; }
-
-@media (min-width: 900px) {
-  .lp-phones__stage {
-    height: min(48vw, 660px);
-    overflow: visible;
-    clip-path: inset(-20% -100vw 0 -100vw);
-  }
-
-  .lp-phone {
-    width: min(26vw, 340px);
-  }
-
-  .lp-phone--0,
-  .lp-phone--2 {
-    display: block;
-    margin-top: 6vw;
-  }
-
-  .lp-phone--0 {
-    margin-right: -2.4vw;
-    rotate: -7deg;
-  }
-
-  .lp-phone--2 {
-    margin-left: -2.4vw;
-    rotate: 7deg;
-  }
-}
 
 /* ---------- Ponsel kecil ---------- */
 @media (max-width: 899px) {
