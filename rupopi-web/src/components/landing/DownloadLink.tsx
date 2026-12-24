@@ -30,7 +30,7 @@ function diveToDownload(x: number, y: number) {
   const h = window.innerHeight;
   const full = Math.hypot(w, h);
   const wipe = document.createElement("div");
-  wipe.className = "lp-wipe";
+  wipe.className = "lp-wipe fixed inset-0 z-80 bg-rupi";
   root.append(wipe);
 
   gsap
@@ -71,7 +71,7 @@ export function DownloadLink({
   };
 
   return (
-    <a href="#download" className={className} onClick={onClick}>
+    <a href="#download" data-press className={className} onClick={onClick}>
       {children}
     </a>
   );

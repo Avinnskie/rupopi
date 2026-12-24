@@ -6,6 +6,7 @@ import Link from "next/link";
 import { DownloadLink } from "./DownloadLink";
 import { RupiMascot } from "./RupiMascot";
 import { gsap, MEDIA, ScrollTrigger, useGSAP } from "./gsap";
+import { HEADING } from "./styles";
 
 const LINKS = [
   { href: "#scan", label: "Scan struk" },
@@ -37,19 +38,32 @@ export function Nav() {
   );
 
   return (
-    <header ref={root} className="lp-nav">
-      <Link href="/" className="lp-nav__brand" aria-label="Rupopi, ke atas">
-        <RupiMascot />
+    <header
+      ref={root}
+      className="fixed left-1/2 top-[max(16px,env(safe-area-inset-top,0px))] z-60 ml-[calc(min(100vw-32px,640px)/-2)] flex w-[min(100vw-32px,640px)] max-w-[calc(100vw-32px)] items-center justify-between gap-3 rounded-full bg-white py-1.5 pl-4 pr-1.5"
+    >
+      <Link
+        href="/"
+        className={`${HEADING} inline-flex min-h-11 items-center gap-2.5 text-[23px]`}
+        aria-label="Rupopi, ke atas"
+      >
+        <RupiMascot className="w-[38px]" />
         Rupopi
       </Link>
-      <nav aria-label="Bagian halaman">
+      <nav aria-label="Bagian halaman" className="hidden gap-1 tab:flex">
         {LINKS.map((l) => (
-          <a key={l.href} href={l.href}>
+          <a
+            key={l.href}
+            href={l.href}
+            className="inline-flex min-h-11 items-center px-3 text-[15px] font-medium decoration-2 underline-offset-[5px] hover:underline"
+          >
             {l.label}
           </a>
         ))}
       </nav>
-      <DownloadLink className="lp-nav__cta">Download</DownloadLink>
+      <DownloadLink className="inline-flex min-h-11 items-center rounded-full bg-night px-5 text-[15px] font-semibold text-white">
+        Download
+      </DownloadLink>
     </header>
   );
 }

@@ -25,7 +25,7 @@ export function LandingPage() {
   );
 
   const press = contextSafe((e: React.PointerEvent, scale: number) => {
-    const btn = (e.target as HTMLElement).closest?.(".lp-btn, .lp-nav__cta, .lp-try__presets button");
+    const btn = (e.target as HTMLElement).closest?.("[data-press], .lp-btn, .lp-try__presets button");
     if (!btn || e.pointerType === "touch") return;
     if (e.relatedTarget instanceof Node && btn.contains(e.relatedTarget)) return;
     gsap.to(btn, { scale, duration: 0.45, ease: "back.out(2.6)", overwrite: "auto" });
@@ -34,7 +34,13 @@ export function LandingPage() {
   return (
     <div
       ref={root}
-      className="lp"
+      className={[
+        "lp overflow-x-clip bg-white text-night",
+        "[&_:where(a,button,input[type=range]):focus-visible]:rounded-full",
+        "[&_:where(a,button,input[type=range]):focus-visible]:outline-3",
+        "[&_:where(a,button,input[type=range]):focus-visible]:outline-offset-4",
+        "[&_:where(a,button,input[type=range]):focus-visible]:outline-night",
+      ].join(" ")}
       onPointerOver={(e) => press(e, 1.05)}
       onPointerOut={(e) => press(e, 1)}
     >
