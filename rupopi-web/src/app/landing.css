@@ -37,7 +37,6 @@
 .lp h1,
 .lp h2,
 .lp h3,
-.lp-safe__number,
 .lp-try__price {
   font-family: var(--font-gabarito), var(--font-plus-jakarta), sans-serif;
   font-weight: 800;
@@ -52,10 +51,6 @@
 
 .lp p {
   text-wrap: pretty;
-}
-
-.lp .lp-safe__end {
-  text-wrap: balance;
 }
 
 .lp :where(a, button):focus-visible,
@@ -105,121 +100,6 @@
 .lp-btn--night {
   background: #443a4b;
   color: var(--cream);
-}
-
-/* ---------- Sisa aman ---------- */
-.lp-safe {
-  position: relative;
-  min-height: var(--screen);
-  display: grid;
-  place-items: center;
-  padding: 120px var(--gutter) calc(60px + var(--bar));
-  overflow: hidden;
-  text-align: center;
-  background: #fff;
-}
-
-.lp-safe__fill {
-  position: absolute;
-  inset: 0;
-  background: var(--sky);
-}
-
-.lp-safe__body {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-}
-
-.lp .lp-safe__head h2 {
-  max-width: 15em;
-  margin: 0 auto;
-  font-size: clamp(1.9rem, 3.5vw, 3.4rem);
-}
-
-.lp-safe__end {
-  max-width: 21em;
-  margin: 20px auto 0;
-  font-size: clamp(18px, 2vw, 28px);
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.lp .lp-safe__number {
-  margin: 28px 0;
-  font-size: clamp(2.6rem, 14.6vw, 15rem);
-  line-height: 1;
-  letter-spacing: -0.045em;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.lp-safe__list {
-  display: grid;
-  gap: 8px;
-  justify-content: center;
-  font-size: clamp(16px, 1.5vw, 21px);
-  font-weight: 500;
-}
-
-.lp-safe__list li {
-  display: grid;
-  grid-template-columns: minmax(min(170px, 42vw), 1fr) auto;
-  gap: clamp(16px, 5vw, 28px);
-  text-align: left;
-  font-variant-numeric: tabular-nums;
-}
-
-.lp-safe__list span:last-child {
-  white-space: nowrap;
-}
-
-.lp-taker {
-  display: none;
-  position: absolute;
-  z-index: 3;
-  bottom: 0;
-  width: min(36vw, 46svh);
-}
-
-.lp-taker--left {
-  left: 0;
-  transform-origin: 0% 100%;
-}
-
-.lp-taker--right {
-  right: 0;
-  transform-origin: 100% 100%;
-}
-
-.lp-taker img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.lp-taker--right img {
-  scale: -1 1;
-}
-
-.lp-safe.is-live .lp-taker {
-  display: block;
-}
-
-.lp-safe.is-live .lp-safe__head {
-  display: grid;
-  place-items: center;
-  min-height: 7.4rem;
-}
-
-.lp-safe.is-live .lp-safe__head > * {
-  grid-area: 1 / 1;
-  margin-top: 0;
-}
-
-.lp-safe.is-live .lp-safe__list {
-  min-height: 9.4rem;
-  align-content: start;
 }
 
 /* ---------- Coba dulu ---------- */
@@ -625,11 +505,6 @@
 
 /* ---------- Ponsel kecil ---------- */
 @media (max-width: 899px) {
-  /* Cukup pendek supaya tidak menutupi daftar potongannya */
-  .lp-taker {
-    width: min(62vw, 25svh);
-  }
-
   /* Bintang menjauh dari judul dan catatan kecil */
   .lp-star--0 { width: 58px; top: 10%; }
   .lp-star--1 { top: 21%; }

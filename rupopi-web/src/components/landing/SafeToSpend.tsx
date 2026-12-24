@@ -5,6 +5,13 @@ import Image from "next/image";
 
 import { rupiah, SAFE_TO_SPEND, SAMPLE } from "./copy";
 import { gsap, MEDIA, useGSAP } from "./gsap";
+import { HEADING } from "./styles";
+
+/** Kawan Rupi mengintip dari pojok bawah. */
+const PEEK = {
+  left: { box: "left-0 origin-bottom-left", img: "" },
+  right: { box: "right-0 origin-bottom-right", img: "-scale-x-100" },
+};
 
 export function SafeToSpend() {
   const root = useRef<HTMLElement>(null);
@@ -97,34 +104,56 @@ export function SafeToSpend() {
   );
 
   return (
-    <section ref={root} id="sisa-aman" className="lp-safe" aria-labelledby="safe-title">
-      <div className="lp-safe__fill" aria-hidden />
+    <section
+      ref={root}
+      id="sisa-aman"
+      className="relative grid min-h-lvh place-items-center overflow-hidden bg-white px-gutter pb-[calc(60px+var(--spacing-bar))] pt-[120px] text-center"
+      aria-labelledby="safe-title"
+    >
+      <div className="lp-safe__fill absolute inset-0 bg-sky" aria-hidden />
 
-      <div className="lp-safe__body">
-        <div className="lp-safe__head">
-          <h2 id="safe-title" className="lp-safe__start">
+      <div className="relative z-2 w-full">
+        <div className="live:grid live:min-h-[7.4rem] live:place-items-center">
+          <h2
+            id="safe-title"
+            className={`lp-safe__start ${HEADING} mx-auto max-w-[15em] text-balance text-[clamp(1.9rem,3.5vw,3.4rem)] live:col-start-1 live:row-start-1`}
+          >
             Saldo segini belum tentu punyamu semua.
           </h2>
-          <p className="lp-safe__end">
+          <p className="lp-safe__end mx-auto mt-5 max-w-[21em] text-balance text-[clamp(18px,2vw,28px)] font-semibold leading-[1.3] live:col-start-1 live:row-start-1 live:mt-0">
             Ini yang aman dibelanjakan, sampai gajian {SAMPLE.daysToPayday} hari lagi.
           </p>
         </div>
 
-        <p className="lp-safe__number">{rupiah(SAFE_TO_SPEND)}</p>
+        <p className="lp-safe__number my-7 whitespace-nowrap font-display text-[clamp(2.6rem,14.6vw,15rem)] font-extrabold leading-none tracking-[-0.045em] tabular-nums">{rupiah(SAFE_TO_SPEND)}</p>
 
-        <ul className="lp-safe__list">
+        <ul className="lp-safe__list grid justify-center gap-2 text-[clamp(16px,1.5vw,21px)] font-medium live:min-h-[9.4rem] live:content-start">
           {SAMPLE.deductions.map((d) => (
-            <li key={d.key}>
+            <li
+              key={d.key}
+              className="grid grid-cols-[minmax(min(170px,42vw),1fr)_auto] gap-[clamp(16px,5vw,28px)] text-left tabular-nums"
+            >
               <span>{d.label}</span>
-              <span>-{rupiah(d.amount)}</span>
+              <span className="whitespace-nowrap">-{rupiah(d.amount)}</span>
             </li>
           ))}
         </ul>
       </div>
 
       {SAMPLE.deductions.map((d) => (
-        <div key={d.key} className={`lp-taker lp-taker--${d.from}`} aria-hidden>
-          <Image src={`/landing/${d.img}.webp`} alt="" width={768} height={768} />
+        <div
+          key={d.key}
+          // Di layar sempit cukup pendek supaya tidak menutupi daftar potongannya
+          className={`lp-taker absolute bottom-0 z-3 hidden w-[min(36vw,46svh)] live:block max-desk:w-[min(62vw,25svh)] ${PEEK[d.from].box}`}
+          aria-hidden
+        >
+          <Image
+            src={`/landing/${d.img}.webp`}
+            alt=""
+            width={768}
+            height={768}
+            className={`block h-auto w-full ${PEEK[d.from].img}`}
+          />
         </div>
       ))}
     </section>
