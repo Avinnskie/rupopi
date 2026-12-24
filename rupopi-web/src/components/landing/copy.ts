@@ -21,9 +21,9 @@ export const RECEIPT_ITEMS = [
 ] as const;
 
 export const RECEIPT_GROUPS = [
-  { key: "belanja", label: "Belanja harian", img: "cat_belanja", tint: "#DCEBF8" },
-  { key: "makan", label: "Makan dan minum", img: "cat_makan", tint: "#F7E4D4" },
-  { key: "hiburan", label: "Hiburan", img: "cat_hiburan", tint: "#E7DFF6" },
+  { key: "belanja", label: "Belanja harian", img: "cat_belanja", tint: "bg-[#DCEBF8]" },
+  { key: "makan", label: "Makan dan minum", img: "cat_makan", tint: "bg-[#F7E4D4]" },
+  { key: "hiburan", label: "Hiburan", img: "cat_hiburan", tint: "bg-[#E7DFF6]" },
 ] as const;
 
 export const TEAM = [
