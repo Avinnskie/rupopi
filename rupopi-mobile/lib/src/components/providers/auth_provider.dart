@@ -1,0 +1,1025 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:crypto/crypto.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:sakuflow/firebase_options.dart';
+import 'package:sakuflow/src/data/user_profile_model.dart';
+import 'package:sakuflow/src/lib/auth_validators.dart';
+import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+
+/// Production SaaS authentication & account provider for Rupopi.
+/// Handles Google Sign-In, Email/Password Auth, Password Reset, Email
+/// Verification, Profile Management, Password Change, Google Account Linking,
+/// First-Time Onboarding, Guest Demo Mode, and Permanent Account Deletion.
+class AuthProvider extends ChangeNotifier {
+  AuthProvider() {
+    _bindFirebaseAuth();
+    _loadLocalUsageGoals();
+    _loadLocalAvatar();
+  }
+
+  static const _localGoalsPrefKey = 'rupopi_local_usage_goals_v1';
+  static const _localGoalNotePrefKey = 'rupopi_local_custom_goal_note_v1';
+  static const _localAvatarPrefPrefix = 'rupopi_local_avatar_path_v1_';
+
+  StreamSubscription<User?>? _authSub;
+  User? _user;
+  UserProfileModel? _profile;
+  List<String> _localUsageGoals = const [];
+  String? _localCustomGoalNote;
+  String? _localAvatarPath;
+  bool _hasChosenGuestMode = false;
+  bool _isInitializing = true;
+  bool _isLoading = false;
+  bool _googleInitialized = false;
+  String? _errorMessage;
+  String? _infoMessage;
+
+  bool get isFirebaseReady => FirebaseBootstrap.isInitialized;
+  User? get user => _user;
+  UserProfileModel? get profile => _profile;
+  bool get isSignedInCloud => _user != null;
+  bool get isGuestDemo => _user == null;
+  bool get hasChosenGuestMode => _hasChosenGuestMode;
+  bool get isInitializing => _isInitializing;
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+  String? get infoMessage => _infoMessage;
+
+  /// When Firebase is live, show the branded Auth screen until the user either
+  /// signs in or explicitly taps "Coba Mode Tamu". In test/offline environments
+  /// where Firebase is not initialized, drop straight into demo mode.
+  bool get shouldShowAuthGate =>
+      isFirebaseReady && !isSignedInCloud && !_hasChosenGuestMode;
+
+  /// Show lightweight 1-step SaaS onboarding only for newly signed-up cloud
+  /// accounts that haven't completed onboarding yet.
+  bool get needsOnboarding =>
+      isSignedInCloud &&
+      _profile != null &&
+      !_profile!.onboardingCompleted;
+
+  bool get isEmailVerified => _user?.emailVerified ?? false;
+
+  bool get hasPasswordProvider =>
+      _user?.providerData.any((p) => p.providerId == 'password') ?? false;
+
+  bool get hasGoogleProvider =>
+      _user?.providerData.any((p) => p.providerId == 'google.com') ?? false;
+
+  bool get hasAppleProvider =>
+      _user?.providerData.any((p) => p.providerId == 'apple.com') ?? false;
+
+  SubscriptionTier get planTier => _profile?.planTier ?? SubscriptionTier.free;
+
+  String? get localAvatarPath => _localAvatarPath;
+
+  String? get remotePhotoUrl => _profile?.photoUrl ?? _user?.photoURL;
+
+  bool get hasCustomProfilePhoto =>
+      (_localAvatarPath != null && _localAvatarPath!.isNotEmpty);
+
+  String get _avatarScopeKey => '$_localAvatarPrefPrefix${_user?.uid ?? 'guest'}';
+
+  Future<void> _loadLocalAvatar() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedPath = prefs.getString(_avatarScopeKey);
+      if (savedPath != null && savedPath.isNotEmpty) {
+        if (kIsWeb || File(savedPath).existsSync()) {
+          _localAvatarPath = savedPath;
+        } else {
+          _localAvatarPath = null;
+          await prefs.remove(_avatarScopeKey);
+        }
+      } else {
+        _localAvatarPath = null;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Non-fatal if local preferences are unavailable
+    }
+  }
+
+  /// Copies the chosen profile image into app-owned documents storage keyed to
+  /// the current user so it persists reliably across app restarts and isolates
+  /// photos across accounts.
+  Future<bool> updateProfilePhoto(String sourcePath) async {
+    final trimmed = sourcePath.trim();
+    if (trimmed.isEmpty) return false;
+    try {
+      var persistedPath = trimmed;
+      if (!kIsWeb) {
+        final sourceFile = File(trimmed);
+        if (!sourceFile.existsSync()) return false;
+        final docsDir = await getApplicationDocumentsDirectory();
+        final avatarDir = Directory('${docsDir.path}/rupopi_avatars');
+        if (!avatarDir.existsSync()) {
+          await avatarDir.create(recursive: true);
+        }
+        final scope = _user?.uid ?? 'guest';
+        final stamp = DateTime.now().millisecondsSinceEpoch;
+        final destFile = File('${avatarDir.path}/avatar_${scope}_$stamp.jpg');
+        await sourceFile.copy(destFile.path);
+        persistedPath = destFile.path;
+
+        // Clean up previous saved avatar file for this account
+        final prev = _localAvatarPath;
+        if (prev != null && prev != persistedPath) {
+          final prevFile = File(prev);
+          if (prevFile.existsSync()) {
+            try {
+              await prevFile.delete();
+            } catch (_) {}
+          }
+        }
+      }
+
+      _localAvatarPath = persistedPath;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_avatarScopeKey, persistedPath);
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> removeProfilePhoto() async {
+    try {
+      final prev = _localAvatarPath;
+      if (!kIsWeb && prev != null && prev.isNotEmpty) {
+        final file = File(prev);
+        if (file.existsSync()) {
+          await file.delete();
+        }
+      }
+      _localAvatarPath = null;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_avatarScopeKey);
+      notifyListeners();
+    } catch (_) {
+      _localAvatarPath = null;
+      notifyListeners();
+    }
+  }
+
+  List<String> get usageGoals {
+    final cloudGoals = _profile?.usageGoals;
+    if (cloudGoals != null && cloudGoals.isNotEmpty) {
+      return List.unmodifiable(cloudGoals);
+    }
+    return List.unmodifiable(_localUsageGoals);
+  }
+
+  String? get customGoalNote {
+    final cloudNote = _profile?.customGoalNote;
+    if (cloudNote != null && cloudNote.trim().isNotEmpty) {
+      return cloudNote;
+    }
+    return _localCustomGoalNote;
+  }
+
+  Future<void> _loadLocalUsageGoals() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedGoals = prefs.getStringList(_localGoalsPrefKey) ?? const [];
+      final savedNote = prefs.getString(_localGoalNotePrefKey);
+      _localUsageGoals = List.unmodifiable(savedGoals);
+      _localCustomGoalNote =
+          savedNote != null && savedNote.trim().isNotEmpty ? savedNote : null;
+      notifyListeners();
+    } catch (_) {
+      // Non-fatal if SharedPreferences unavailable
+    }
+  }
+
+  Future<void> _saveLocalUsageGoals(
+    List<String> goals,
+    String? customNote,
+  ) async {
+    _localUsageGoals = List.unmodifiable(goals);
+    _localCustomGoalNote =
+        customNote != null && customNote.trim().isNotEmpty
+            ? customNote.trim()
+            : null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_localGoalsPrefKey, _localUsageGoals);
+      if (_localCustomGoalNote != null) {
+        await prefs.setString(_localGoalNotePrefKey, _localCustomGoalNote!);
+      } else {
+        await prefs.remove(_localGoalNotePrefKey);
+      }
+    } catch (_) {
+      // Non-fatal
+    }
+  }
+
+  String get displayName {
+    if (_profile != null && _profile!.fullName.trim().isNotEmpty) {
+      return _profile!.fullName.trim();
+    }
+    if (_user != null) {
+      final name = _user!.displayName;
+      if (name != null && name.trim().isNotEmpty) return name.trim();
+      final email = _user!.email;
+      if (email != null && email.contains('@')) return email.split('@').first;
+    }
+    return 'Tamu Rupopi';
+  }
+
+  String get emailLabel => _user?.email ?? _profile?.email ?? 'Belum masuk akun';
+
+  String get syncStatusLabel {
+    if (isSignedInCloud) return 'Data tersimpan otomatis';
+    return 'Tersimpan di perangkat ini';
+  }
+
+  void _bindFirebaseAuth() {
+    final auth = FirebaseBootstrap.authOrNull;
+    if (auth == null) {
+      _isInitializing = false;
+      return;
+    }
+
+    _user = auth.currentUser;
+    if (_user != null) {
+      _hasChosenGuestMode = false;
+      _loadOrCreateUserProfile(_user!, isLoginEvent: false).whenComplete(() {
+        _isInitializing = false;
+        notifyListeners();
+      });
+    } else {
+      _isInitializing = false;
+    }
+
+    _authSub = auth.authStateChanges().listen((user) async {
+      final prevUid = _user?.uid;
+      _user = user;
+      if (user == null) {
+        _profile = null;
+        await _loadLocalAvatar();
+        notifyListeners();
+        return;
+      }
+      _hasChosenGuestMode = false;
+      if (prevUid != user.uid || _profile == null) {
+        await _loadOrCreateUserProfile(user, isLoginEvent: false);
+        await _loadLocalAvatar();
+      }
+      notifyListeners();
+    });
+  }
+
+  Future<void> _ensureGoogleInitialized() async {
+    if (_googleInitialized || kIsWeb) return;
+    await GoogleSignIn.instance.initialize(
+      clientId: defaultTargetPlatform == TargetPlatform.iOS
+          ? DefaultFirebaseOptions.iosGoogleClientId
+          : null,
+      serverClientId: DefaultFirebaseOptions.googleServerClientId,
+    );
+    _googleInitialized = true;
+  }
+
+  Future<void> _loadOrCreateUserProfile(
+    User user, {
+    String? fallbackName,
+    String? authProviderOverride,
+    bool isLoginEvent = true,
+  }) async {
+    final db = FirebaseBootstrap.firestoreOrNull;
+    if (db == null) return;
+
+    final docRef = db.collection('users').doc(user.uid);
+    final resolvedProvider = authProviderOverride ??
+        (user.providerData.any((p) => p.providerId == 'apple.com')
+            ? 'apple'
+            : user.providerData.any((p) => p.providerId == 'google.com')
+                ? 'google'
+                : 'password');
+    final resolvedName = (user.displayName?.trim().isNotEmpty == true)
+        ? user.displayName!.trim()
+        : (fallbackName?.trim().isNotEmpty == true)
+            ? fallbackName!.trim()
+            : (user.email?.split('@').first ?? 'Pengguna Rupopi');
+
+    try {
+      final snap = await docRef.get();
+      if (snap.exists) {
+        final existing = UserProfileModel.fromFirestore(snap);
+        // Existing legacy users who already used the app before onboarding was
+        // introduced won't be interrupted if they already have wallets/data.
+        var onboardingDone = existing.onboardingCompleted;
+        if (!onboardingDone && !(snap.data()?.containsKey('onboardingCompleted') ?? false)) {
+          final existingWallets =
+              await docRef.collection('wallets').limit(1).get();
+          if (existingWallets.docs.isNotEmpty) {
+            onboardingDone = true;
+          }
+        }
+
+        final refreshed = existing.copyWith(
+          email: user.email ?? existing.email,
+          photoUrl: user.photoURL ?? existing.photoUrl,
+          authProvider: resolvedProvider,
+          onboardingCompleted: onboardingDone,
+        );
+        _profile = refreshed;
+        if (isLoginEvent || onboardingDone != existing.onboardingCompleted) {
+          await docRef.set(
+            refreshed.toFirestoreUpdate(includeLastLogin: isLoginEvent),
+            SetOptions(merge: true),
+          );
+        }
+      } else {
+        final created = UserProfileModel(
+          uid: user.uid,
+          fullName: resolvedName,
+          email: user.email,
+          photoUrl: user.photoURL,
+          currency: 'IDR',
+          monthlyIncomeTarget: 0,
+          allowanceCycleDay: 1,
+          authProvider: resolvedProvider,
+          planTier: SubscriptionTier.free,
+          onboardingCompleted: false,
+          createdAt: DateTime.now(),
+          lastLoginAt: DateTime.now(),
+        );
+        _profile = created;
+        await docRef.set(created.toFirestoreCreate());
+      }
+    } catch (_) {
+      // Fallback in-memory profile if offline during startup
+      _profile ??= UserProfileModel(
+        uid: user.uid,
+        fullName: resolvedName,
+        email: user.email,
+        photoUrl: user.photoURL,
+        authProvider: resolvedProvider,
+        onboardingCompleted: true,
+      );
+    }
+    notifyListeners();
+  }
+
+  Future<bool> signInWithGoogle() async {
+    final auth = FirebaseBootstrap.authOrNull;
+    if (auth == null) {
+      _errorMessage =
+          'Firebase belum aktif di lingkungan ini. Gunakan Mode Tamu terlebih dahulu.';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      UserCredential credential;
+      if (kIsWeb) {
+        credential = await auth.signInWithPopup(GoogleAuthProvider());
+      } else {
+        await _ensureGoogleInitialized();
+        final googleUser = await GoogleSignIn.instance.authenticate();
+        final googleAuth = googleUser.authentication;
+        final oauthCredential = GoogleAuthProvider.credential(
+          idToken: googleAuth.idToken,
+        );
+        credential = await auth.signInWithCredential(oauthCredential);
+      }
+
+      _user = credential.user;
+      if (_user != null) {
+        await _loadOrCreateUserProfile(
+          _user!,
+          authProviderOverride: 'google',
+          isLoginEvent: true,
+        );
+      }
+      _hasChosenGuestMode = false;
+      return _user != null;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } catch (e) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('cancel')) {
+        _errorMessage = null;
+      } else {
+        _errorMessage = 'Login Google gagal. Pastikan koneksi stabil lalu coba lagi.';
+      }
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  String _generateNonce([int length = 32]) {
+    const charset =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final random = Random.secure();
+    return List.generate(
+      length,
+      (_) => charset[random.nextInt(charset.length)],
+    ).join();
+  }
+
+  /// Native Sign in with Apple backed by Firebase Auth (required on iOS
+  /// alongside Google Sign-In per App Store Review Guideline 4.8).
+  Future<bool> signInWithApple() async {
+    final auth = FirebaseBootstrap.authOrNull;
+    if (auth == null) {
+      _errorMessage =
+          'Firebase belum aktif di lingkungan ini. Gunakan Mode Tamu terlebih dahulu.';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      final rawNonce = _generateNonce();
+      final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
+      final appleCredential = await SignInWithApple.getAppleIDCredential(
+        scopes: [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+        nonce: hashedNonce,
+      );
+
+      final oauthCredential = OAuthProvider('apple.com').credential(
+        idToken: appleCredential.identityToken,
+        accessToken: appleCredential.authorizationCode,
+        rawNonce: rawNonce,
+      );
+
+      final credential = await auth.signInWithCredential(oauthCredential);
+      _user = credential.user;
+
+      final given = appleCredential.givenName?.trim() ?? '';
+      final family = appleCredential.familyName?.trim() ?? '';
+      final appleFullName =
+          [given, family].where((p) => p.isNotEmpty).join(' ').trim();
+
+      if (_user != null) {
+        if (appleFullName.isNotEmpty &&
+            (_user!.displayName?.trim().isEmpty ?? true)) {
+          try {
+            await _user!.updateDisplayName(appleFullName);
+          } catch (_) {}
+        }
+        await _loadOrCreateUserProfile(
+          _user!,
+          fallbackName: appleFullName.isEmpty ? null : appleFullName,
+          authProviderOverride: 'apple',
+          isLoginEvent: true,
+        );
+      }
+      _hasChosenGuestMode = false;
+      return _user != null;
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) {
+        _errorMessage = null;
+      } else {
+        _errorMessage =
+            'Login Apple belum tersedia. Pastikan Sign in with Apple sudah aktif di Xcode & Firebase.';
+      }
+      return false;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } catch (_) {
+      _errorMessage =
+          'Login Apple gagal. Pastikan koneksi stabil lalu coba lagi.';
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final emailErr = AuthValidators.validateEmail(email);
+    final passErr = AuthValidators.validateLoginPassword(password);
+    if (emailErr != null || passErr != null) {
+      _errorMessage = emailErr ?? passErr;
+      notifyListeners();
+      return false;
+    }
+
+    final auth = FirebaseBootstrap.authOrNull;
+    if (auth == null) {
+      _errorMessage =
+          'Firebase belum aktif di lingkungan ini. Gunakan Mode Tamu terlebih dahulu.';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      final res = await auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      _user = res.user;
+      if (_user != null) {
+        await _loadOrCreateUserProfile(
+          _user!,
+          authProviderOverride: 'password',
+          isLoginEvent: true,
+        );
+      }
+      _hasChosenGuestMode = false;
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } catch (e) {
+      _errorMessage = 'Gagal masuk: $e';
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> signUpWithEmail({
+    required String fullName,
+    required String email,
+    required String password,
+    String? confirmPassword,
+  }) async {
+    final nameErr = AuthValidators.validateName(fullName);
+    final emailErr = AuthValidators.validateEmail(email);
+    final passErr = AuthValidators.validateSignUpPassword(password);
+    final confirmErr = confirmPassword != null
+        ? AuthValidators.validateConfirmPassword(password, confirmPassword)
+        : null;
+    if (nameErr != null || emailErr != null || passErr != null || confirmErr != null) {
+      _errorMessage = nameErr ?? emailErr ?? passErr ?? confirmErr;
+      notifyListeners();
+      return false;
+    }
+
+    final auth = FirebaseBootstrap.authOrNull;
+    if (auth == null) {
+      _errorMessage =
+          'Firebase belum aktif di lingkungan ini. Gunakan Mode Tamu terlebih dahulu.';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      final res = await auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      _user = res.user;
+      if (_user != null) {
+        await _user!.updateDisplayName(fullName.trim());
+        await _loadOrCreateUserProfile(
+          _user!,
+          fallbackName: fullName.trim(),
+          authProviderOverride: 'password',
+          isLoginEvent: true,
+        );
+        // Send verification email right after sign-up (non-blocking)
+        try {
+          await _user!.sendEmailVerification();
+        } catch (_) {}
+      }
+      _hasChosenGuestMode = false;
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } catch (e) {
+      _errorMessage = 'Gagal mendaftar: $e';
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> sendPasswordResetEmail(String email) async {
+    final emailErr = AuthValidators.validateEmail(email);
+    if (emailErr != null) {
+      _errorMessage = emailErr;
+      notifyListeners();
+      return false;
+    }
+
+    final auth = FirebaseBootstrap.authOrNull;
+    if (auth == null) {
+      _errorMessage = 'Firebase belum aktif di lingkungan ini.';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      await auth.sendPasswordResetEmail(email: email.trim());
+      _infoMessage =
+          'Tautan reset kata sandi telah dikirim ke ${email.trim()}. Periksa kotak masuk atau folder spam Anda.';
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> sendEmailVerification() async {
+    final current = _user;
+    if (current == null) return false;
+    _isLoading = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      await current.sendEmailVerification();
+      _infoMessage =
+          'Email verifikasi dikirim ke ${current.email ?? 'email Anda'}.';
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> refreshEmailVerificationStatus() async {
+    final auth = FirebaseBootstrap.authOrNull;
+    if (auth?.currentUser == null) return false;
+    _isLoading = true;
+    notifyListeners();
+    try {
+      await auth!.currentUser!.reload();
+      _user = auth.currentUser;
+      return _user?.emailVerified ?? false;
+    } catch (_) {
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> updateProfile({
+    String? fullName,
+    double? monthlyIncomeTarget,
+    int? allowanceCycleDay,
+    bool? onboardingCompleted,
+    List<String>? usageGoals,
+    String? customGoalNote,
+    bool clearCustomGoalNote = false,
+  }) async {
+    final user = _user;
+    final db = FirebaseBootstrap.firestoreOrNull;
+
+    if (usageGoals != null || customGoalNote != null || clearCustomGoalNote) {
+      final resolvedGoals = usageGoals ?? this.usageGoals;
+      final resolvedNote = clearCustomGoalNote
+          ? null
+          : (customGoalNote ?? this.customGoalNote);
+      await _saveLocalUsageGoals(resolvedGoals, resolvedNote);
+    }
+
+    if (user == null) {
+      notifyListeners();
+      return true;
+    }
+
+    if (fullName != null) {
+      final err = AuthValidators.validateName(fullName);
+      if (err != null) {
+        _errorMessage = err;
+        notifyListeners();
+        return false;
+      }
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final cleanName = fullName?.trim();
+      if (cleanName != null && cleanName.isNotEmpty) {
+        try {
+          await user.updateDisplayName(cleanName);
+        } catch (_) {
+          // Non-fatal: keep proceeding so Firestore profile & onboarding save.
+        }
+      }
+
+      final base = _profile ??
+          UserProfileModel(
+            uid: user.uid,
+            fullName: displayName,
+            email: user.email,
+            photoUrl: user.photoURL,
+          );
+
+      final updated = base.copyWith(
+        fullName: cleanName ?? base.fullName,
+        monthlyIncomeTarget: monthlyIncomeTarget ?? base.monthlyIncomeTarget,
+        allowanceCycleDay: allowanceCycleDay ?? base.allowanceCycleDay,
+        onboardingCompleted: onboardingCompleted ?? base.onboardingCompleted,
+        usageGoals: usageGoals ?? base.usageGoals,
+        customGoalNote: customGoalNote,
+        clearCustomGoalNote: clearCustomGoalNote,
+      );
+
+      if (db != null) {
+        final docRef = db.collection('users').doc(user.uid);
+        try {
+          await docRef.set(
+            updated.toFirestoreUpdate(),
+            SetOptions(merge: true),
+          );
+        } on FirebaseException catch (e) {
+          if (e.code == 'permission-denied') {
+            // Backward-compatible retry without optional goal fields if rules
+            // on server are temporarily behind the client schema.
+            await docRef.set(
+              updated.toFirestoreUpdate(includeGoalFields: false),
+              SetOptions(merge: true),
+            );
+          } else {
+            rethrow;
+          }
+        }
+      }
+      _profile = updated;
+      return true;
+    } on FirebaseException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } catch (e) {
+      _errorMessage = 'Gagal menyimpan profil: $e';
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final user = _user;
+    if (user == null || user.email == null) return false;
+
+    final passErr = AuthValidators.validateSignUpPassword(newPassword);
+    final confirmErr =
+        AuthValidators.validateConfirmPassword(newPassword, confirmPassword);
+    if (currentPassword.isEmpty || passErr != null || confirmErr != null) {
+      _errorMessage = currentPassword.isEmpty
+          ? 'Masukkan kata sandi saat ini terlebih dahulu.'
+          : (passErr ?? confirmErr);
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      final cred = EmailAuthProvider.credential(
+        email: user.email!,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(cred);
+      await user.updatePassword(newPassword);
+      _infoMessage = 'Kata sandi akun berhasil diperbarui.';
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> linkGoogleAccount() async {
+    final user = _user;
+    if (user == null) return false;
+
+    _isLoading = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+
+    try {
+      if (kIsWeb) {
+        await user.linkWithPopup(GoogleAuthProvider());
+      } else {
+        await _ensureGoogleInitialized();
+        final googleUser = await GoogleSignIn.instance.authenticate();
+        final oauthCred = GoogleAuthProvider.credential(
+          idToken: googleUser.authentication.idToken,
+        );
+        await user.linkWithCredential(oauthCred);
+      }
+      await user.reload();
+      _user = FirebaseBootstrap.authOrNull?.currentUser;
+      _infoMessage = 'Akun Google berhasil ditautkan ke Rupopi.';
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } catch (_) {
+      _errorMessage = 'Penautan akun Google dibatalkan atau gagal.';
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// App Store & Play Store compliant permanent account deletion:
+  /// re-authenticates the user, invokes [onDeleteCloudData] to purge Firestore
+  /// records & local cache, and deletes the Firebase Auth account.
+  Future<bool> deleteAccount({
+    String? currentPassword,
+    required Future<void> Function() onDeleteCloudData,
+  }) async {
+    final user = _user;
+    if (user == null) return false;
+
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      // Re-authenticate before destructive delete
+      if (hasPasswordProvider &&
+          currentPassword != null &&
+          currentPassword.isNotEmpty &&
+          user.email != null) {
+        final cred = EmailAuthProvider.credential(
+          email: user.email!,
+          password: currentPassword,
+        );
+        await user.reauthenticateWithCredential(cred);
+      } else if (hasGoogleProvider && !kIsWeb) {
+        await _ensureGoogleInitialized();
+        final googleUser = await GoogleSignIn.instance.authenticate();
+        final oauthCred = GoogleAuthProvider.credential(
+          idToken: googleUser.authentication.idToken,
+        );
+        await user.reauthenticateWithCredential(oauthCred);
+      }
+
+      // Delete all Firestore subcollections + /users/{uid} + local cache
+      await removeProfilePhoto();
+      await onDeleteCloudData();
+      await user.delete();
+
+      if (!kIsWeb && _googleInitialized) {
+        try {
+          await GoogleSignIn.instance.signOut();
+        } catch (_) {}
+      }
+      _user = null;
+      _profile = null;
+      _hasChosenGuestMode = false;
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      return false;
+    } catch (e) {
+      _errorMessage = 'Gagal menghapus akun: $e';
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> signOut() async {
+    final auth = FirebaseBootstrap.authOrNull;
+    if (!kIsWeb && _googleInitialized) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
+    if (auth != null) {
+      await auth.signOut();
+    }
+    _user = null;
+    _profile = null;
+    _hasChosenGuestMode = false;
+    _errorMessage = null;
+    _infoMessage = null;
+    await _loadLocalAvatar();
+    notifyListeners();
+  }
+
+  void continueAsGuest() {
+    _hasChosenGuestMode = true;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+  }
+
+  void exitGuestToAuth() {
+    _hasChosenGuestMode = false;
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+  }
+
+  void continueOfflineDemo() => continueAsGuest();
+
+  void clearMessages() {
+    _errorMessage = null;
+    _infoMessage = null;
+    notifyListeners();
+  }
+
+  void clearError() => clearMessages();
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+}

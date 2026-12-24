@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "73257602309",
+    "project_id": "sakuflow-42219",
+    "storage_bucket": "sakuflow-42219.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:73257602309:android:60e3df97cafa8131ffbb6c",
+        "android_client_info": {
+          "package_name": "com.sakuflow.sakuflow"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "73257602309-1v3qg2aaebd35nrlq711sci6vfpef2ml.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sakuflow.sakuflow",
+            "certificate_hash": "9f1062d377b8b42ec3b5c341246d811ab1ccc527"
+          }
+        },
+        {
+          "client_id": "73257602309-ekp2nngceu2himv3rl0cdt6ml1f03vgj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDjekaJuxc97HDIUVwRlrCtq4SHcNHRT9U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "73257602309-ekp2nngceu2himv3rl0cdt6ml1f03vgj.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "73257602309-n9bo5ij205kj33c1m49p5d3sbsca6n6d.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.sakuflow.sakuflow"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

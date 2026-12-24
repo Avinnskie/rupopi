@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../components/providers/index.dart';
+import '../components/templates/index.dart';
+
+class AuthPage extends StatelessWidget {
+  const AuthPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final finance = context.read<FinanceProvider>();
+
+    return AuthTemplate(
+      isLoading: auth.isLoading,
+      isFirebaseReady: auth.isFirebaseReady,
+      errorMessage: auth.errorMessage,
+      infoMessage: auth.infoMessage,
+      onGoogleSignIn: () async {
+        final ok = await auth.signInWithGoogle();
+        if (ok) {
+          await finance.initialize();
+        }
+      },
+      onAppleSignIn: () async {
+        final ok = await auth.signInWithApple();
+        if (ok) {
+          await finance.initialize();
+        }
+      },
+      onEmailSignIn: (email, password) async {
+        final ok = await auth.signInWithEmail(
+          email: email,
+          password: password,
+        );
+        if (ok) {
+          await finance.initialize();
+        }
+      },
+      onEmailSignUp: (fullName, email, password, confirmPassword) async {
+        final ok = await auth.signUpWithEmail(
+          fullName: fullName,
+          email: email,
+          password: password,
+          confirmPassword: confirmPassword,
+        );
+        if (ok) {
+          await finance.initialize();
+        }
+      },
+      onSendPasswordReset: (email) => auth.sendPasswordResetEmail(email),
+      onContinueAsGuest: () {
+        auth.continueAsGuest();
+        finance.initialize();
+      },
+      onClearMessages: auth.clearMessages,
+    );
+  }
+}

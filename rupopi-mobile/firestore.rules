@@ -1,0 +1,826 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Assumed Data Model (Rupopi / formerly SakuFlow Personal Finance)
+    // =========================================================================
+    //
+    // Security posture: Strictly single-user ownership under /users/{userId}.
+    // All collections outside /users/{userId} are denied by default.
+    // No PII or financial data is readable by any user other than its owner.
+    //
+    // 1. Collection: /users/{userId}
+    //    Document ID: Firebase Auth UID (must equal request.auth.uid)
+    //    Fields:
+    //      - fullName: string (required, 1..120 chars)
+    //      - currency: string (required, 3..6 chars, e.g. 'IDR', 'USD')
+    //      - monthlyIncomeTarget: number (required, >= 0, <= 1e15)
+    //      - updatedAt: timestamp (required)
+    //      - email: string | null (optional/nullable, 0..254 chars; non-empty must be valid email)
+    //      - photoUrl: string | null (optional/nullable, 0..1024 chars; non-empty must be http(s) URL)
+    //      - authProvider: string (optional, enum: 'google' | 'password' | 'apple')
+    //      - planTier: string (optional, enum: 'free' | 'pro'; create: only 'free' if set;
+    //                  update: immutable / cannot escalate or delete once set, legacy docs may backfill 'free')
+    //      - allowanceCycleDay: int (optional, 1..31)
+    //      - onboardingCompleted: bool (optional)
+    //      - usageGoals: list<string> (optional, size 0..10; every item must be a non-empty string of 1..40 chars)
+    //      - customGoalNote: string | null (optional/nullable, 0..240 chars)
+    //      - createdAt: timestamp (optional, immutable on update once present; legacy docs may backfill once)
+    //      - lastLoginAt: timestamp (optional)
+    //
+    // 2. Collection: /users/{userId}/wallets/{walletId}
+    //    Document ID: UUID / walletId
+    //    Fields:
+    //      - id: string (required, immutable, == walletId, 1..128 chars)
+    //      - name: string (required, 1..80 chars)
+    //      - type: string (required, enum: 'cash' | 'bank' | 'ewallet')
+    //      - accountSuffix: string (required, 1..16 chars)
+    //      - balance: number (required, -1e15..1e15; negative overdraft allowed)
+    //      - themeKey: string (required, enum: 'yellow' | 'mint' | 'blue' | 'violet' | 'coral')
+    //      - isFrozen: bool (required)
+    //      - isActive: bool (required)
+    //      - sortOrder: int (required, 0..10000)
+    //      - updatedAt: timestamp (required)
+    //
+    // 3. Collection: /users/{userId}/transactions/{transactionId}
+    //    Document ID: UUID / transactionId
+    //    Fields:
+    //      - id: string (required, immutable, == transactionId, 1..128 chars)
+    //      - walletId: string (required, 1..64 chars)
+    //      - destinationWalletId: string | null (optional/nullable, <= 64 chars, != walletId)
+    //      - title: string (required, 1..120 chars)
+    //      - merchant: string | null (optional/nullable, <= 120 chars)
+    //      - categoryId: string (required, 1..40 chars)
+    //      - type: string (required, enum: 'expense' | 'income' | 'transfer' | 'savings')
+    //      - amount: number (required, >= 0, <= 1e15)
+    //      - discountAmount: number (optional, >= 0, <= 1e15)
+    //      - isEntrusted: bool (optional)
+    //      - note: string | null (optional/nullable, <= 500 chars)
+    //      - occurredAt: timestamp (required)
+    //      - isFromReceipt: bool (required)
+    //      - receiptItems: list (required, size <= 100; items are maps {name, quantity, price})
+    //      - receiptRawText: string | null (optional/nullable, <= 8000 chars)
+    //      - createdAt: timestamp (required, immutable on update)
+    //
+    // 4. Collection: /users/{userId}/savings_goals/{goalId}
+    //    Document ID: UUID / goalId
+    //    Fields:
+    //      - id: string (required, immutable, == goalId, 1..128 chars)
+    //      - title: string (required, 1..100 chars)
+    //      - targetAmount: number (required, > 0, <= 1e15)
+    //      - currentAmount: number (required, >= 0, <= 1e15)
+    //      - deadline: timestamp | null (optional/nullable)
+    //      - colorHex: string (required, 4..12 chars)
+    //      - iconKey: string (required, 1..32 chars)
+    //      - note: string | null (optional/nullable, <= 400 chars)
+    //      - updatedAt: timestamp (required)
+    //
+    // 5. Collection: /users/{userId}/savings_goals/{goalId}/contributions/{contributionId}
+    //    Document ID: UUID / contributionId
+    //    Fields:
+    //      - id: string (required, immutable, == contributionId, 1..128 chars)
+    //      - goalId: string (required, immutable, == goalId, 1..128 chars)
+    //      - walletId: string | null (optional/nullable, <= 64 chars)
+    //      - amount: number (required, > 0, <= 1e15)
+    //      - note: string | null (optional/nullable, <= 300 chars)
+    //      - contributedAt: timestamp (required)
+    //    Parent constraint: parent savings_goals/{goalId} must exist after write.
+    //
+    // 6. Collection: /users/{userId}/budgets/{budgetId}
+    //    Document ID: UUID / budgetId
+    //    Fields:
+    //      - id: string (required, immutable, == budgetId, 1..128 chars)
+    //      - categoryId: string (required, 1..40 chars)
+    //      - monthKey: string (required, 7 chars, regex ^[0-9]{4}-(0[1-9]|1[0-2])$)
+    //      - limitAmount: number (required, > 0, <= 1e15)
+    //      - warningThreshold: number (required, > 0 && <= 1)
+    //      - updatedAt: timestamp (required)
+    //
+    // 7. Collection: /users/{userId}/bills_debts/{itemId}
+    //    Document ID: UUID / itemId
+    //    Fields:
+    //      - id: string (required, immutable, == itemId, 1..128 chars)
+    //      - kind: string (required, enum: 'bill' | 'debt' | 'receivable')
+    //      - title: string (required, 1..120 chars)
+    //      - counterparty: string (required, 1..100 chars)
+    //      - categoryId: string (required, 1..40 chars)
+    //      - amount: number (required, > 0, <= 1e15)
+    //      - paidAmount: number (required, >= 0 && <= amount)
+    //      - dueDate: timestamp (required)
+    //      - isRecurring: bool (required)
+    //      - recurrenceDay: int | null (optional/nullable, 1..31)
+    //      - status: string (required, enum: 'pending' | 'partial' | 'paid')
+    //      - note: string | null (optional/nullable, <= 400 chars)
+    //      - updatedAt: timestamp (required)
+    //
+    // 8. Collection: /users/{userId}/entrusted_funds/{fundId}
+    //    Document ID: UUID / fundId
+    //    Fields:
+    //      - id: string (required, immutable, == fundId, 1..128 chars)
+    //      - walletId: string (required, 1..64 chars)
+    //      - title: string (required, 1..120 chars)
+    //      - ownerName: string (required, 1..100 chars)
+    //      - purpose: string (required, enum: 'sharedBill' | 'groupCash' | 'eventFund' | 'familyErrand' | 'other')
+    //      - amount: number (required, > 0, <= 1e15)
+    //      - releasedAmount: number (required, >= 0, <= amount)
+    //      - isSettled: bool (required, coherent: isSettled == (releasedAmount >= amount))
+    //      - note: string | null (optional/nullable, <= 400 chars)
+    //      - createdAt: timestamp (required, immutable on update)
+    //      - updatedAt: timestamp (required)
+    //
+    // 9. Collection: /users/{userId}/planned_purchases/{itemId}
+    //    Document ID: UUID / itemId
+    //    Fields:
+    //      - id: string (required, immutable, == itemId, 1..128 chars)
+    //      - title: string (required, 1..120 chars)
+    //      - categoryId: string (required, 1..40 chars)
+    //      - price: number (required, > 0, <= 1e15)
+    //      - alternativePrice: number | null (optional/nullable, if non-null: > 0 && <= 1e15)
+    //      - reviewDate: timestamp (required)
+    //      - status: string (required, enum: 'saved' | 'bought' | 'cancelled')
+    //      - note: string | null (optional/nullable, <= 400 chars)
+    //      - createdAt: timestamp (required, immutable on update)
+    //      - updatedAt: timestamp (required)
+    //
+    // =========================================================================
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string &&
+        val.size() >= minLen &&
+        val.size() <= maxLen;
+    }
+
+    function isValidNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        validString(data[field], minLen, maxLen);
+    }
+
+    function isValidNullableTimestamp(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] is timestamp;
+    }
+
+    function isValidNullableInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is int &&
+         data[field] >= minVal &&
+         data[field] <= maxVal);
+    }
+
+    function isValidDocId(val, expectedId) {
+      return validString(val, 1, 128) && val == expectedId;
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) &&
+        val >= minVal &&
+        val <= maxVal;
+    }
+
+    function isValidPositiveAmount(val) {
+      return (val is int || val is float) &&
+        val > 0 &&
+        val <= 1000000000000000;
+    }
+
+    function isValidNonNegativeAmount(val) {
+      return (val is int || val is float) &&
+        val >= 0 &&
+        val <= 1000000000000000;
+    }
+
+    function isValidOptionalNonNegativeAmount(data, field) {
+      return !(field in data) ||
+        isValidNonNegativeAmount(data[field]);
+    }
+
+    function isValidNullablePositiveAmount(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidPositiveAmount(data[field]);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) ||
+        data[field] is bool;
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) ||
+        data[field] is timestamp;
+    }
+
+    function isValidOptionalInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        (data[field] is int &&
+         data[field] >= minVal &&
+         data[field] <= maxVal);
+    }
+
+    function isValidOptionalEnum(data, field, allowedValues) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field] in allowedValues);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidNullableEmail(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (validString(data[field], 0, maxLen) &&
+         (data[field].size() == 0 || isValidEmail(data[field])));
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidNullableUrl(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (validString(data[field], 0, maxLen) &&
+         (data[field].size() == 0 || isValidUrl(data[field])));
+    }
+
+    function isValidPlanTierOnCreate(data) {
+      return !('planTier' in data) || data.planTier == 'free';
+    }
+
+    function isValidPlanTierOnUpdate() {
+      let existingTier = resource.data.get('planTier', 'free');
+      return (!('planTier' in resource.data) && !('planTier' in request.resource.data)) ||
+        ('planTier' in request.resource.data && request.resource.data.planTier == existingTier);
+    }
+
+    function isCreatedAtImmutableOnUpdate() {
+      return !('createdAt' in resource.data) ||
+        areImmutableFieldsUnchanged(['createdAt']);
+    }
+
+    function isValidMonthKey(val) {
+      return val is string &&
+        val.size() == 7 &&
+        val.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidReceiptItem(item) {
+      return item is map &&
+        item.keys().hasOnly(['name', 'quantity', 'price']) &&
+        item.keys().hasAll(['name', 'quantity', 'price']) &&
+        validString(item.name, 1, 160) &&
+        item.quantity is int &&
+        item.quantity >= 0 &&
+        item.quantity <= 100000 &&
+        isValidNonNegativeAmount(item.price);
+    }
+
+    function isValidUsageGoalsList(goals) {
+      return goals is list &&
+        goals.size() <= 10 &&
+        (goals.size() < 1 || validString(goals[0], 1, 40)) &&
+        (goals.size() < 2 || validString(goals[1], 1, 40)) &&
+        (goals.size() < 3 || validString(goals[2], 1, 40)) &&
+        (goals.size() < 4 || validString(goals[3], 1, 40)) &&
+        (goals.size() < 5 || validString(goals[4], 1, 40)) &&
+        (goals.size() < 6 || validString(goals[5], 1, 40)) &&
+        (goals.size() < 7 || validString(goals[6], 1, 40)) &&
+        (goals.size() < 8 || validString(goals[7], 1, 40)) &&
+        (goals.size() < 9 || validString(goals[8], 1, 40)) &&
+        (goals.size() < 10 || validString(goals[9], 1, 40));
+    }
+
+    function isValidOptionalUsageGoals(data, field) {
+      return !(field in data) ||
+        isValidUsageGoalsList(data[field]);
+    }
+
+    // =========================================================================
+    // Domain Validators (Invoked on BOTH create and update)
+    // =========================================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+          'fullName',
+          'currency',
+          'monthlyIncomeTarget',
+          'updatedAt',
+          'email',
+          'photoUrl',
+          'authProvider',
+          'planTier',
+          'allowanceCycleDay',
+          'onboardingCompleted',
+          'usageGoals',
+          'customGoalNote',
+          'createdAt',
+          'lastLoginAt'
+        ]) &&
+        hasRequiredFields([
+          'fullName',
+          'currency',
+          'monthlyIncomeTarget',
+          'updatedAt'
+        ]) &&
+        validString(data.fullName, 1, 120) &&
+        validString(data.currency, 3, 6) &&
+        isValidNonNegativeAmount(data.monthlyIncomeTarget) &&
+        data.updatedAt is timestamp &&
+        isValidNullableEmail(data, 'email', 254) &&
+        isValidNullableUrl(data, 'photoUrl', 1024) &&
+        isValidOptionalEnum(data, 'authProvider', ['google', 'password', 'apple']) &&
+        isValidOptionalEnum(data, 'planTier', ['free', 'pro']) &&
+        isValidOptionalInt(data, 'allowanceCycleDay', 1, 31) &&
+        isValidOptionalBool(data, 'onboardingCompleted') &&
+        isValidOptionalUsageGoals(data, 'usageGoals') &&
+        isValidNullableString(data, 'customGoalNote', 0, 240) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'lastLoginAt');
+    }
+
+    function isValidWallet(data, walletId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'name',
+          'type',
+          'accountSuffix',
+          'balance',
+          'themeKey',
+          'isFrozen',
+          'isActive',
+          'sortOrder',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'name',
+          'type',
+          'accountSuffix',
+          'balance',
+          'themeKey',
+          'isFrozen',
+          'isActive',
+          'sortOrder',
+          'updatedAt'
+        ]) &&
+        isValidDocId(data.id, walletId) &&
+        validString(data.name, 1, 80) &&
+        data.type is string &&
+        data.type in ['cash', 'bank', 'ewallet'] &&
+        validString(data.accountSuffix, 1, 16) &&
+        isValidNumberRange(data.balance, -1000000000000000, 1000000000000000) &&
+        data.themeKey is string &&
+        data.themeKey in ['yellow', 'mint', 'blue', 'violet', 'coral'] &&
+        data.isFrozen is bool &&
+        data.isActive is bool &&
+        data.sortOrder is int &&
+        data.sortOrder >= 0 &&
+        data.sortOrder <= 10000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, transactionId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'walletId',
+          'destinationWalletId',
+          'title',
+          'merchant',
+          'categoryId',
+          'type',
+          'amount',
+          'discountAmount',
+          'isEntrusted',
+          'note',
+          'occurredAt',
+          'isFromReceipt',
+          'receiptItems',
+          'receiptRawText',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'walletId',
+          'title',
+          'categoryId',
+          'type',
+          'amount',
+          'occurredAt',
+          'isFromReceipt',
+          'receiptItems',
+          'createdAt'
+        ]) &&
+        isValidDocId(data.id, transactionId) &&
+        validString(data.walletId, 1, 64) &&
+        isValidNullableString(data, 'destinationWalletId', 0, 64) &&
+        !('destinationWalletId' in data &&
+          data.destinationWalletId is string &&
+          data.destinationWalletId == data.walletId) &&
+        validString(data.title, 1, 120) &&
+        isValidNullableString(data, 'merchant', 0, 120) &&
+        validString(data.categoryId, 1, 40) &&
+        data.type is string &&
+        data.type in ['expense', 'income', 'transfer', 'savings'] &&
+        isValidNonNegativeAmount(data.amount) &&
+        isValidOptionalNonNegativeAmount(data, 'discountAmount') &&
+        isValidOptionalBool(data, 'isEntrusted') &&
+        isValidNullableString(data, 'note', 0, 500) &&
+        data.occurredAt is timestamp &&
+        data.isFromReceipt is bool &&
+        data.receiptItems is list &&
+        data.receiptItems.size() <= 100 &&
+        (data.receiptItems.size() == 0 ||
+          (isValidReceiptItem(data.receiptItems[0]) &&
+           isValidReceiptItem(data.receiptItems[data.receiptItems.size() - 1]))) &&
+        isValidNullableString(data, 'receiptRawText', 0, 8000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSavingsGoal(data, goalId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'title',
+          'targetAmount',
+          'currentAmount',
+          'deadline',
+          'colorHex',
+          'iconKey',
+          'note',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'title',
+          'targetAmount',
+          'currentAmount',
+          'colorHex',
+          'iconKey',
+          'updatedAt'
+        ]) &&
+        isValidDocId(data.id, goalId) &&
+        validString(data.title, 1, 100) &&
+        isValidPositiveAmount(data.targetAmount) &&
+        isValidNonNegativeAmount(data.currentAmount) &&
+        isValidNullableTimestamp(data, 'deadline') &&
+        validString(data.colorHex, 4, 12) &&
+        validString(data.iconKey, 1, 32) &&
+        isValidNullableString(data, 'note', 0, 400) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavingsContribution(data, goalId, contributionId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'goalId',
+          'walletId',
+          'amount',
+          'note',
+          'contributedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'goalId',
+          'amount',
+          'contributedAt'
+        ]) &&
+        isValidDocId(data.id, contributionId) &&
+        isValidDocId(data.goalId, goalId) &&
+        isValidNullableString(data, 'walletId', 0, 64) &&
+        isValidPositiveAmount(data.amount) &&
+        isValidNullableString(data, 'note', 0, 300) &&
+        data.contributedAt is timestamp;
+    }
+
+    function isValidBudget(data, budgetId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'categoryId',
+          'monthKey',
+          'limitAmount',
+          'warningThreshold',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'categoryId',
+          'monthKey',
+          'limitAmount',
+          'warningThreshold',
+          'updatedAt'
+        ]) &&
+        isValidDocId(data.id, budgetId) &&
+        validString(data.categoryId, 1, 40) &&
+        isValidMonthKey(data.monthKey) &&
+        isValidPositiveAmount(data.limitAmount) &&
+        (data.warningThreshold is int || data.warningThreshold is float) &&
+        data.warningThreshold > 0 &&
+        data.warningThreshold <= 1 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBillDebtStatusCoherence(data) {
+      return (data.status == 'pending' && data.paidAmount == 0) ||
+        (data.status == 'partial' && data.paidAmount > 0 && data.paidAmount < data.amount) ||
+        (data.status == 'paid' && data.paidAmount == data.amount);
+    }
+
+    function isValidBillDebtTransition(oldData, newData) {
+      return oldData.status == newData.status ||
+        (oldData.status == 'pending' && newData.status in ['partial', 'paid']) ||
+        (oldData.status == 'partial' && newData.status == 'paid');
+    }
+
+    function isValidBillDebt(data, itemId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'kind',
+          'title',
+          'counterparty',
+          'categoryId',
+          'amount',
+          'paidAmount',
+          'dueDate',
+          'isRecurring',
+          'recurrenceDay',
+          'status',
+          'note',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'kind',
+          'title',
+          'counterparty',
+          'categoryId',
+          'amount',
+          'paidAmount',
+          'dueDate',
+          'isRecurring',
+          'status',
+          'updatedAt'
+        ]) &&
+        isValidDocId(data.id, itemId) &&
+        data.kind is string &&
+        data.kind in ['bill', 'debt', 'receivable'] &&
+        validString(data.title, 1, 120) &&
+        validString(data.counterparty, 1, 100) &&
+        validString(data.categoryId, 1, 40) &&
+        isValidPositiveAmount(data.amount) &&
+        isValidNonNegativeAmount(data.paidAmount) &&
+        data.paidAmount <= data.amount &&
+        data.dueDate is timestamp &&
+        data.isRecurring is bool &&
+        isValidNullableInt(data, 'recurrenceDay', 1, 31) &&
+        data.status is string &&
+        data.status in ['pending', 'partial', 'paid'] &&
+        isValidBillDebtStatusCoherence(data) &&
+        isValidNullableString(data, 'note', 0, 400) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEntrustedFund(data, fundId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'walletId',
+          'title',
+          'ownerName',
+          'purpose',
+          'amount',
+          'releasedAmount',
+          'isSettled',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'walletId',
+          'title',
+          'ownerName',
+          'purpose',
+          'amount',
+          'releasedAmount',
+          'isSettled',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidDocId(data.id, fundId) &&
+        validString(data.walletId, 1, 64) &&
+        validString(data.title, 1, 120) &&
+        validString(data.ownerName, 1, 100) &&
+        data.purpose is string &&
+        data.purpose in ['sharedBill', 'groupCash', 'eventFund', 'familyErrand', 'other'] &&
+        isValidPositiveAmount(data.amount) &&
+        isValidNonNegativeAmount(data.releasedAmount) &&
+        data.releasedAmount <= data.amount &&
+        data.isSettled is bool &&
+        data.isSettled == (data.releasedAmount >= data.amount) &&
+        isValidNullableString(data, 'note', 0, 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlannedPurchase(data, itemId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'title',
+          'categoryId',
+          'price',
+          'alternativePrice',
+          'reviewDate',
+          'status',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'title',
+          'categoryId',
+          'price',
+          'reviewDate',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidDocId(data.id, itemId) &&
+        validString(data.title, 1, 120) &&
+        validString(data.categoryId, 1, 40) &&
+        isValidPositiveAmount(data.price) &&
+        isValidNullablePositiveAmount(data, 'alternativePrice') &&
+        data.reviewDate is timestamp &&
+        data.status is string &&
+        data.status in ['saved', 'bought', 'cancelled'] &&
+        isValidNullableString(data, 'note', 0, 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules (Strict Single-User Ownership under /users/{userId})
+    // =========================================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data) &&
+        isValidPlanTierOnCreate(request.resource.data);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUser(request.resource.data) &&
+        isValidPlanTierOnUpdate() &&
+        isCreatedAtImmutableOnUpdate();
+      allow delete: if isOwner(userId);
+
+      match /wallets/{walletId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidWallet(request.resource.data, walletId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id']) &&
+          isValidWallet(request.resource.data, walletId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /transactions/{transactionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidTransaction(request.resource.data, transactionId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+          isValidTransaction(request.resource.data, transactionId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /savings_goals/{goalId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidSavingsGoal(request.resource.data, goalId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id']) &&
+          isValidSavingsGoal(request.resource.data, goalId);
+        allow delete: if isOwner(userId);
+
+        match /contributions/{contributionId} {
+          allow read: if isOwner(userId);
+          allow create: if isOwner(userId) &&
+            uidUnchanged() &&
+            existsAfter(/databases/$(database)/documents/users/$(userId)/savings_goals/$(goalId)) &&
+            isValidSavingsContribution(request.resource.data, goalId, contributionId);
+          allow update: if isOwner(userId) &&
+            uidNotModified() &&
+            existsAfter(/databases/$(database)/documents/users/$(userId)/savings_goals/$(goalId)) &&
+            areImmutableFieldsUnchanged(['id', 'goalId']) &&
+            isValidSavingsContribution(request.resource.data, goalId, contributionId);
+          allow delete: if isOwner(userId);
+        }
+      }
+
+      match /budgets/{budgetId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidBudget(request.resource.data, budgetId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id']) &&
+          isValidBudget(request.resource.data, budgetId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /bills_debts/{itemId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidBillDebt(request.resource.data, itemId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id']) &&
+          isValidBillDebt(request.resource.data, itemId) &&
+          isValidBillDebtTransition(resource.data, request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /entrusted_funds/{fundId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidEntrustedFund(request.resource.data, fundId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+          isValidEntrustedFund(request.resource.data, fundId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /planned_purchases/{itemId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidPlannedPurchase(request.resource.data, itemId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+          isValidPlannedPurchase(request.resource.data, itemId);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // =========================================================================
+    // Default Deny — Block all other paths
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

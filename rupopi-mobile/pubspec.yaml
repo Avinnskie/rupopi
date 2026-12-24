@@ -1,0 +1,54 @@
+name: sakuflow
+description: "SakuFlow — Aplikasi manajemen keuangan pribadi dengan AI Camera Scan Struk (On-Device OCR), Tabungan, Multi-Dompet, Budget, Tagihan & Hutang, serta Sinkronisasi Firebase."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.2
+  firebase_core: ^3.13.0
+  firebase_auth: ^5.5.2
+  cloud_firestore: ^5.6.6
+  google_sign_in: ^7.1.1
+  shared_preferences: ^2.3.5
+  google_mlkit_text_recognition: ^1.0.3
+  image_picker: ^1.1.2
+  fl_chart: ^0.70.2
+  intl: ^0.20.2
+  google_fonts: ^6.2.1
+  excel: ^4.0.6
+  path_provider: ^2.1.5
+  share_plus: ^10.1.4
+  uuid: ^4.5.1
+  audioplayers: ^6.1.0
+  camera: ^0.12.2
+  rive: ^0.14.11
+  speech_to_text: ^7.5.0
+  sign_in_with_apple: ^8.2.0
+  crypto: ^3.0.8
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  home_widget: ^0.11.0
+  local_auth: ^3.0.0
+  local_auth_android: ^2.0.0
+  local_auth_darwin: ^2.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sounds/
+    - assets/rive/
+    - assets/images/mascots/
+    - assets/images/categories/
+    - assets/images/features/
+    - assets/images/goals/

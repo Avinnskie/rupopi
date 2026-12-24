@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="90dp"
+    android:viewportWidth="240"
+    android:viewportHeight="90">
+    <!-- Desert terracotta dune backdrop for broken mood (Image 7) -->
+    <path
+        android:fillColor="#BFB86228"
+        android:pathData="M70,90 Q145,28 206,54 Q228,64 240,46 L240,90 Z" />
+    <path
+        android:fillColor="#E0964918"
+        android:pathData="M108,90 Q178,48 240,66 L240,90 Z" />
+</vector>

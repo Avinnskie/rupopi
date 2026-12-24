@@ -1,0 +1,378 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_theme.dart';
+import 'package:sakuflow/src/lib/back_navigation_controller.dart';
+import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
+
+import '../components/molecules/rupi_loading_view.dart';
+import '../components/organisms/floating_nav_dock.dart';
+import '../components/organisms/streak_detail_sheet.dart';
+import '../components/organisms/transaction_calculator_sheet.dart';
+import '../components/organisms/voice_expense_sheet.dart';
+import '../components/providers/index.dart';
+import '../components/templates/index.dart';
+import '../data/home_widget_snapshot.dart';
+import '../data/notification_model.dart';
+import '../data/transaction_model.dart';
+import 'account_page.dart';
+import 'app_lock_pin_page.dart';
+import 'home_page.dart';
+import 'insight_page.dart';
+import 'planning_page.dart';
+import 'scanner_page.dart';
+import 'wallets_page.dart';
+
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  static const int _maxHistoryLength = 24;
+
+  int _tabIndex = 0;
+  PlanningTab _planningInitialTab = PlanningTab.savings;
+  final List<int> _tabHistory = <int>[];
+  final BackInterceptController _childBackController =
+      BackInterceptController();
+  DateTime? _lastExitAttempt;
+  FinanceProvider? _financeRef;
+  NotificationProvider? _notificationRef;
+  AuthProvider? _authRef;
+  AppLockProvider? _lockRef;
+  StreamSubscription<HomeWidgetAction>? _widgetClickSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final finance = context.read<FinanceProvider>();
+      final notifications = context.read<NotificationProvider>();
+      final auth = context.read<AuthProvider>();
+      _financeRef = finance;
+      _notificationRef = notifications;
+      _authRef = auth;
+      _lockRef = context.read<AppLockProvider?>();
+      if (_lockRef?.takeNeedsNewPin() ?? false) {
+        unawaited(AppLockPinPage.create(context));
+      }
+
+      finance.addListener(_handleFinanceChanged);
+      notifications.addListener(_handleNotificationTap);
+      _widgetClickSub = HomeWidgetSyncService.instance.actionClicks.listen(
+        _dispatchHomeWidgetAction,
+      );
+
+      unawaited(_bootstrapProviders(finance, notifications, auth));
+    });
+  }
+
+  Future<void> _bootstrapProviders(
+    FinanceProvider finance,
+    NotificationProvider notifications,
+    AuthProvider auth,
+  ) async {
+    await finance.initialize();
+    if (!mounted) return;
+    await HomeWidgetSyncService.instance.initialize();
+    await HomeWidgetSyncService.instance.syncFromFinance(
+      finance,
+      userName: auth.displayName,
+      force: true,
+    );
+    if (!mounted) return;
+    await notifications.initialize(
+      scopeKey: auth.user?.uid ?? 'guest_demo',
+      allowanceCycleDay: auth.profile?.allowanceCycleDay ?? 1,
+      requestPermissionOnInit: true,
+    );
+    if (!mounted) return;
+    await notifications.syncWithFinance(
+      finance,
+      allowanceCycleDay: auth.profile?.allowanceCycleDay ?? 1,
+      forceReschedule: true,
+      emitInstantBudgetAlerts: false,
+    );
+    if (!mounted) return;
+    _handleNotificationTap();
+    final initialWidgetAction =
+        await HomeWidgetSyncService.instance.getInitialLaunchAction();
+    if (initialWidgetAction != null && mounted) {
+      _dispatchHomeWidgetAction(initialWidgetAction);
+    }
+  }
+
+  void _handleFinanceChanged() {
+    final finance = _financeRef;
+    final notifications = _notificationRef;
+    if (finance == null || finance.isLoading) return;
+    unawaited(
+      HomeWidgetSyncService.instance.syncFromFinance(
+        finance,
+        userName: _authRef?.displayName ?? 'Kamu',
+      ),
+    );
+    if (notifications != null) {
+      unawaited(
+        notifications.syncWithFinance(
+          finance,
+          allowanceCycleDay: _authRef?.profile?.allowanceCycleDay ?? 1,
+        ),
+      );
+    }
+  }
+
+  /// Widget dan notifikasi tidak boleh membuka apa pun di balik layar kunci,
+  /// misalnya mikrofon untuk catat suara.
+  void _runWhenUnlocked(VoidCallback action) {
+    final lock = _lockRef;
+    if (lock == null) return action();
+    lock.runWhenUnlocked(action);
+  }
+
+  void _dispatchHomeWidgetAction(HomeWidgetAction action) =>
+      _runWhenUnlocked(() => _openHomeWidgetAction(action));
+
+  void _openHomeWidgetAction(HomeWidgetAction action) {
+    if (!mounted) return;
+    switch (action) {
+      case HomeWidgetAction.catat:
+        TransactionCalculatorSheet.show(
+          context,
+          initialType: TransactionType.expense,
+        );
+      case HomeWidgetAction.isiSaldo:
+        TransactionCalculatorSheet.show(
+          context,
+          initialType: TransactionType.income,
+        );
+      case HomeWidgetAction.scan:
+        _setTab(2);
+      case HomeWidgetAction.suara:
+        VoiceExpenseSheet.show(context);
+      case HomeWidgetAction.tabungan:
+        _openPlanningTab(PlanningTab.savings);
+      case HomeWidgetAction.tagihan:
+        _openPlanningTab(PlanningTab.bills);
+      case HomeWidgetAction.budget:
+        _openPlanningTab(PlanningTab.budgets);
+      case HomeWidgetAction.streak:
+        final finance = _financeRef;
+        if (finance != null) {
+          StreakDetailSheet.show(
+            context,
+            streak: finance.loggingStreak,
+            onLogNow: () => TransactionCalculatorSheet.show(
+              context,
+              initialType: TransactionType.expense,
+            ),
+          );
+        }
+      case HomeWidgetAction.home:
+        _setTab(0);
+    }
+  }
+
+  void _handleNotificationTap() {
+    if (!mounted) return;
+    final action = _notificationRef?.consumePendingTapAction();
+    if (action == null || action == RupopiNotificationAction.none) return;
+    _runWhenUnlocked(() => _openNotificationAction(action));
+  }
+
+  void _openNotificationAction(RupopiNotificationAction action) {
+    if (!mounted) return;
+    switch (action) {
+      case RupopiNotificationAction.openQuickRecord:
+        TransactionCalculatorSheet.show(
+          context,
+          initialType: TransactionType.expense,
+        );
+      case RupopiNotificationAction.openBills:
+        _openPlanningTab(PlanningTab.bills);
+      case RupopiNotificationAction.openBudgets:
+        _openPlanningTab(PlanningTab.budgets);
+      case RupopiNotificationAction.openSavings:
+        _openPlanningTab(PlanningTab.savings);
+      case RupopiNotificationAction.openInsight:
+        InsightPage.open(context, initialTab: InsightTab.statistics);
+      case RupopiNotificationAction.none:
+        break;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(
+        _notificationRef?.refreshPermissions(rescheduleIfChanged: true),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _widgetClickSub?.cancel();
+    _financeRef?.removeListener(_handleFinanceChanged);
+    _notificationRef?.removeListener(_handleNotificationTap);
+    super.dispose();
+  }
+
+  void _setTab(int index, {bool recordHistory = true}) {
+    if (index == _tabIndex) return;
+    setState(() {
+      if (recordHistory) {
+        if (_tabHistory.isEmpty || _tabHistory.last != _tabIndex) {
+          _tabHistory.add(_tabIndex);
+          if (_tabHistory.length > _maxHistoryLength) {
+            _tabHistory.removeAt(0);
+          }
+        }
+      }
+      _tabIndex = index;
+      _lastExitAttempt = null;
+    });
+  }
+
+  void _openPlanningTab(PlanningTab tab) {
+    setState(() => _planningInitialTab = tab);
+    _setTab(1);
+  }
+
+  void _handleSystemBack() {
+    // 1. Give the active tab first chance to step back internally
+    //    (e.g. Receipt Review -> Live Camera, Planning sub-tab, or Home search).
+    if (_childBackController.handleBack()) {
+      _lastExitAttempt = null;
+      return;
+    }
+
+    // 2. Pop visited tab history so Back always returns to the previous page.
+    if (_tabHistory.isNotEmpty) {
+      final previousTab = _tabHistory.removeLast();
+      setState(() {
+        _tabIndex = previousTab;
+        _lastExitAttempt = null;
+      });
+      return;
+    }
+
+    // 3. Safety net: if not on Beranda and history is empty, return to Beranda.
+    if (_tabIndex != 0) {
+      setState(() {
+        _tabIndex = 0;
+        _lastExitAttempt = null;
+      });
+      return;
+    }
+
+    // 4. Already at root Beranda: require double-back within 2 seconds to exit.
+    final now = DateTime.now();
+    if (_lastExitAttempt != null &&
+        now.difference(_lastExitAttempt!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+
+    _lastExitAttempt = now;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      const SnackBar(
+        content: Text('Tekan kembali sekali lagi untuk keluar dari Rupopi'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLoading = context.select<FinanceProvider, bool>((p) => p.isLoading);
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: Scaffold(
+        backgroundColor: SakuColors.canvas,
+        extendBody: true,
+        body: isLoading
+            ? const RupiLoadingView(
+                message: 'Memuat catatanmu...',
+              )
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.topCenter,
+                      fit: StackFit.expand,
+                      children: [
+                        ...previousChildren,
+                        ?currentChild,
+                      ],
+                    ),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.025),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey<int>(_tabIndex),
+                      child: switch (_tabIndex) {
+                        0 => HomePage(
+                            onNavigateTab: _setTab,
+                            onOpenPlanningTab: _openPlanningTab,
+                            backController: _childBackController,
+                          ),
+                        1 => PlanningPage(
+                            onNavigateToScanner: () => _setTab(2),
+                            initialTab: _planningInitialTab,
+                            backController: _childBackController,
+                          ),
+                        2 => ScannerPage(
+                            onReceiptSaved: () => _setTab(0),
+                            onBack: _handleSystemBack,
+                            backController: _childBackController,
+                          ),
+                        3 => const WalletsPage(),
+                        _ => const AccountPage(embeddedInShell: true),
+                      },
+                    ),
+                  ),
+                  if (_tabIndex != 2)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: FloatingNavDock(
+                        currentIndex: _tabIndex,
+                        onSelected: _setTab,
+                        onCenterLongPress: () => VoiceExpenseSheet.show(context),
+                        onVoiceTap: () => VoiceExpenseSheet.show(context),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}

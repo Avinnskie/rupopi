@@ -1,0 +1,24 @@
+.DS_Store
+
+# Cadangan, paket pemasangan, dan file kerja lokal
+/_backup*/
+/_hapus_saja_file_sementara/
+/Claude outputs/
+/rupopi-boleh-beli/
+/rupopi-boleh-beli.zip
+/Rupopi motion graphic.mp4
+
+# Rahasia: jangan pernah diunggah
+.env
+.env.*
+key.properties
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+*service-account*.json
+*adminsdk*.json
+
+# Laporan build Android
+/rupopi-mobile/android/build/

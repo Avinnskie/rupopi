@@ -1,0 +1,86 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="176dp"
+    android:height="154dp"
+    android:viewportWidth="176"
+    android:viewportHeight="154">
+    <!-- Left banknote ear -->
+    <path
+        android:fillColor="#41CAFA"
+        android:pathData="M40.25,53.76 C33.04,27.13 30.28,13.62 31.99,13.22 C33.79,13.01 44.45,8.76 63.97,0.45 C65.87,-0.15 66.88,0.70 66.98,3.00 C70.58,29.63 75.99,46.05 83.19,52.26 Z" />
+    <path
+        android:fillColor="#AAE8FF"
+        android:pathData="M55.41,19.98 A11.86,11.86 0 1,1 55.40,43.70 A11.86,11.86 0 1,1 55.41,19.98 Z" />
+    <!-- Right banknote ear -->
+    <path
+        android:fillColor="#41CAFA"
+        android:pathData="M135.45,53.76 C142.66,27.13 145.42,13.62 143.71,13.22 C141.91,13.01 131.25,8.76 111.73,0.45 C109.83,-0.15 108.82,0.70 108.72,3.00 C105.12,29.63 99.71,46.05 92.51,52.26 Z" />
+    <path
+        android:fillColor="#AAE8FF"
+        android:pathData="M120.29,19.83 A11.86,11.86 0 1,1 120.28,43.55 A11.86,11.86 0 1,1 120.29,19.83 Z" />
+    <!-- Wallet body -->
+    <path
+        android:fillColor="#FFC546"
+        android:pathData="M35.59,49.71 C70.53,51.01 105.47,50.91 140.41,49.41 C156.43,49.31 166.59,56.26 170.89,70.28 C176.90,93.86 178.25,127.95 171.19,134.85 C150.77,157.53 25.23,160.23 4.81,134.70 C-2.70,125.54 -0.45,91.15 5.41,69.83 C9.91,56.91 19.97,50.21 35.59,49.71 Z" />
+    <!-- Flap seam & clasp -->
+    <path
+        android:pathData="M6.16,66.08 L88.0,92.66 L169.24,65.92"
+        android:strokeWidth="3.9"
+        android:strokeColor="#FBF2E2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FBF2E2"
+        android:pathData="M82.59,81.99 C86.20,81.59 89.80,81.59 93.41,81.99 L95.66,97.91 C90.55,98.71 85.50,98.71 80.49,97.91 Z" />
+    <!-- Wide worried eyes -->
+    <path
+        android:fillColor="#FBF2E2"
+        android:pathData="M56.61,95.36 A17.12,17.12 0 1,1 56.60,129.60 A17.12,17.12 0 1,1 56.61,95.36 Z" />
+    <path
+        android:fillColor="#29222E"
+        android:pathData="M56.61,102.33 A10.6,10.6 0 1,1 56.60,123.53 A10.6,10.6 0 1,1 56.61,102.33 Z" />
+    <path
+        android:fillColor="#EDFBF2E2"
+        android:pathData="M52.81,106.33 A2.8,2.8 0 1,1 52.80,111.93 A2.8,2.8 0 1,1 52.81,106.33 Z" />
+
+    <path
+        android:fillColor="#FBF2E2"
+        android:pathData="M119.54,95.36 A17.12,17.12 0 1,1 119.53,129.60 A17.12,17.12 0 1,1 119.54,95.36 Z" />
+    <path
+        android:fillColor="#29222E"
+        android:pathData="M119.54,102.33 A10.6,10.6 0 1,1 119.53,123.53 A10.6,10.6 0 1,1 119.54,102.33 Z" />
+    <path
+        android:fillColor="#EDFBF2E2"
+        android:pathData="M115.74,106.33 A2.8,2.8 0 1,1 115.73,111.93 A2.8,2.8 0 1,1 115.74,106.33 Z" />
+
+    <!-- Lower cheek covers -->
+    <path
+        android:fillColor="#FFC546"
+        android:pathData="M38.14,135.75 A18.47,15.16 0 1,1 75.08,135.75 A18.47,15.16 0 1,1 38.14,135.75 Z" />
+    <path
+        android:fillColor="#FFC546"
+        android:pathData="M101.07,135.75 A18.47,15.16 0 1,1 138.01,135.75 A18.47,15.16 0 1,1 101.07,135.75 Z" />
+    <!-- Worried slanted eyebrows -->
+    <path
+        android:pathData="M42.61,95.48 L66.61,90.48"
+        android:strokeWidth="3.2"
+        android:strokeColor="#29222E"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M109.54,90.48 L133.54,95.48"
+        android:strokeWidth="3.2"
+        android:strokeColor="#29222E"
+        android:strokeLineCap="round" />
+    <!-- Tense worried frown -->
+    <path
+        android:pathData="M80,129 Q88,125.5 96,129"
+        android:strokeWidth="2.8"
+        android:strokeColor="#29222E"
+        android:strokeLineCap="round" />
+    <!-- Sky-blue panic sweat drop -->
+    <path
+        android:fillColor="#41CAFA"
+        android:pathData="M151,68 Q158,79 151,84 Q144,79 151,68 Z" />
+    <path
+        android:fillColor="#D9FFFFFF"
+        android:pathData="M149,76.9 A1.6,1.6 0 1,1 148.99,80.1 A1.6,1.6 0 1,1 149,76.9 Z" />
+</vector>

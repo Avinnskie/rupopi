@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rupi untuk ikon adaptif Android 8 ke atas -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <group android:translateX="24.520" android:translateY="28.805" android:scaleX="0.335" android:scaleY="0.335">
+    <path android:fillColor="#FF41CAFA" android:pathData="M40.2,60C33,27.1 30.3,13.6 32,13.2C33.8,13 44.5,8.8 64,0.5C65.9,-0.2 66.9,0.7 67,3C70.6,29.6 76,46 83.2,60Z" />
+    <path android:fillColor="#FFAAE8FF" android:pathData="M43.5,31.8a11.9,11.9 0 1,0 23.8,0a11.9,11.9 0 1,0 -23.8,0Z" />
+    <path android:fillColor="#FF41CAFA" android:pathData="M135.5,60C142.7,27.1 145.4,13.6 143.7,13.2C141.9,13 131.2,8.8 111.7,0.5C109.8,-0.2 108.8,0.7 108.7,3C105.1,29.6 99.7,46 92.5,60Z" />
+    <path android:fillColor="#FFAAE8FF" android:pathData="M108.39999999999999,31.7a11.9,11.9 0 1,0 23.8,0a11.9,11.9 0 1,0 -23.8,0Z" />
+    <path android:fillColor="#FFFFC546" android:pathData="M35.59,49.71C70.53,51.01 105.47,50.91 140.41,49.41C156.43,49.31 166.59,56.26 170.89,70.28C176.9,93.86 178.25,127.95 171.19,134.85C150.77,157.53 25.23,160.23 4.81,134.7C-2.7,125.54 -0.45,91.15 5.41,69.83C9.91,56.91 19.97,50.21 35.59,49.71Z" />
+    <path android:strokeColor="#FFFBF2E2" android:strokeWidth="4.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6.16,66.08L88,92.66L169.24,65.92" />
+    <path android:fillColor="#FFFBF2E2" android:pathData="M82.59,81.99C86.2,81.59 89.8,81.59 93.41,81.99L95.66,97.91C90.55,98.71 85.5,98.71 80.49,97.91Z" />
+    <group android:translateX="56.6" android:translateY="112.5" android:scaleX="1.12" android:scaleY="1.12">
+      <path android:fillColor="#FFFBF2E2" android:pathData="M-17.1,0a17.1,17.1 0 1,0 34.2,0a17.1,17.1 0 1,0 -34.2,0Z" />
+      <path android:fillColor="#FF29222E" android:pathData="M-12.6,0.4a12.6,12.6 0 1,0 25.2,0a12.6,12.6 0 1,0 -25.2,0Z" />
+      <path android:fillColor="#FFFBF2E2" android:pathData="M0,-12.6C1,-5.4 4.7,-1.2 11.1,0C4.7,0.9 1,4.7 0,11.3C-1.1,4.8 -4.8,1 -11.1,0C-4.8,-1.2 -1.1,-5.4 0,-12.6Z" />
+      <path android:fillColor="#FFFFC546" android:pathData="M-18.5,21.2a18.5,10.5 0 1,0 37.0,0a18.5,10.5 0 1,0 -37.0,0Z" />
+    </group>
+    <group android:translateX="119.5" android:translateY="112.5" android:scaleX="1.12" android:scaleY="1.12">
+      <path android:fillColor="#FFFBF2E2" android:pathData="M-17.1,0a17.1,17.1 0 1,0 34.2,0a17.1,17.1 0 1,0 -34.2,0Z" />
+      <path android:fillColor="#FF29222E" android:pathData="M-12.6,0.4a12.6,12.6 0 1,0 25.2,0a12.6,12.6 0 1,0 -25.2,0Z" />
+      <path android:fillColor="#FFFBF2E2" android:pathData="M0,-12.6C1,-5.4 4.7,-1.2 11.1,0C4.7,0.9 1,4.7 0,11.3C-1.1,4.8 -4.8,1 -11.1,0C-4.8,-1.2 -1.1,-5.4 0,-12.6Z" />
+      <path android:fillColor="#FFFFC546" android:pathData="M-18.5,21.2a18.5,10.5 0 1,0 37.0,0a18.5,10.5 0 1,0 -37.0,0Z" />
+    </group>
+    <path android:strokeColor="#FF29222E" android:strokeWidth="3.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M77.6,123.6C83.8,131.4 92.4,131.4 98.7,123.6" />
+  </group>
+</vector>

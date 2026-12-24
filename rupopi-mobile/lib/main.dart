@@ -1,0 +1,90 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_theme.dart';
+import 'package:sakuflow/src/lib/device_data_guard.dart';
+import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:sakuflow/src/lib/rive_runtime_service.dart';
+
+import 'src/app/app_entry_gate.dart';
+import 'src/app/app_lock_gate.dart';
+import 'src/components/providers/index.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
+      systemNavigationBarColor: SakuColors.canvas,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
+
+  await Future.wait<void>([
+    FirebaseBootstrap.tryInitialize(),
+    RiveRuntimeService.warmUp().then((_) {}),
+  ]);
+
+  try {
+    await DeviceDataGuard.signOutAfterReinstall(
+      isIos: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
+      signOut: () async => FirebaseBootstrap.authOrNull?.signOut(),
+    );
+  } catch (_) {
+    // Jangan sampai aplikasi gagal terbuka hanya karena pemeriksaan ini.
+  }
+
+  // Dimuat sebelum layar pertama, supaya saldo tidak sempat terlihat.
+  final appLock = AppLockProvider();
+  await appLock.load();
+
+  runApp(RupopiApp(appLock: appLock));
+}
+
+typedef SakuFlowApp = RupopiApp;
+
+class RupopiApp extends StatelessWidget {
+  const RupopiApp({super.key, this.appLock});
+
+  /// Kunci yang sudah dimuat di [main]. Kalau kosong, dimuat di sini.
+  final AppLockProvider? appLock;
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
+        ChangeNotifierProvider<FinanceProvider>(create: (_) => FinanceProvider()),
+        ChangeNotifierProvider<NotificationProvider>(
+          create: (_) => NotificationProvider(),
+        ),
+        ChangeNotifierProvider<AppLockProvider>(
+          create: (_) {
+            final loaded = appLock;
+            if (loaded != null) return loaded;
+            final lock = AppLockProvider();
+            unawaited(lock.load());
+            return lock;
+          },
+        ),
+      ],
+      child: AppLockLifecycle(
+        child: MaterialApp(
+          title: 'Rupopi',
+          debugShowCheckedModeBanner: false,
+          theme: SakuTheme.buildTheme(),
+          navigatorKey: rupopiNavigatorKey,
+          builder: (_, child) =>
+              AppLockGate(child: child ?? const SizedBox.shrink()),
+          home: const AppEntryGate(),
+        ),
+      ),
+    );
+  }
+}

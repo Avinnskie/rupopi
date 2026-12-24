@@ -1,0 +1,165 @@
+import 'package:flutter/material.dart';
+import 'package:sakuflow/src/lib/app_theme.dart';
+import 'package:sakuflow/src/lib/formatters.dart';
+import 'package:sakuflow/src/lib/rupopi_assets.dart';
+
+import '../../data/category_catalog.dart';
+import '../../data/transaction_model.dart';
+import '../../data/wallet_model.dart';
+import '../atoms/index.dart';
+
+class TransactionRow extends StatelessWidget {
+  const TransactionRow({
+    super.key,
+    required this.transaction,
+    this.wallet,
+    this.onTap,
+    this.compact = false,
+  });
+
+  final TransactionModel transaction;
+  final WalletModel? wallet;
+  final VoidCallback? onTap;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final category = CategoryCatalog.byId(transaction.categoryId);
+    final isPositive = transaction.type == TransactionType.income;
+    final isSavings = transaction.type == TransactionType.savings;
+    final isTransfer = transaction.type == TransactionType.transfer;
+
+    final typeTag = transaction.isEntrusted
+        ? 'Titipan'
+        : transaction.isFromReceipt
+            ? 'Scan OCR'
+            : transaction.isExternalTransfer
+                ? 'Ke Orang Lain'
+                : isTransfer
+                    ? 'Antar Dompet'
+                    : isSavings
+                        ? 'Tabungan'
+                        : isPositive
+                            ? 'Pemasukan'
+                            : 'Pengeluaran';
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          child: Row(
+            children: [
+              CategoryAvatar(
+                icon: isTransfer ? Icons.swap_horiz_rounded : category.icon,
+                color: isTransfer ? SakuColors.cardBlue : category.color,
+                assetPath: transaction.isEntrusted
+                    ? RupopiAssets.featTitipan
+                    : isTransfer
+                        ? RupopiAssets.featTransfer
+                        : category.assetPath,
+                walletDotColor: wallet?.theme.accentColor,
+                size: 46,
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      transaction.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SakuColors.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      compact
+                          ? '${wallet?.name ?? category.label} - ${SakuFormatters.compactTimeOrDay(transaction.occurredAt)}'
+                          : '${wallet?.name ?? category.label} - ${SakuFormatters.relativeDay(transaction.occurredAt)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SakuColors.inkMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                flex: 0,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: SignedCurrencyText(
+                        amount: transaction.amount,
+                        isPositive: isPositive,
+                        fontSize: 14.5,
+                        neutralColor: isSavings
+                            ? SakuColors.cardBlueDeep
+                            : SakuColors.ink,
+                      ),
+                    ),
+                    if (transaction.discountAmount > 0) ...[
+                      const SizedBox(height: 2),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: SakuColors.pastelMint.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Hemat ${SakuFormatters.compactRupiah(transaction.discountAmount)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: SakuColors.positive,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ] else if (!compact) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        typeTag,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: transaction.isEntrusted
+                              ? SakuColors.cardVioletDeep
+                              : transaction.isFromReceipt
+                                  ? SakuColors.cardBlueDeep
+                                  : SakuColors.inkMuted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
