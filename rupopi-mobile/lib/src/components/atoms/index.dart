@@ -15,5 +15,6 @@ export 'saku_toast.dart';
 export 'segmented_pill.dart';
 export 'slide_to_confirm_button.dart';
 export 'status_badge.dart';
+export 'try_saving.dart';
 export 'user_avatar.dart';
 export 'voice_wave_halo.dart';

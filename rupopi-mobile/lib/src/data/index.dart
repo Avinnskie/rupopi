@@ -1,6 +1,7 @@
 export 'bill_debt_model.dart';
 export 'budget_model.dart';
 export 'category_catalog.dart';
+export 'cloud_sender.dart';
 export 'demo_seed_data.dart';
 export 'entrusted_fund_model.dart';
 export 'finance_repository.dart';

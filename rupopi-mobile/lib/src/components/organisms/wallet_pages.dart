@@ -178,11 +178,15 @@ class _WalletBalancePageState extends State<WalletBalancePage> {
       allowNegative: true,
       fallback: widget.wallet.balance,
     );
-    await context.read<FinanceProvider>().updateWalletBalance(
-      widget.wallet.id,
-      balance,
+    final finance = context.read<FinanceProvider>();
+    final isSaved = await trySaving(
+      context,
+      () => finance.updateWalletBalance(
+        widget.wallet.id,
+        balance,
+      ),
     );
-    if (!mounted) return;
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop();
     await SuccessConfirmationOverlay.show(
       context,
@@ -261,14 +265,18 @@ class _WalletFormPageState extends State<WalletFormPage> {
     }
     final balance = SakuFormatters.parseRupiahInput(_balanceCtrl.text);
     final suffix = _suffixCtrl.text.trim();
-    await context.read<FinanceProvider>().addWallet(
-      name: name,
-      type: _type,
-      accountSuffix: suffix.isEmpty ? '0001' : suffix,
-      initialBalance: balance,
-      theme: _theme,
+    final finance = context.read<FinanceProvider>();
+    final isSaved = await trySaving(
+      context,
+      () => finance.addWallet(
+        name: name,
+        type: _type,
+        accountSuffix: suffix.isEmpty ? '0001' : suffix,
+        initialBalance: balance,
+        theme: _theme,
+      ),
     );
-    if (!mounted) return;
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop(name);
     SakuToast.show(
       context,

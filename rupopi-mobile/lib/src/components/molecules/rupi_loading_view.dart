@@ -14,10 +14,15 @@ class RupiLoadingView extends StatefulWidget {
     super.key,
     this.message = 'Sebentar ya...',
     this.showBrandTitle = true,
+    this.onRetry,
   });
 
   final String message;
   final bool showBrandTitle;
+
+  /// Kalau diisi, [message] dianggap kabar gagal dan ada tombol untuk mencoba
+  /// lagi sebagai ganti garis yang bergerak.
+  final VoidCallback? onRetry;
 
   @override
   State<RupiLoadingView> createState() => _RupiLoadingViewState();
@@ -219,7 +224,7 @@ class _RupiLoadingViewState extends State<RupiLoadingView>
                       Text(
                         widget.message,
                         textAlign: TextAlign.center,
-                        maxLines: 1,
+                        maxLines: widget.onRetry == null ? 1 : 3,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: SakuColors.inkMuted,
@@ -231,32 +236,38 @@ class _RupiLoadingViewState extends State<RupiLoadingView>
                       const SizedBox(height: 18),
 
                       // Razor-thin minimalist dark-ink gliding indicator
-                      AnimatedBuilder(
-                        animation: _loopCtrl,
-                        builder: (context, _) {
-                          final slide =
-                              0.5 - 0.5 * math.cos(_loopCtrl.value * math.pi * 2);
-                          return Container(
-                            width: 68,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              color: SakuColors.softSurface,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Align(
-                              alignment: Alignment(-1.0 + (slide * 2.0), 0),
-                              child: Container(
-                                width: 24,
-                                height: 3,
-                                decoration: BoxDecoration(
-                                  color: SakuColors.ink,
-                                  borderRadius: BorderRadius.circular(999),
+                      if (widget.onRetry != null)
+                        PillButton(
+                          label: 'Coba Lagi',
+                          onPressed: widget.onRetry,
+                        )
+                      else
+                        AnimatedBuilder(
+                          animation: _loopCtrl,
+                          builder: (context, _) {
+                            final slide =
+                                0.5 - 0.5 * math.cos(_loopCtrl.value * math.pi * 2);
+                            return Container(
+                              width: 68,
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: SakuColors.softSurface,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Align(
+                                alignment: Alignment(-1.0 + (slide * 2.0), 0),
+                                child: Container(
+                                  width: 24,
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    color: SakuColors.ink,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            );
+                          },
+                        ),
                     ],
                   ),
                 ),

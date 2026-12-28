@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'field_limits.dart';
+
 enum WalletType { cash, bank, ewallet }
 
 extension WalletTypeX on WalletType {
@@ -150,9 +152,9 @@ class WalletModel {
   Map<String, dynamic> toFirestore() {
     return {
       'id': id,
-      'name': name,
+      'name': name.clip(80),
       'type': type.code,
-      'accountSuffix': accountSuffix,
+      'accountSuffix': accountSuffix.clip(16),
       'balance': balance,
       'themeKey': theme.code,
       'isFrozen': isFrozen,

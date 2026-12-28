@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:sakuflow/src/lib/rupopi_assets.dart';
 
+import 'field_limits.dart';
+
 class SavingsContribution {
   const SavingsContribution({
     required this.id,
@@ -36,7 +38,7 @@ class SavingsContribution {
       'goalId': goalId,
       'walletId': walletId,
       'amount': amount,
-      'note': note,
+      'note': note?.clip(300),
       'contributedAt': Timestamp.fromDate(contributedAt),
     };
   }
@@ -202,13 +204,13 @@ class SavingsGoalModel {
   Map<String, dynamic> toFirestore() {
     return {
       'id': id,
-      'title': title,
+      'title': title.clip(100),
       'targetAmount': targetAmount,
       'currentAmount': currentAmount,
       'deadline': deadline != null ? Timestamp.fromDate(deadline!) : null,
       'colorHex': colorHex,
       'iconKey': iconKey,
-      'note': note,
+      'note': note?.clip(400),
       'updatedAt': FieldValue.serverTimestamp(),
     };
   }

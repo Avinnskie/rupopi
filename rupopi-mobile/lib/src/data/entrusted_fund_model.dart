@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:sakuflow/src/lib/rupopi_assets.dart';
 
+import 'field_limits.dart';
+
 enum EntrustedPurpose {
   sharedBill,
   groupCash,
@@ -146,13 +148,13 @@ class EntrustedFundModel {
     return {
       'id': id,
       'walletId': walletId,
-      'title': title,
-      'ownerName': ownerName,
+      'title': title.clip(120),
+      'ownerName': ownerName.clip(100),
       'purpose': purpose.code,
       'amount': amount,
       'releasedAmount': releasedAmount,
       'isSettled': isSettled,
-      'note': note,
+      'note': note?.clip(400),
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': FieldValue.serverTimestamp(),
     };

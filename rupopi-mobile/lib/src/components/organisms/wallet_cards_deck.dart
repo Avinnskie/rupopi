@@ -729,7 +729,12 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                 },
                 onToggleFreeze: () {
                   final willFreeze = !wallet.isFrozen;
-                  provider.toggleWalletFreeze(wallet.id);
+                  unawaited(
+                    trySaving(
+                      context,
+                      () => provider.toggleWalletFreeze(wallet.id),
+                    ),
+                  );
                   _triggerReaction(
                     willFreeze ? RupiMood.chilly : RupiMood.celebrating,
                     willFreeze

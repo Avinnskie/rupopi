@@ -50,12 +50,16 @@ class _BillDebtSettlePageState extends State<BillDebtSettlePage> {
       );
       return;
     }
-    await context.read<FinanceProvider>().settleBillDebt(
-      id: widget.item.id,
-      walletId: _walletId,
-      customAmount: amount,
+    final finance = context.read<FinanceProvider>();
+    final isSaved = await trySaving(
+      context,
+      () => finance.settleBillDebt(
+        id: widget.item.id,
+        walletId: _walletId,
+        customAmount: amount,
+      ),
     );
-    if (!mounted) return;
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop();
     await SuccessConfirmationOverlay.show(
       context,
@@ -187,15 +191,19 @@ class _BillDebtFormPageState extends State<BillDebtFormPage> {
       return;
     }
     final party = _partyCtrl.text.trim();
-    await context.read<FinanceProvider>().addBillDebt(
-      kind: _kind,
-      title: title,
-      counterparty: party.isEmpty ? '-' : party,
-      amount: amount,
-      dueDate: _dueDate,
-      isRecurring: _isRecurring,
+    final finance = context.read<FinanceProvider>();
+    final isSaved = await trySaving(
+      context,
+      () => finance.addBillDebt(
+        kind: _kind,
+        title: title,
+        counterparty: party.isEmpty ? '-' : party,
+        amount: amount,
+        dueDate: _dueDate,
+        isRecurring: _isRecurring,
+      ),
     );
-    if (!mounted) return;
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop();
     SakuToast.show(
       context,

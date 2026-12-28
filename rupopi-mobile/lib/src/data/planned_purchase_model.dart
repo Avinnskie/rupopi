@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'field_limits.dart';
+
 enum PlannedPurchaseStatus { saved, bought, cancelled }
 
 extension PlannedPurchaseStatusX on PlannedPurchaseStatus {
@@ -90,13 +92,13 @@ class PlannedPurchaseModel {
   Map<String, dynamic> toFirestore() {
     return {
       'id': id,
-      'title': title,
+      'title': title.clip(120),
       'categoryId': categoryId,
       'price': price,
       'alternativePrice': alternativePrice,
       'reviewDate': Timestamp.fromDate(reviewDate),
       'status': status.code,
-      'note': note,
+      'note': note?.clip(400),
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': FieldValue.serverTimestamp(),
     };

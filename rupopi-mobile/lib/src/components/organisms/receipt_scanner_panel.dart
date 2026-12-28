@@ -13,9 +13,9 @@ import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/receipt_ocr_service.dart';
 
 import '../../data/category_catalog.dart';
+import '../../data/cloud_sender.dart';
 import '../../data/planned_purchase_model.dart';
 import '../../data/receipt_scan_result.dart';
-import '../../data/shared_wallet_store.dart';
 import '../../data/transaction_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
@@ -890,7 +890,7 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
         _noteCtrl.clear();
       });
       widget.onSaved?.call();
-    } on SharedWalletFailure catch (failure) {
+    } on SaveFailure catch (failure) {
       if (!mounted) return;
       SakuToast.warning(
         context,

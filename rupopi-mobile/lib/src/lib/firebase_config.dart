@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
 
@@ -13,10 +14,18 @@ class FirebaseBootstrap {
 
   static bool get isInitialized => _initialized;
 
+  static (FirebaseAuth, FirebaseFirestore)? _replacement;
+
+  /// Mengganti Firebase dengan tiruan di memori. Hanya untuk tes.
+  @visibleForTesting
+  static void replaceForTesting(FirebaseAuth? auth, FirebaseFirestore? db) =>
+      _replacement = auth == null || db == null ? null : (auth, db);
+
   static FirebaseAuth? get authOrNull =>
-      _initialized ? FirebaseAuth.instance : null;
+      _replacement?.$1 ?? (_initialized ? FirebaseAuth.instance : null);
 
   static FirebaseFirestore? get firestoreOrNull {
+    if (_replacement != null) return _replacement!.$2;
     if (!_initialized) return null;
     const dbId = DefaultFirebaseOptions.firestoreDatabaseId;
     if (dbId == '(default)' || dbId.isEmpty) {

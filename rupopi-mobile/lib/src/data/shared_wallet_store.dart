@@ -4,17 +4,13 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'cloud_sender.dart';
 import 'shared_wallet_model.dart';
 import 'wallet_model.dart';
 
-/// Kegagalan yang sudah siap dibaca pengguna.
-class SharedWalletFailure implements Exception {
-  const SharedWalletFailure(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
+/// Kegagalan dompet bersama yang sudah siap dibaca pengguna.
+class SharedWalletFailure extends SaveFailure {
+  const SharedWalletFailure(super.message);
 }
 
 /// Tempat dompet bersama disimpan. Dipisah dari Firestore supaya alurnya bisa
@@ -98,15 +94,16 @@ class FirestoreSharedWalletStore implements SharedWalletStore {
   FirestoreSharedWalletStore({
     required FirebaseFirestore firestore,
     required FirebaseAuth auth,
-    this.onLateFailure,
   }) : _db = firestore,
        _auth = auth;
 
   final FirebaseFirestore _db;
   final FirebaseAuth _auth;
+  late final CloudSender _sender = CloudSender(readable: _readable);
 
   /// Dipanggil kalau tulisan yang sempat tertunda akhirnya ditolak server.
-  void Function(Object error)? onLateFailure;
+  set onLateFailure(void Function(SaveFailure failure) report) =>
+      _sender.onLateFailure = report;
 
   CollectionReference<Map<String, dynamic>> get _wallets =>
       _db.collection('shared_wallets');
@@ -138,19 +135,7 @@ class FirestoreSharedWalletStore implements SharedWalletStore {
           .snapshots()
           .map((snap) => snap.docs.map(SharedEntry.fromFirestore).toList());
 
-  /// Tanpa sinyal, Firestore menyimpan dulu lalu mengirimnya sendiri nanti.
-  /// Jadi cukup tunggu sebentar, jangan sampai layar ikut menunggu.
-  Future<void> _send(Future<void> write) async {
-    var isWaiting = true;
-    final guarded = write.catchError((Object error) {
-      if (isWaiting) throw _readable(error);
-      onLateFailure?.call(_readable(error));
-    });
-    await guarded.timeout(
-      const Duration(seconds: 4),
-      onTimeout: () => isWaiting = false,
-    );
-  }
+  Future<void> _send(Future<void> write) => _sender.send(write);
 
   /// Untuk hal yang harus dipastikan server saat itu juga.
   Future<T> _online<T>(Future<T> request) async {
@@ -163,11 +148,8 @@ class FirestoreSharedWalletStore implements SharedWalletStore {
 
   SharedWalletFailure _readable(Object error) {
     if (error is SharedWalletFailure) return error;
-    if (error is TimeoutException ||
-        error is FirebaseException && error.code == 'unavailable') {
-      return const SharedWalletFailure(
-        'Tidak ada sambungan internet. Coba lagi sebentar.',
-      );
+    if (isOfflineError(error)) {
+      return SharedWalletFailure(SaveFailure.offline.message);
     }
     if (error is FirebaseException && error.code == 'permission-denied') {
       return const SharedWalletFailure(

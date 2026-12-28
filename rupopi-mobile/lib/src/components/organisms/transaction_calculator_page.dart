@@ -5,7 +5,7 @@ import 'package:sakuflow/src/lib/calculator_math.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 
 import '../../data/category_catalog.dart';
-import '../../data/shared_wallet_store.dart';
+import '../../data/cloud_sender.dart';
 import '../../data/transaction_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
@@ -266,7 +266,7 @@ class _TransactionCalculatorPageState extends State<TransactionCalculatorPage> {
             ? '${wallet?.name ?? ''} → $destinationLabel'
             : '$resolvedTitle - ${wallet?.name ?? ''}$discountSuffix',
       );
-    } on SharedWalletFailure catch (failure) {
+    } on SaveFailure catch (failure) {
       if (!mounted) return;
       setState(() => _formError = failure.message);
       SakuToast.warning(

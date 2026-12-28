@@ -5,8 +5,8 @@ import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/shared_wallet_report.dart';
 
 import '../../data/category_catalog.dart';
+import '../../data/cloud_sender.dart';
 import '../../data/shared_wallet_model.dart';
-import '../../data/shared_wallet_store.dart';
 import '../../data/transaction_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
@@ -790,7 +790,7 @@ class _EntryList extends StatelessWidget {
         wallet.id,
         entryId,
       );
-    } on SharedWalletFailure catch (failure) {
+    } on SaveFailure catch (failure) {
       if (!context.mounted) return;
       SakuToast.warning(
         context,

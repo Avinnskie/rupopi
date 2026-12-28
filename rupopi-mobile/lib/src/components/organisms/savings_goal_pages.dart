@@ -154,8 +154,12 @@ class SavingsGoalPage extends StatelessWidget {
                           'dompetmu tidak berubah.',
                     );
                     if (!confirmed || !context.mounted) return;
+                    final isDeleted = await trySaving(
+                      context,
+                      () => provider.deleteSavingsGoal(goal.id),
+                    );
+                    if (!isDeleted || !context.mounted) return;
                     Navigator.of(context).pop();
-                    provider.deleteSavingsGoal(goal.id);
                     SakuToast.show(
                       context,
                       title: 'Target "${goal.title}" Dihapus',
@@ -328,13 +332,17 @@ class _SavingsDepositPageState extends State<SavingsDepositPage> {
       return;
     }
     final note = _noteCtrl.text.trim();
-    await context.read<FinanceProvider>().contributeToSavingsGoal(
-      goalId: widget.goal.id,
-      walletId: _walletId,
-      amount: amount,
-      note: note.isEmpty ? null : note,
+    final finance = context.read<FinanceProvider>();
+    final isSaved = await trySaving(
+      context,
+      () => finance.contributeToSavingsGoal(
+        goalId: widget.goal.id,
+        walletId: _walletId,
+        amount: amount,
+        note: note.isEmpty ? null : note,
+      ),
     );
-    if (!mounted) return;
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop();
     await SuccessConfirmationOverlay.show(
       context,
@@ -513,28 +521,29 @@ class _SavingsGoalFormPageState extends State<SavingsGoalFormPage> {
     final collected = SakuFormatters.parseRupiahInput(_collectedCtrl.text);
     final provider = context.read<FinanceProvider>();
     final existing = widget.existing;
-    if (existing != null) {
-      await provider.updateSavingsGoal(
-        goalId: existing.id,
-        title: title,
-        targetAmount: target,
-        currentAmount: collected,
-        deadline: _deadline,
-        clearDeadline: _deadline == null,
-        colorHex: _color,
-        iconKey: _icon,
-      );
-    } else {
-      await provider.addSavingsGoal(
-        title: title,
-        targetAmount: target,
-        initialAmount: collected,
-        deadline: _deadline,
-        colorHex: _color,
-        iconKey: _icon,
-      );
-    }
-    if (!mounted) return;
+    final isSaved = await trySaving(
+      context,
+      () => existing != null
+          ? provider.updateSavingsGoal(
+              goalId: existing.id,
+              title: title,
+              targetAmount: target,
+              currentAmount: collected,
+              deadline: _deadline,
+              clearDeadline: _deadline == null,
+              colorHex: _color,
+              iconKey: _icon,
+            )
+          : provider.addSavingsGoal(
+              title: title,
+              targetAmount: target,
+              initialAmount: collected,
+              deadline: _deadline,
+              colorHex: _color,
+              iconKey: _icon,
+            ),
+    );
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop();
     SakuToast.show(
       context,

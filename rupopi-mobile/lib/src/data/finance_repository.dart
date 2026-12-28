@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'bill_debt_model.dart';
 import 'budget_model.dart';
+import 'cloud_sender.dart';
 import 'demo_seed_data.dart';
 import 'entrusted_fund_model.dart';
 import 'planned_purchase_model.dart';
@@ -60,32 +62,7 @@ class FinanceRepository {
       _userDoc(uid).collection('planned_purchases');
 
   Future<FinanceSnapshot> loadSnapshot() async {
-    if (isCloudSyncActive) {
-      try {
-        var cloud = await _fetchFromFirestore(_activeUserId!);
-        if (cloud.wallets.isEmpty) {
-          final starterWallets = _buildStarterCloudWallets();
-          final batch = _firestore!.batch();
-          for (final w in starterWallets) {
-            batch.set(_walletsCol(_activeUserId!).doc(w.id), w.toFirestore());
-          }
-          await batch.commit();
-          cloud = FinanceSnapshot(
-            wallets: starterWallets,
-            transactions: cloud.transactions,
-            savingsGoals: cloud.savingsGoals,
-            budgets: cloud.budgets,
-            billsDebts: cloud.billsDebts,
-            entrustedFunds: cloud.entrustedFunds,
-            plannedPurchases: cloud.plannedPurchases,
-          );
-        }
-        await saveLocalSnapshot(cloud);
-        return cloud;
-      } catch (_) {
-        // Fallback to local cache when offline or permissions pending
-      }
-    }
+    if (isCloudSyncActive) return _loadCloudSnapshot(_activeUserId!);
 
     final local = await _loadLocalSnapshot();
     if (local != null) return local;
@@ -93,6 +70,69 @@ class FinanceRepository {
     final seeded = DemoSeedData.createInitialSnapshot();
     await saveLocalSnapshot(seeded);
     return seeded;
+  }
+
+  /// Alasan data yang terakhir dimuat bukan yang terbaru dari server. Null
+  /// kalau memang yang terbaru.
+  SaveFailure? staleReason;
+
+  /// Data contoh hanya untuk mode tamu. Kalau catatan akun belum bisa dimuat,
+  /// lebih baik gagal dengan jujur daripada menampilkan saldo karangan.
+  Future<FinanceSnapshot> _loadCloudSnapshot(String uid) async {
+    staleReason = null;
+    try {
+      final (snapshot: cloud, isFromCache: isFromCache) =
+          await _fetchFromFirestore(uid);
+      if (cloud.wallets.isNotEmpty) {
+        if (isFromCache) staleReason = SaveFailure.offline;
+        await saveLocalSnapshot(cloud);
+        return cloud;
+      }
+      // Kosong menurut HP belum tentu kosong di server. Dompet awal hanya
+      // dibuat kalau server yang bilang kosong, supaya saldo lama tidak
+      // tertimpa nol.
+      if (isFromCache) throw SaveFailure.offline;
+
+      final starterWallets = _buildStarterCloudWallets();
+      await commit((changes) => starterWallets.forEach(changes.saveWallet));
+      final started = FinanceSnapshot(
+        wallets: starterWallets,
+        transactions: cloud.transactions,
+        savingsGoals: cloud.savingsGoals,
+        budgets: cloud.budgets,
+        billsDebts: cloud.billsDebts,
+        entrustedFunds: cloud.entrustedFunds,
+        plannedPurchases: cloud.plannedPurchases,
+      );
+      await saveLocalSnapshot(started);
+      return started;
+    } catch (error) {
+      staleReason = _readable(error);
+      final local = await _loadLocalSnapshot();
+      if (local != null) return local;
+      throw staleReason!;
+    }
+  }
+
+  static SaveFailure _readable(Object error) {
+    if (error is SaveFailure) return error;
+    if (isOfflineError(error)) return SaveFailure.offline;
+    return const SaveFailure('Server belum bisa dihubungi. Coba lagi sebentar.');
+  }
+
+  late final CloudSender _sender = CloudSender(readable: _readable);
+
+  /// Dipanggil kalau tulisan yang sempat tertunda akhirnya ditolak server.
+  set onLateFailure(void Function(SaveFailure failure)? report) =>
+      _sender.onLateFailure = report;
+
+  /// Mengirim beberapa perubahan sekaligus. Semuanya sampai, atau tidak sama
+  /// sekali, jadi saldo tidak pernah berubah tanpa catatannya.
+  Future<void> commit(void Function(CloudChanges changes) build) async {
+    if (!isCloudSyncActive) return;
+    final batch = _firestore!.batch();
+    build(CloudChanges._(_userDoc(_activeUserId!), batch));
+    await _sender.send(batch.commit());
   }
 
   List<WalletModel> _buildStarterCloudWallets() {
@@ -212,16 +252,18 @@ class FinanceRepository {
   /// deletion required by App Store & Google Play policies).
   Future<void> deleteAllCloudDataForCurrentUser() async {
     final uid = _activeUserId;
-    final prefs = await SharedPreferences.getInstance();
-    if (uid != null) {
-      await prefs.remove('rupopi_local_snapshot_uid_$uid');
-    }
     if (!isCloudSyncActive || uid == null) return;
+
+    // Daftarnya diambil dari server, bukan dari cache HP, supaya tidak ada
+    // yang terlewat. Kalau sinyal putus di tengah jalan, akunnya masih ada dan
+    // penghapusan bisa diulang.
+    const fromServer = GetOptions(source: Source.server);
+    const patience = Duration(seconds: 30);
 
     Future<void> deleteCollection(
       CollectionReference<Map<String, dynamic>> col,
     ) async {
-      final snap = await col.get();
+      final snap = await col.get(fromServer).timeout(patience);
       if (snap.docs.isEmpty) return;
       for (var i = 0; i < snap.docs.length; i += 400) {
         final batch = _firestore!.batch();
@@ -229,12 +271,13 @@ class FinanceRepository {
         for (var j = i; j < end; j++) {
           batch.delete(snap.docs[j].reference);
         }
-        await batch.commit();
+        await batch.commit().timeout(patience);
       }
     }
 
     // Delete nested contributions under each savings goal first
-    final goalsSnap = await _savingsGoalsCol(uid).get();
+    final goalsSnap =
+        await _savingsGoalsCol(uid).get(fromServer).timeout(patience);
     for (final goalDoc in goalsSnap.docs) {
       await deleteCollection(goalDoc.reference.collection('contributions'));
     }
@@ -246,10 +289,31 @@ class FinanceRepository {
     await deleteCollection(_billsDebtsCol(uid));
     await deleteCollection(_entrustedFundsCol(uid));
     await deleteCollection(_plannedPurchasesCol(uid));
-    await _userDoc(uid).delete();
+    await _userDoc(uid).delete().timeout(patience);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('rupopi_local_snapshot_uid_$uid');
   }
 
-  Future<FinanceSnapshot> _fetchFromFirestore(String uid) async {
+  /// Satu dokumen yang rusak dilewati, bukan menggagalkan semuanya.
+  static List<T> _readAll<T>(
+    QuerySnapshot<Map<String, dynamic>> snap,
+    T Function(DocumentSnapshot<Map<String, dynamic>> doc) read,
+  ) {
+    final items = <T>[];
+    for (final doc in snap.docs) {
+      try {
+        items.add(read(doc));
+      } catch (error) {
+        debugPrint('Dokumen ${doc.id} dilewati: ${error.runtimeType}');
+      }
+    }
+    return items;
+  }
+
+  Future<({FinanceSnapshot snapshot, bool isFromCache})> _fetchFromFirestore(
+    String uid,
+  ) async {
     final results = await Future.wait<QuerySnapshot<Map<String, dynamic>>>([
       _walletsCol(uid).get(),
       _transactionsCol(uid).get(),
@@ -260,149 +324,133 @@ class FinanceRepository {
       _plannedPurchasesCol(uid).get(),
     ]);
 
-    final wallets = results[0].docs.map(WalletModel.fromFirestore).toList()
+    final wallets = _readAll(results[0], WalletModel.fromFirestore)
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
-    final transactions =
-        results[1].docs.map(TransactionModel.fromFirestore).toList()
-          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    final transactions = _readAll(results[1], TransactionModel.fromFirestore)
+      ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
-    final goalDocs = results[2].docs;
-    final goals = <SavingsGoalModel>[];
-    for (final doc in goalDocs) {
-      final contribSnap = await doc.reference.collection('contributions').get();
-      final contribs = contribSnap.docs
-          .map(SavingsContribution.fromFirestore)
-          .toList()
-        ..sort((a, b) => b.contributedAt.compareTo(a.contributedAt));
-      goals.add(SavingsGoalModel.fromFirestore(doc, contributions: contribs));
-    }
+    final contributions = await Future.wait([
+      for (final doc in results[2].docs)
+        doc.reference.collection('contributions').get(),
+    ]);
+    final contributionsByGoal = {
+      for (final (i, doc) in results[2].docs.indexed)
+        doc.id: _readAll(contributions[i], SavingsContribution.fromFirestore)
+          ..sort((a, b) => b.contributedAt.compareTo(a.contributedAt)),
+    };
+    final goals = _readAll(
+      results[2],
+      (doc) => SavingsGoalModel.fromFirestore(
+        doc,
+        contributions: contributionsByGoal[doc.id]!,
+      ),
+    );
 
-    final budgets = results[3].docs.map(BudgetModel.fromFirestore).toList();
-    final billsDebts = results[4].docs.map(BillDebtModel.fromFirestore).toList()
+    final budgets = _readAll(results[3], BudgetModel.fromFirestore);
+    final billsDebts = _readAll(results[4], BillDebtModel.fromFirestore)
       ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
-    final entrustedFunds =
-        results[5].docs.map(EntrustedFundModel.fromFirestore).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final entrustedFunds = _readAll(results[5], EntrustedFundModel.fromFirestore)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final plannedPurchases =
-        results[6].docs.map(PlannedPurchaseModel.fromFirestore).toList()
+        _readAll(results[6], PlannedPurchaseModel.fromFirestore)
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    return FinanceSnapshot(
-      wallets: wallets,
-      transactions: transactions,
-      savingsGoals: goals,
-      budgets: budgets,
-      billsDebts: billsDebts,
-      entrustedFunds: entrustedFunds,
-      plannedPurchases: plannedPurchases,
+    return (
+      snapshot: FinanceSnapshot(
+        wallets: wallets,
+        transactions: transactions,
+        savingsGoals: goals,
+        budgets: budgets,
+        billsDebts: billsDebts,
+        entrustedFunds: entrustedFunds,
+        plannedPurchases: plannedPurchases,
+      ),
+      isFromCache: results.any((snap) => snap.metadata.isFromCache),
     );
   }
+}
 
-  /// Seeds initial starter wallets for a brand-new Firebase cloud user if empty.
-  Future<void> seedInitialCloudWalletsIfEmpty(FinanceSnapshot fallback) async {
-    if (!isCloudSyncActive) return;
-    final uid = _activeUserId!;
-    final existing = await _walletsCol(uid).limit(1).get();
-    if (existing.docs.isNotEmpty) return;
+/// Perubahan milik satu akun yang dikirim bersama lewat
+/// [FinanceRepository.commit].
+class CloudChanges {
+  CloudChanges._(this._user, this._batch);
 
-    final batch = _firestore!.batch();
-    for (final w in fallback.wallets) {
-      batch.set(_walletsCol(uid).doc(w.id), w.toFirestore());
+  final DocumentReference<Map<String, dynamic>> _user;
+  final WriteBatch _batch;
+
+  DocumentReference<Map<String, dynamic>> _doc(String collection, String id) =>
+      _user.collection(collection).doc(id);
+
+  void _save(String collection, String id, Map<String, dynamic> data) =>
+      _batch.set(_doc(collection, id), data, SetOptions(merge: true));
+
+  void saveWallet(WalletModel wallet) =>
+      _save('wallets', wallet.id, wallet.toFirestore());
+
+  /// Mengubah sebagian isi dompet saja, supaya HP yang datanya belum terbaru
+  /// tidak ikut menimpa saldo.
+  void updateWallet(String id, Map<String, Object> fields) =>
+      _batch.update(_doc('wallets', id), {
+        ...fields,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+  /// Saldo digeser di server, bukan ditimpa. Dua HP yang mencatat bersamaan
+  /// jadi sama-sama terhitung.
+  void shiftBalance(String walletId, double delta) =>
+      updateWallet(walletId, {'balance': FieldValue.increment(delta)});
+
+  void saveTransaction(TransactionModel tx) =>
+      _batch.set(_doc('transactions', tx.id), tx.toFirestore());
+
+  void removeTransaction(String id) => _batch.delete(_doc('transactions', id));
+
+  void saveSavingsGoal(SavingsGoalModel goal) =>
+      _save('savings_goals', goal.id, goal.toFirestore());
+
+  void addContribution(SavingsContribution contribution) {
+    final goal = _doc('savings_goals', contribution.goalId);
+    _batch
+      ..update(goal, {
+        'currentAmount': FieldValue.increment(contribution.amount),
+        'updatedAt': FieldValue.serverTimestamp(),
+      })
+      ..set(
+        goal.collection('contributions').doc(contribution.id),
+        contribution.toFirestore(),
+      );
+  }
+
+  /// Firestore tidak ikut menghapus isi di bawah sebuah dokumen, jadi riwayat
+  /// setorannya dihapus satu per satu.
+  void removeSavingsGoal(SavingsGoalModel goal) {
+    final doc = _doc('savings_goals', goal.id);
+    for (final contribution in goal.contributions) {
+      _batch.delete(doc.collection('contributions').doc(contribution.id));
     }
-    await batch.commit();
+    _batch.delete(doc);
   }
 
-  Future<void> upsertWallet(WalletModel wallet) async {
-    if (!isCloudSyncActive) return;
-    await _walletsCol(_activeUserId!)
-        .doc(wallet.id)
-        .set(wallet.toFirestore(), SetOptions(merge: true));
-  }
+  void saveBudget(BudgetModel budget) =>
+      _save('budgets', budget.id, budget.toFirestore());
 
-  Future<void> deleteWallet(String walletId) async {
-    if (!isCloudSyncActive) return;
-    await _walletsCol(_activeUserId!).doc(walletId).delete();
-  }
+  void removeBudget(String id) => _batch.delete(_doc('budgets', id));
 
-  Future<void> insertTransaction(TransactionModel tx) async {
-    if (!isCloudSyncActive) return;
-    await _transactionsCol(_activeUserId!)
-        .doc(tx.id)
-        .set(tx.toFirestore(), SetOptions(merge: true));
-  }
+  void saveBillDebt(BillDebtModel item) =>
+      _save('bills_debts', item.id, item.toFirestore());
 
-  Future<void> deleteTransaction(String txId) async {
-    if (!isCloudSyncActive) return;
-    await _transactionsCol(_activeUserId!).doc(txId).delete();
-  }
+  void removeBillDebt(String id) => _batch.delete(_doc('bills_debts', id));
 
-  Future<void> upsertSavingsGoal(SavingsGoalModel goal) async {
-    if (!isCloudSyncActive) return;
-    await _savingsGoalsCol(_activeUserId!)
-        .doc(goal.id)
-        .set(goal.toFirestore(), SetOptions(merge: true));
-  }
+  void saveEntrustedFund(EntrustedFundModel fund) =>
+      _save('entrusted_funds', fund.id, fund.toFirestore());
 
-  Future<void> insertSavingsContribution(SavingsContribution contribution) async {
-    if (!isCloudSyncActive) return;
-    await _savingsGoalsCol(_activeUserId!)
-        .doc(contribution.goalId)
-        .collection('contributions')
-        .doc(contribution.id)
-        .set(contribution.toFirestore());
-  }
+  void removeEntrustedFund(String id) =>
+      _batch.delete(_doc('entrusted_funds', id));
 
-  Future<void> deleteSavingsGoal(String goalId) async {
-    if (!isCloudSyncActive) return;
-    await _savingsGoalsCol(_activeUserId!).doc(goalId).delete();
-  }
+  void savePlannedPurchase(PlannedPurchaseModel item) =>
+      _save('planned_purchases', item.id, item.toFirestore());
 
-  Future<void> upsertBudget(BudgetModel budget) async {
-    if (!isCloudSyncActive) return;
-    await _budgetsCol(_activeUserId!)
-        .doc(budget.id)
-        .set(budget.toFirestore(), SetOptions(merge: true));
-  }
-
-  Future<void> deleteBudget(String budgetId) async {
-    if (!isCloudSyncActive) return;
-    await _budgetsCol(_activeUserId!).doc(budgetId).delete();
-  }
-
-  Future<void> upsertBillDebt(BillDebtModel item) async {
-    if (!isCloudSyncActive) return;
-    await _billsDebtsCol(_activeUserId!)
-        .doc(item.id)
-        .set(item.toFirestore(), SetOptions(merge: true));
-  }
-
-  Future<void> deleteBillDebt(String id) async {
-    if (!isCloudSyncActive) return;
-    await _billsDebtsCol(_activeUserId!).doc(id).delete();
-  }
-
-  Future<void> upsertEntrustedFund(EntrustedFundModel fund) async {
-    if (!isCloudSyncActive) return;
-    await _entrustedFundsCol(_activeUserId!)
-        .doc(fund.id)
-        .set(fund.toFirestore(), SetOptions(merge: true));
-  }
-
-  Future<void> deleteEntrustedFund(String id) async {
-    if (!isCloudSyncActive) return;
-    await _entrustedFundsCol(_activeUserId!).doc(id).delete();
-  }
-
-  Future<void> upsertPlannedPurchase(PlannedPurchaseModel item) async {
-    if (!isCloudSyncActive) return;
-    await _plannedPurchasesCol(_activeUserId!)
-        .doc(item.id)
-        .set(item.toFirestore(), SetOptions(merge: true));
-  }
-
-  Future<void> deletePlannedPurchase(String id) async {
-    if (!isCloudSyncActive) return;
-    await _plannedPurchasesCol(_activeUserId!).doc(id).delete();
-  }
+  void removePlannedPurchase(String id) =>
+      _batch.delete(_doc('planned_purchases', id));
 }

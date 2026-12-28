@@ -370,17 +370,20 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
                     final itemTitle = _titleCtrl.text.trim().isEmpty
                         ? 'Rencana Belanja'
                         : _titleCtrl.text.trim();
-                    await provider.savePlannedPurchase(
-                      title: itemTitle,
-                      categoryId: _categoryId,
-                      price: itemPrice,
-                      alternativePrice: sim.alternativePrice,
-                      reviewDate: summary.nextAllowanceDate,
-                      note: sim.isAffordable
-                          ? 'Disimpan dari Coba Dulu'
-                          : 'Kurang ${SakuFormatters.rupiah(sim.shortfall)}',
+                    final isSaved = await trySaving(
+                      context,
+                      () => provider.savePlannedPurchase(
+                        title: itemTitle,
+                        categoryId: _categoryId,
+                        price: itemPrice,
+                        alternativePrice: sim.alternativePrice,
+                        reviewDate: summary.nextAllowanceDate,
+                        note: sim.isAffordable
+                            ? 'Disimpan dari Coba Dulu'
+                            : 'Kurang ${SakuFormatters.rupiah(sim.shortfall)}',
+                      ),
                     );
-                    if (!context.mounted) return;
+                    if (!isSaved || !context.mounted) return;
                     Navigator.of(context).pop();
                     SakuToast.show(
                       context,

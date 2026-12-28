@@ -10,7 +10,7 @@ enum PillButtonVariant { light, darkGlass, accentMint, darkSolid, danger, lime }
 /// - [PillButtonVariant.light]: Secondary pure-white hairline CTA (`#FFFFFF`)
 /// - [PillButtonVariant.lime]: Rupi yellow accent CTA (`#FFC546`)
 /// - [PillButtonVariant.danger]: Destructive red CTA (`#DC2626`)
-class PillButton extends StatelessWidget {
+class PillButton extends StatefulWidget {
   const PillButton({
     super.key,
     required this.label,
@@ -31,7 +31,37 @@ class PillButton extends StatelessWidget {
   final bool expand;
 
   @override
+  State<PillButton> createState() => _PillButtonState();
+}
+
+class _PillButtonState extends State<PillButton> {
+  bool _isRunning = false;
+
+  /// Ketukan kedua diabaikan selama yang pertama masih menyimpan, supaya satu
+  /// catatan tidak tersimpan dua kali.
+  Future<void> _press() async {
+    if (_isRunning) return;
+    final Object? result = (widget.onPressed as Function)();
+    if (result is! Future) return;
+    _isRunning = true;
+    try {
+      await result;
+    } finally {
+      _isRunning = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final PillButton(
+      :label,
+      :onPressed,
+      :icon,
+      :variant,
+      :isLoading,
+      :compact,
+      :expand,
+    ) = widget;
     final (bg, fg, border) = switch (variant) {
       PillButtonVariant.darkSolid => (
           SakuColors.ink,
@@ -63,7 +93,7 @@ class PillButton extends StatelessWidget {
     final enabled = onPressed != null && !isLoading;
 
     return BouncyTap(
-      onTap: enabled ? onPressed : null,
+      onTap: enabled ? _press : null,
       scaleDown: compact ? 0.94 : 0.97,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 180),

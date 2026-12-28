@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'field_limits.dart';
+
 enum BillDebtKind { bill, debt, receivable }
 
 extension BillDebtKindX on BillDebtKind {
@@ -145,8 +147,8 @@ class BillDebtModel {
     return {
       'id': id,
       'kind': kind.code,
-      'title': title,
-      'counterparty': counterparty,
+      'title': title.clip(120),
+      'counterparty': counterparty.clip(100),
       'categoryId': categoryId,
       'amount': amount,
       'paidAmount': paidAmount,
@@ -154,7 +156,7 @@ class BillDebtModel {
       'isRecurring': isRecurring,
       'recurrenceDay': recurrenceDay,
       'status': status.code,
-      'note': note,
+      'note': note?.clip(400),
       'updatedAt': FieldValue.serverTimestamp(),
     };
   }

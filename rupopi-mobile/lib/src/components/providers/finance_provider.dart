@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -47,9 +49,11 @@ class FinanceProvider extends ChangeNotifier {
               auth: FirebaseBootstrap.authOrNull,
             ) {
     shared?.addListener(notifyListeners);
+    _repository.onLateFailure = _handleLateFailure;
   }
 
   final FinanceRepository _repository;
+  bool _isDisposed = false;
 
   /// Dompet bersama. Ikut muncul di pilihan dompet, tetapi saldo dan
   /// catatannya tidak pernah masuk hitungan pribadi.
@@ -57,6 +61,7 @@ class FinanceProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
     _shared?.removeListener(notifyListeners);
     super.dispose();
   }
@@ -99,10 +104,25 @@ class FinanceProvider extends ChangeNotifier {
   bool _isLoading = true;
   bool _isSyncing = false;
   String? _lastError;
+  bool _loadFailed = false;
 
   bool get isLoading => _isLoading;
   bool get isSyncing => _isSyncing;
   String? get lastError => _lastError;
+
+  /// Belum ada catatan yang bisa ditampilkan sama sekali, misalnya HP baru
+  /// yang belum tersambung ke internet.
+  bool get loadFailed => _loadFailed;
+
+  String? _notice;
+
+  /// Kabar yang perlu ditampilkan satu kali, misalnya tulisan yang sempat
+  /// mengantre ternyata ditolak server.
+  String? takeNotice() {
+    final notice = _notice;
+    _notice = null;
+    return notice;
+  }
   bool get isCloudSyncActive => _repository.isCloudSyncActive;
   DateTime get nextAllowanceDate => _nextAllowanceDate;
   ScannerPrefillDraft? get pendingScannerDraft => _pendingScannerDraft;
@@ -447,9 +467,13 @@ class FinanceProvider extends ChangeNotifier {
       _plannedPurchases = [...snapshot.plannedPurchases]
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       await _loadPrivacyPrefs();
-      _lastError = null;
+      _lastError = _repository.staleReason?.message;
+      _loadFailed = false;
     } catch (e) {
-      _lastError = 'Gagal memuat data: $e';
+      _lastError = e is SaveFailure
+          ? e.message
+          : 'Catatanmu belum bisa dimuat. Coba lagi sebentar.';
+      _loadFailed = _wallets.isEmpty;
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -559,9 +583,7 @@ class FinanceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _persistLocal() async {
-    await _repository.saveLocalSnapshot(
-      FinanceSnapshot(
+  FinanceSnapshot get _current => FinanceSnapshot(
         wallets: _wallets,
         transactions: _transactions,
         savingsGoals: _savingsGoals,
@@ -569,8 +591,53 @@ class FinanceProvider extends ChangeNotifier {
         billsDebts: _billsDebts,
         entrustedFunds: _entrustedFunds,
         plannedPurchases: _plannedPurchases,
-      ),
-    );
+      );
+
+  void _show(FinanceSnapshot snapshot) {
+    _wallets = snapshot.wallets;
+    _transactions = snapshot.transactions;
+    _savingsGoals = snapshot.savingsGoals;
+    _budgets = snapshot.budgets;
+    _billsDebts = snapshot.billsDebts;
+    _entrustedFunds = snapshot.entrustedFunds;
+    _plannedPurchases = snapshot.plannedPurchases;
+  }
+
+  int _revision = 0;
+
+  /// Mengubah layar dan simpanan di HP dulu, baru mengirimnya ke server.
+  /// Tanpa sinyal, kirimannya mengantre. Kalau server menolak, semuanya
+  /// dikembalikan seperti sebelum [change].
+  Future<void> _save(
+    VoidCallback change,
+    void Function(CloudChanges changes) cloud,
+  ) async {
+    final before = _current;
+    final revision = ++_revision;
+    change();
+    notifyListeners();
+    await _repository.saveLocalSnapshot(_current);
+    try {
+      await _repository.commit(cloud);
+    } catch (_) {
+      if (revision == _revision) {
+        _show(before);
+        await _repository.saveLocalSnapshot(before);
+        notifyListeners();
+      } else {
+        // Sudah ada perubahan lain sesudahnya, jadi samakan dengan server.
+        await initialize();
+      }
+      rethrow;
+    }
+  }
+
+  /// Tulisan yang sempat mengantre ternyata ditolak server, jadi yang tampil
+  /// disamakan lagi dengan isi server.
+  void _handleLateFailure(SaveFailure failure) {
+    if (_isDisposed) return;
+    _notice = 'Catatan terakhir tidak tersimpan. ${failure.message}';
+    unawaited(initialize());
   }
 
   // =========================================================================
@@ -592,6 +659,10 @@ class FinanceProvider extends ChangeNotifier {
     bool isFromReceipt = false,
     List<ReceiptLineItem> receiptItems = const [],
     String? receiptRawText,
+
+    /// Perubahan lain yang harus tersimpan bersama catatan ini, misalnya
+    /// status tagihan yang dilunasi.
+    ({VoidCallback change, void Function(CloudChanges) cloud})? together,
   }) async {
     final tx = TransactionModel(
       id: _uuid.v4(),
@@ -613,35 +684,45 @@ class FinanceProvider extends ChangeNotifier {
       receiptRawText: receiptRawText,
     );
 
-    if (await _recordShared(tx)) return tx;
-
-    _transactions = [tx, ..._transactions]
-      ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-
-    // Update affected wallet balances
-    final updatedWallets = <WalletModel>[];
-    for (final w in _wallets) {
-      if (w.id == walletId) {
-        final delta = type == TransactionType.income ? amount : -amount;
-        final next = w.copyWith(balance: w.balance + delta);
-        updatedWallets.add(next);
-        await _repository.upsertWallet(next);
-      } else if (type == TransactionType.transfer &&
-          destinationWalletId != null &&
-          w.id == destinationWalletId) {
-        final next = w.copyWith(balance: w.balance + amount);
-        updatedWallets.add(next);
-        await _repository.upsertWallet(next);
-      } else {
-        updatedWallets.add(w);
-      }
+    if (await _recordShared(tx)) {
+      if (together != null) await _save(together.change, together.cloud);
+      return tx;
     }
-    _wallets = updatedWallets;
 
-    await _persistLocal();
-    await _repository.insertTransaction(tx);
-    notifyListeners();
+    final shifts = _balanceShifts(tx);
+    await _save(
+      () {
+        _transactions = [tx, ..._transactions]
+          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+        _applyShifts(shifts);
+        together?.change();
+      },
+      (cloud) {
+        cloud.saveTransaction(tx);
+        shifts.forEach(cloud.shiftBalance);
+        together?.cloud(cloud);
+      },
+    );
     return tx;
+  }
+
+  /// Pergeseran saldo dompet pribadi akibat satu catatan.
+  Map<String, double> _balanceShifts(TransactionModel tx) => {
+        for (final w in _wallets)
+          if (w.id == tx.walletId)
+            w.id: tx.type == TransactionType.income ? tx.amount : -tx.amount
+          else if (tx.type == TransactionType.transfer &&
+              w.id == tx.destinationWalletId)
+            w.id: tx.amount,
+      };
+
+  void _applyShifts(Map<String, double> shifts) {
+    _wallets = [
+      for (final w in _wallets)
+        shifts.containsKey(w.id)
+            ? w.copyWith(balance: w.balance + shifts[w.id]!)
+            : w,
+    ];
   }
 
   /// Mencatat ke dompet bersama kalau salah satu ujungnya dompet bersama.
@@ -698,34 +779,20 @@ class FinanceProvider extends ChangeNotifier {
     if (idx == -1) return;
     final tx = _transactions[idx];
 
-    _transactions = [..._transactions]..removeAt(idx);
-
-    // Roll back wallet balances
-    final updatedWallets = <WalletModel>[];
-    for (final w in _wallets) {
-      if (w.id == tx.walletId) {
-        final delta = tx.type == TransactionType.income ? -tx.amount : tx.amount;
-        final next = w.copyWith(balance: w.balance + delta);
-        updatedWallets.add(next);
-        await _repository.upsertWallet(next);
-      } else if (tx.type == TransactionType.transfer &&
-          tx.destinationWalletId != null &&
-          w.id == tx.destinationWalletId) {
-        final next = w.copyWith(balance: w.balance - tx.amount);
-        updatedWallets.add(next);
-        await _repository.upsertWallet(next);
-      } else {
-        updatedWallets.add(w);
-      }
-    }
-    _wallets = updatedWallets;
-
-    await _persistLocal();
-    await _repository.deleteTransaction(txId);
+    final undo = _balanceShifts(tx).map((id, delta) => MapEntry(id, -delta));
+    await _save(
+      () {
+        _transactions = _transactions.where((t) => t.id != txId).toList();
+        _applyShifts(undo);
+      },
+      (cloud) {
+        cloud.removeTransaction(txId);
+        undo.forEach(cloud.shiftBalance);
+      },
+    );
     for (final side in [tx.walletId, ?tx.destinationWalletId]) {
       if (_shared?.owns(side) ?? false) await _shared!.removeEntry(side, txId);
     }
-    notifyListeners();
   }
 
   // =========================================================================
@@ -749,10 +816,10 @@ class FinanceProvider extends ChangeNotifier {
       sortOrder: _wallets.length,
     );
 
-    _wallets = [..._wallets, wallet];
-    await _persistLocal();
-    await _repository.upsertWallet(wallet);
-    notifyListeners();
+    await _save(
+      () => _wallets = [..._wallets, wallet],
+      (cloud) => cloud.saveWallet(wallet),
+    );
     return wallet;
   }
 
@@ -760,30 +827,30 @@ class FinanceProvider extends ChangeNotifier {
     final idx = _wallets.indexWhere((w) => w.id == walletId);
     if (idx == -1) return;
     final updated = _wallets[idx].copyWith(isFrozen: !_wallets[idx].isFrozen);
-    _wallets = [..._wallets]..[idx] = updated;
-    await _persistLocal();
-    await _repository.upsertWallet(updated);
-    notifyListeners();
+    await _save(
+      () => _wallets = [..._wallets]..[idx] = updated,
+      (cloud) => cloud.updateWallet(walletId, {'isFrozen': updated.isFrozen}),
+    );
   }
 
   Future<void> toggleWalletActive(String walletId, bool value) async {
     final idx = _wallets.indexWhere((w) => w.id == walletId);
     if (idx == -1) return;
     final updated = _wallets[idx].copyWith(isActive: value);
-    _wallets = [..._wallets]..[idx] = updated;
-    await _persistLocal();
-    await _repository.upsertWallet(updated);
-    notifyListeners();
+    await _save(
+      () => _wallets = [..._wallets]..[idx] = updated,
+      (cloud) => cloud.updateWallet(walletId, {'isActive': value}),
+    );
   }
 
   Future<void> updateWalletBalance(String walletId, double newBalance) async {
     final idx = _wallets.indexWhere((w) => w.id == walletId);
     if (idx == -1) return;
     final updated = _wallets[idx].copyWith(balance: newBalance);
-    _wallets = [..._wallets]..[idx] = updated;
-    await _persistLocal();
-    await _repository.upsertWallet(updated);
-    notifyListeners();
+    await _save(
+      () => _wallets = [..._wallets]..[idx] = updated,
+      (cloud) => cloud.updateWallet(walletId, {'balance': newBalance}),
+    );
   }
 
   // =========================================================================
@@ -810,10 +877,10 @@ class FinanceProvider extends ChangeNotifier {
       note: note,
     );
 
-    _savingsGoals = [goal, ..._savingsGoals];
-    await _persistLocal();
-    await _repository.upsertSavingsGoal(goal);
-    notifyListeners();
+    await _save(
+      () => _savingsGoals = [goal, ..._savingsGoals],
+      (cloud) => cloud.saveSavingsGoal(goal),
+    );
     return goal;
   }
 
@@ -842,10 +909,10 @@ class FinanceProvider extends ChangeNotifier {
       note: note,
     );
 
-    _savingsGoals = [..._savingsGoals]..[idx] = updated;
-    await _persistLocal();
-    await _repository.upsertSavingsGoal(updated);
-    notifyListeners();
+    await _save(
+      () => _savingsGoals = [..._savingsGoals]..[idx] = updated,
+      (cloud) => cloud.saveSavingsGoal(updated),
+    );
     return updated;
   }
 
@@ -872,8 +939,6 @@ class FinanceProvider extends ChangeNotifier {
       currentAmount: goal.currentAmount + amount,
       contributions: [contribution, ...goal.contributions],
     );
-    _savingsGoals = [..._savingsGoals]..[idx] = updatedGoal;
-
     await addTransaction(
       walletId: walletId,
       title: 'Tabungan: ${goal.title}',
@@ -882,19 +947,22 @@ class FinanceProvider extends ChangeNotifier {
       type: TransactionType.savings,
       amount: amount,
       note: note ?? 'Setoran ke ${goal.title}',
+      together: (
+        change: () =>
+            _savingsGoals = [..._savingsGoals]..[idx] = updatedGoal,
+        cloud: (cloud) => cloud.addContribution(contribution),
+      ),
     );
-
-    await _repository.upsertSavingsGoal(updatedGoal);
-    await _repository.insertSavingsContribution(contribution);
-    await _persistLocal();
-    notifyListeners();
   }
 
   Future<void> deleteSavingsGoal(String goalId) async {
-    _savingsGoals = _savingsGoals.where((g) => g.id != goalId).toList();
-    await _persistLocal();
-    await _repository.deleteSavingsGoal(goalId);
-    notifyListeners();
+    final goal = _savingsGoals.where((g) => g.id == goalId).firstOrNull;
+    if (goal == null) return;
+    await _save(
+      () => _savingsGoals =
+          _savingsGoals.where((g) => g.id != goalId).toList(),
+      (cloud) => cloud.removeSavingsGoal(goal),
+    );
   }
 
   // =========================================================================
@@ -912,12 +980,13 @@ class FinanceProvider extends ChangeNotifier {
     );
 
     final BudgetModel model;
+    final List<BudgetModel> next;
     if (idx >= 0) {
       model = _budgets[idx].copyWith(
         limitAmount: limitAmount,
         warningThreshold: warningThreshold,
       );
-      _budgets = [..._budgets]..[idx] = model;
+      next = [..._budgets]..[idx] = model;
     } else {
       model = BudgetModel(
         id: _uuid.v4(),
@@ -926,19 +995,17 @@ class FinanceProvider extends ChangeNotifier {
         limitAmount: limitAmount,
         warningThreshold: warningThreshold,
       );
-      _budgets = [..._budgets, model];
+      next = [..._budgets, model];
     }
 
-    await _persistLocal();
-    await _repository.upsertBudget(model);
-    notifyListeners();
+    await _save(() => _budgets = next, (cloud) => cloud.saveBudget(model));
   }
 
   Future<void> deleteBudget(String budgetId) async {
-    _budgets = _budgets.where((b) => b.id != budgetId).toList();
-    await _persistLocal();
-    await _repository.deleteBudget(budgetId);
-    notifyListeners();
+    await _save(
+      () => _budgets = _budgets.where((b) => b.id != budgetId).toList(),
+      (cloud) => cloud.removeBudget(budgetId),
+    );
   }
 
   // =========================================================================
@@ -971,11 +1038,11 @@ class FinanceProvider extends ChangeNotifier {
       note: note,
     );
 
-    _billsDebts = [..._billsDebts, item]
-      ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
-    await _persistLocal();
-    await _repository.upsertBillDebt(item);
-    notifyListeners();
+    await _save(
+      () => _billsDebts = [..._billsDebts, item]
+      ..sort((a, b) => a.dueDate.compareTo(b.dueDate)),
+      (cloud) => cloud.saveBillDebt(item),
+    );
     return item;
   }
 
@@ -1001,8 +1068,6 @@ class FinanceProvider extends ChangeNotifier {
       paidAmount: newPaid,
       status: nextStatus,
     );
-    _billsDebts = [..._billsDebts]..[idx] = updated;
-
     final txType = item.kind == BillDebtKind.receivable
         ? TransactionType.income
         : TransactionType.expense;
@@ -1017,18 +1082,18 @@ class FinanceProvider extends ChangeNotifier {
       type: txType,
       amount: payNow,
       note: 'Pembayaran ${item.kind.label} (${item.counterparty})',
+      together: (
+        change: () => _billsDebts = [..._billsDebts]..[idx] = updated,
+        cloud: (cloud) => cloud.saveBillDebt(updated),
+      ),
     );
-
-    await _repository.upsertBillDebt(updated);
-    await _persistLocal();
-    notifyListeners();
   }
 
   Future<void> deleteBillDebt(String id) async {
-    _billsDebts = _billsDebts.where((b) => b.id != id).toList();
-    await _persistLocal();
-    await _repository.deleteBillDebt(id);
-    notifyListeners();
+    await _save(
+      () => _billsDebts = _billsDebts.where((b) => b.id != id).toList(),
+      (cloud) => cloud.removeBillDebt(id),
+    );
   }
 
   // =========================================================================
@@ -1057,7 +1122,8 @@ class FinanceProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
 
-    _entrustedFunds = [fund, ..._entrustedFunds];
+    void change() => _entrustedFunds = [fund, ..._entrustedFunds];
+    void cloud(CloudChanges changes) => changes.saveEntrustedFund(fund);
 
     if (addToWalletBalance) {
       await addTransaction(
@@ -1069,12 +1135,11 @@ class FinanceProvider extends ChangeNotifier {
         amount: amount,
         isEntrusted: true,
         note: note ?? 'Dana titipan (${purpose.label}) — tidak dihitung saldo bebas',
+        together: (change: change, cloud: cloud),
       );
+    } else {
+      await _save(change, cloud);
     }
-
-    await _persistLocal();
-    await _repository.upsertEntrustedFund(fund);
-    notifyListeners();
     return fund;
   }
 
@@ -1098,7 +1163,8 @@ class FinanceProvider extends ChangeNotifier {
       releasedAmount: settled ? fund.amount : newReleased,
       isSettled: settled,
     );
-    _entrustedFunds = [..._entrustedFunds]..[idx] = updated;
+    void change() => _entrustedFunds = [..._entrustedFunds]..[idx] = updated;
+    void cloud(CloudChanges changes) => changes.saveEntrustedFund(updated);
 
     if (deductWalletBalance) {
       await addTransaction(
@@ -1110,19 +1176,18 @@ class FinanceProvider extends ChangeNotifier {
         amount: releaseNow,
         isEntrusted: true,
         note: note ?? 'Pencairan dana titipan (${fund.ownerName})',
+        together: (change: change, cloud: cloud),
       );
+    } else {
+      await _save(change, cloud);
     }
-
-    await _persistLocal();
-    await _repository.upsertEntrustedFund(updated);
-    notifyListeners();
   }
 
   Future<void> deleteEntrustedFund(String id) async {
-    _entrustedFunds = _entrustedFunds.where((f) => f.id != id).toList();
-    await _persistLocal();
-    await _repository.deleteEntrustedFund(id);
-    notifyListeners();
+    await _save(
+      () => _entrustedFunds = _entrustedFunds.where((f) => f.id != id).toList(),
+      (cloud) => cloud.removeEntrustedFund(id),
+    );
   }
 
   // =========================================================================
@@ -1150,10 +1215,10 @@ class FinanceProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
 
-    _plannedPurchases = [item, ..._plannedPurchases];
-    await _persistLocal();
-    await _repository.upsertPlannedPurchase(item);
-    notifyListeners();
+    await _save(
+      () => _plannedPurchases = [item, ..._plannedPurchases],
+      (cloud) => cloud.savePlannedPurchase(item),
+    );
     return item;
   }
 
@@ -1164,17 +1229,17 @@ class FinanceProvider extends ChangeNotifier {
     final idx = _plannedPurchases.indexWhere((p) => p.id == id);
     if (idx == -1) return;
     final updated = _plannedPurchases[idx].copyWith(status: status);
-    _plannedPurchases = [..._plannedPurchases]..[idx] = updated;
-    await _persistLocal();
-    await _repository.upsertPlannedPurchase(updated);
-    notifyListeners();
+    await _save(
+      () => _plannedPurchases = [..._plannedPurchases]..[idx] = updated,
+      (cloud) => cloud.savePlannedPurchase(updated),
+    );
   }
 
   Future<void> deletePlannedPurchase(String id) async {
-    _plannedPurchases = _plannedPurchases.where((p) => p.id != id).toList();
-    await _persistLocal();
-    await _repository.deletePlannedPurchase(id);
-    notifyListeners();
+    await _save(
+      () => _plannedPurchases = _plannedPurchases.where((p) => p.id != id).toList(),
+      (cloud) => cloud.removePlannedPurchase(id),
+    );
   }
 
   // =========================================================================
@@ -1190,24 +1255,25 @@ class FinanceProvider extends ChangeNotifier {
       await _savePrivacyPrefs();
     }
 
+    final trimmed = <String, BudgetModel>{};
     for (final entry in budgetTrimById.entries) {
       if (entry.value <= 0) continue;
-      final idx = _budgets.indexWhere((b) => b.id == entry.key);
-      if (idx == -1) continue;
-      final existing = _budgets[idx];
+      final existing = _budgets.where((b) => b.id == entry.key).firstOrNull;
+      if (existing == null) continue;
       final spent = currentMonthSpendByCategory[existing.categoryId] ?? 0;
       final minAllowed = spent > 10000 ? spent : 10000.0;
       final nextLimit = (existing.limitAmount - entry.value)
           .clamp(minAllowed, existing.limitAmount);
       if (nextLimit < existing.limitAmount) {
-        final updated = existing.copyWith(limitAmount: nextLimit);
-        _budgets = [..._budgets]..[idx] = updated;
-        await _repository.upsertBudget(updated);
+        trimmed[existing.id] = existing.copyWith(limitAmount: nextLimit);
       }
     }
+    if (trimmed.isEmpty) return notifyListeners();
 
-    await _persistLocal();
-    notifyListeners();
+    await _save(
+      () => _budgets = [for (final b in _budgets) trimmed[b.id] ?? b],
+      (cloud) => trimmed.values.forEach(cloud.saveBudget),
+    );
   }
 
   // =========================================================================

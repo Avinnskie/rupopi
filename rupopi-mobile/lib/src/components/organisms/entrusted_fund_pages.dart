@@ -68,16 +68,20 @@ class _EntrustedFundFormPageState extends State<EntrustedFundFormPage> {
       return;
     }
     final note = _noteCtrl.text.trim();
-    await context.read<FinanceProvider>().addEntrustedFund(
-      walletId: _walletId,
-      title: title,
-      ownerName: _ownerCtrl.text.trim(),
-      purpose: _purpose,
-      amount: amount,
-      addToWalletBalance: _addToBalance,
-      note: note.isEmpty ? null : note,
+    final finance = context.read<FinanceProvider>();
+    final isSaved = await trySaving(
+      context,
+      () => finance.addEntrustedFund(
+        walletId: _walletId,
+        title: title,
+        ownerName: _ownerCtrl.text.trim(),
+        purpose: _purpose,
+        amount: amount,
+        addToWalletBalance: _addToBalance,
+        note: note.isEmpty ? null : note,
+      ),
     );
-    if (!mounted) return;
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop();
     SakuToast.show(
       context,
@@ -209,12 +213,16 @@ class _EntrustedFundReleasePageState extends State<EntrustedFundReleasePage> {
       );
       return;
     }
-    await context.read<FinanceProvider>().releaseEntrustedFund(
-      id: widget.fund.id,
-      customAmount: amount,
-      deductWalletBalance: _deductWallet,
+    final finance = context.read<FinanceProvider>();
+    final isSaved = await trySaving(
+      context,
+      () => finance.releaseEntrustedFund(
+        id: widget.fund.id,
+        customAmount: amount,
+        deductWalletBalance: _deductWallet,
+      ),
     );
-    if (!mounted) return;
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop();
     await SuccessConfirmationOverlay.show(
       context,

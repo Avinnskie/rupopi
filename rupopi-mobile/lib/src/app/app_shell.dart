@@ -7,6 +7,7 @@ import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
 
+import '../components/atoms/saku_toast.dart';
 import '../components/molecules/rupi_loading_view.dart';
 import '../components/organisms/floating_nav_dock.dart';
 import '../components/organisms/streak_detail_page.dart';
@@ -125,6 +126,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final finance = _financeRef;
     final notifications = _notificationRef;
     if (finance == null || finance.isLoading) return;
+    final notice = finance.takeNotice();
+    if (notice != null && mounted) {
+      SakuToast.warning(context, title: 'Ada yang belum tersimpan', subtitle: notice);
+    }
     unawaited(
       HomeWidgetSyncService.instance.syncFromFinance(
         finance,
@@ -329,6 +334,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final isLoading = context.select<FinanceProvider, bool>((p) => p.isLoading);
+    final loadProblem = context.select<FinanceProvider, String?>(
+      (p) => p.loadFailed ? p.lastError : null,
+    );
 
     return PopScope(
       canPop: false,
@@ -342,6 +350,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         body: isLoading
             ? const RupiLoadingView(
                 message: 'Memuat catatanmu...',
+              )
+            : loadProblem != null
+            ? RupiLoadingView(
+                message: loadProblem,
+                onRetry: () => context.read<FinanceProvider>().initialize(),
               )
             : Stack(
                 fit: StackFit.expand,

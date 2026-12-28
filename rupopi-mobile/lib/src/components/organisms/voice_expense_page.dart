@@ -11,7 +11,7 @@ import 'package:sakuflow/src/lib/voice_speech_service.dart';
 import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
 
 import '../../data/category_catalog.dart';
-import '../../data/shared_wallet_store.dart';
+import '../../data/cloud_sender.dart';
 import '../../data/transaction_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
@@ -643,7 +643,7 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
               : 'Dicatat lewat suara',
         );
       }
-    } on SharedWalletFailure catch (failure) {
+    } on SaveFailure catch (failure) {
       if (!mounted) return;
       setState(() => _formError = failure.message);
       return;

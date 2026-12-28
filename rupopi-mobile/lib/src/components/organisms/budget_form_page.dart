@@ -49,12 +49,16 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
       );
       return;
     }
-    await context.read<FinanceProvider>().upsertBudget(
-      categoryId: _categoryId,
-      limitAmount: limit,
-      warningThreshold: _threshold,
+    final finance = context.read<FinanceProvider>();
+    final isSaved = await trySaving(
+      context,
+      () => finance.upsertBudget(
+        categoryId: _categoryId,
+        limitAmount: limit,
+        warningThreshold: _threshold,
+      ),
     );
-    if (!mounted) return;
+    if (!mounted || !isSaved) return;
     Navigator.of(context).pop();
     SakuToast.show(
       context,

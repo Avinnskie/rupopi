@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'field_limits.dart';
+
 enum TransactionType { expense, income, transfer, savings }
 
 extension TransactionTypeX on TransactionType {
@@ -47,11 +49,22 @@ class ReceiptLineItem {
         'price': price,
       };
 
+  Map<String, dynamic> toFirestore() => {
+        'name': name.trim().isEmpty ? 'Item' : name.clip(160),
+        'quantity': quantity.clamp(0, 100000),
+        'price': price < 0 ? 0 : price,
+      };
+
+  /// Aturan server hanya memeriksa sebagian barang, jadi isinya bisa saja
+  /// aneh. Satu struk aneh tidak boleh menggagalkan seluruh catatan.
   factory ReceiptLineItem.fromMap(Map<String, dynamic> map) {
+    final name = map['name'];
+    final quantity = map['quantity'];
+    final price = map['price'];
     return ReceiptLineItem(
-      name: map['name'] as String? ?? 'Item',
-      quantity: (map['quantity'] as num?)?.toInt() ?? 1,
-      price: (map['price'] as num?)?.toDouble() ?? 0,
+      name: name is String ? name : 'Item',
+      quantity: quantity is num ? quantity.toInt() : 1,
+      price: price is num ? price.toDouble() : 0,
     );
   }
 }
@@ -165,18 +178,18 @@ class TransactionModel {
       'id': id,
       'walletId': walletId,
       'destinationWalletId': destinationWalletId,
-      'title': title,
-      'merchant': merchant,
+      'title': title.clip(120),
+      'merchant': merchant?.clip(120),
       'categoryId': categoryId,
       'type': type.code,
       'amount': amount,
       if (discountAmount > 0) 'discountAmount': discountAmount,
       if (isEntrusted) 'isEntrusted': isEntrusted,
-      'note': note,
+      'note': note?.clip(500),
       'occurredAt': Timestamp.fromDate(occurredAt),
       'isFromReceipt': isFromReceipt,
-      'receiptItems': receiptItems.map((e) => e.toMap()).toList(),
-      'receiptRawText': receiptRawText,
+      'receiptItems': receiptItems.take(100).map((e) => e.toFirestore()).toList(),
+      'receiptRawText': receiptRawText?.clip(8000),
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
