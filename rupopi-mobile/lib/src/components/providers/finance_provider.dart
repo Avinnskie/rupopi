@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../data/index.dart';
 import 'package:sakuflow/src/lib/index.dart';
 import 'package:sakuflow/src/lib/receipt_header_reader.dart';
+import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
 
 class FinanceAlert {
   const FinanceAlert({
@@ -131,6 +132,29 @@ class FinanceProvider extends ChangeNotifier {
           categoryId: latest[key]!.categoryId,
         ),
     ];
+  }
+
+  /// Nama yang pernah dicatat beserta kategori terakhirnya, yang terbaru lebih
+  /// dulu. Catat Suara memakainya untuk mengenali nama yang salah dengar dan
+  /// mengikuti kategori yang kamu betulkan.
+  List<SpokenHabit> get spokenHabits {
+    final habits = <String, SpokenHabit>{};
+    for (final t in _transactions) {
+      if (habits.length >= 200) break;
+      final isIncome = t.type == TransactionType.income;
+      if (!isIncome && t.type != TransactionType.expense) continue;
+      for (final name in {t.title.trim(), t.merchant?.trim() ?? ''}) {
+        if (name.length < 3 || name.length > 40 || name == 'Struk Belanja') {
+          continue;
+        }
+        if (CategoryCatalog.all.any((c) => c.label == name)) continue;
+        habits.putIfAbsent(
+          '$isIncome ${name.toLowerCase()}',
+          () => (title: name, categoryId: t.categoryId, isIncome: isIncome),
+        );
+      }
+    }
+    return habits.values.toList(growable: false);
   }
 
   List<SavingsGoalModel> get savingsGoals => List.unmodifiable(_savingsGoals);

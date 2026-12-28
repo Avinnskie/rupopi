@@ -1784,6 +1784,8 @@ class _FakeVoiceSpeechClient implements VoiceSpeechClient {
   Future<bool> startListening({
     required VoiceResultCallback onResult,
     required ValueChanged<double> onSoundLevel,
+    List<String> phrases = const [],
+    Duration Function(String words)? pauseAfter,
   }) async {
     _onResult = onResult;
     _onSoundLevel = onSoundLevel;

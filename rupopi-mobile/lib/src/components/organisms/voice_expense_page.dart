@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/sound_feedback_service.dart';
+import 'package:sakuflow/src/lib/voice_hints.dart';
 import 'package:sakuflow/src/lib/voice_speech_service.dart';
 import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
 
@@ -15,8 +17,8 @@ import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
 import 'success_confirmation_overlay.dart';
 
-/// Pure-white minimalist bottom sheet for recording expenses, income, or Top Up
-/// transfers by speaking naturally in Indonesian.
+/// Mencatat pengeluaran, pemasukan, atau top up dengan berbicara biasa dalam
+/// bahasa Indonesia. Satu kalimat boleh berisi beberapa transaksi.
 class VoiceExpensePage extends StatefulWidget {
   const VoiceExpensePage({
     super.key,
@@ -64,9 +66,10 @@ class VoiceExpensePage extends StatefulWidget {
 class _VoiceExpensePageState extends State<VoiceExpensePage>
     with SingleTickerProviderStateMixin {
   static const List<String> _examplePhrases = [
-    'Kopi kenangan 28rb e-wallet',
-    'Parkir goceng tunai',
-    'Top up DANA 100rb dari tunai',
+    'Kopi susu 18 ribu pakai e-wallet',
+    'Kemarin makan siang 35 ribu tunai',
+    'Bensin 50 ribu terus parkir 2 ribu',
+    'Top up DANA 100 ribu dari tunai',
     'Gaji 5 juta masuk rekening',
   ];
 
@@ -84,11 +87,31 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
   String? _statusHint;
   String? _formError;
 
-  TransactionType _type = TransactionType.expense;
-  String _categoryId = 'food';
-  String? _sourceWalletId;
-  String? _destinationWalletId;
+  /// Semua transaksi yang terdengar. Formulir menampilkan yang ke-[_index].
+  List<ParsedVoiceTransaction> _drafts = const [_emptyDraft];
+  int _index = 0;
+
+  /// Hasil sebelum mikrofon dinyalakan lagi, untuk digabung dengan susulannya.
+  VoiceReading? _carried;
+  bool _askedForAmount = false;
+  Timer? _askTimer;
   int _parseRequestSeq = 0;
+
+  static const _emptyDraft = ParsedVoiceTransaction(
+    rawTranscript: '',
+    type: TransactionType.expense,
+    amount: 0,
+    title: '',
+    categoryId: 'food',
+    confidence: 0,
+  );
+
+  ParsedVoiceTransaction get _draft => _drafts[_index];
+  TransactionType get _type => _draft.type;
+  bool get _hasSeveral => _drafts.length > 1;
+
+  void _editDraft(ParsedVoiceTransaction next) =>
+      _drafts = [..._drafts]..[_index] = next;
 
   @override
   void initState() {
@@ -100,15 +123,14 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _syncDefaultWallets();
-      if (widget.autoStart) {
-        _startListening();
-      }
+      setState(() => _drafts = [_withWallets(_emptyDraft)]);
+      if (widget.autoStart) _startListening();
     });
   }
 
   @override
   void dispose() {
+    _askTimer?.cancel();
     _speechClient.cancelListening();
     _voiceMotionCtrl.dispose();
     _mascotCtrl.dispose();
@@ -129,20 +151,18 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
     }
   }
 
-  void _syncDefaultWallets() {
+  String? get _defaultWalletId => widget.initialWalletId;
+
+  /// Mengisi dompet yang belum disebut supaya pilihannya selalu sah.
+  ParsedVoiceTransaction _withWallets(ParsedVoiceTransaction draft) {
     final wallets = context.read<FinanceProvider>().wallets;
-    if (wallets.isEmpty) return;
-    setState(() {
-      _sourceWalletId ??= widget.initialWalletId ?? wallets.first.id;
-      if (_destinationWalletId == null && wallets.length > 1) {
-        _destinationWalletId = wallets
-            .firstWhere(
-              (w) => w.id != _sourceWalletId,
-              orElse: () => wallets.last,
-            )
-            .id;
-      }
-    });
+    if (wallets.isEmpty) return draft;
+    final source = draft.sourceWalletId ?? _defaultWalletId ?? wallets.first.id;
+    var target = draft.destinationWalletId;
+    if (target == null || target == source) {
+      target = wallets.where((w) => w.id != source).firstOrNull?.id;
+    }
+    return draft.copyWith(sourceWalletId: source, destinationWalletId: target);
   }
 
   double get _currentAmount =>
@@ -154,18 +174,26 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
 
   Future<void> _toggleListening() async {
     SoundFeedbackService.hapticTick();
+    _askTimer?.cancel();
     if (_isListening) {
       await _stopListening();
     } else {
+      _askedForAmount = false;
       await _startListening();
     }
   }
 
-  Future<void> _startListening() async {
+  Future<void> _startListening({String prompt = 'Mendengarkan...'}) async {
     if (!mounted) return;
     setState(() {
       _formError = null;
       _statusHint = 'Menyiapkan mikrofon...';
+      _carried = _hasTranscript
+          ? VoiceReading(
+              transcript: _transcriptCtrl.text.trim(),
+              items: _drafts,
+            )
+          : null;
     });
 
     final ready = await _speechClient.initialize(
@@ -173,32 +201,21 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
       onError: _handleSpeechError,
     );
     if (!mounted) return;
-
     if (!ready) {
-      _syncListeningAnimation(false);
-      setState(() {
-        _isListening = false;
-        _speechUnavailable = true;
-        _soundLevel = 0;
-        _statusHint = 'Mikrofon belum aktif, kamu bisa ketik langsung di bawah';
-      });
+      if (!_speechUnavailable) _handleSpeechError('init_failed');
       return;
     }
 
+    final provider = context.read<FinanceProvider>();
     final started = await _speechClient.startListening(
-      onResult: (words, {required isFinal}) {
+      phrases: VoiceHints.phrases(provider.wallets, provider.spokenHabits),
+      pauseAfter: (_) => _soundsComplete
+          ? const Duration(milliseconds: 2000)
+          : const Duration(milliseconds: 3800),
+      onResult: (words, {required isFinal, alternates}) {
         if (!mounted) return;
-        _applyTranscriptText(words, triggerMascot: isFinal);
-        if (isFinal) {
-          _syncListeningAnimation(false);
-          setState(() {
-            _isListening = false;
-            _soundLevel = 0;
-            _statusHint = _currentAmount > 0
-                ? 'Siap disimpan, cek dulu ya'
-                : 'Sebutkan nominalnya juga ya';
-          });
-        }
+        _hear(words, alternates: isFinal ? alternates ?? const [] : null);
+        if (isFinal) _finishListening();
       },
       onSoundLevel: (level) {
         if (!mounted || !_isListening) return;
@@ -208,350 +225,478 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
 
     if (!mounted) return;
     if (!started) {
-      _syncListeningAnimation(false);
-      setState(() {
-        _isListening = false;
-        _speechUnavailable = true;
-        _soundLevel = 0;
-        _statusHint = 'Mikrofon sedang tidak tersedia, ketik langsung di bawah';
-      });
+      _handleSpeechError('error_busy');
       return;
     }
 
-    SoundFeedbackService.playPop();
+    // Tanpa bunyi: suara apa pun di sini ikut terekam mikrofon.
+    SoundFeedbackService.hapticTick();
     _mascotCtrl.jump();
     _syncListeningAnimation(true);
     setState(() {
       _isListening = true;
       _speechUnavailable = false;
-      _statusHint = 'Mendengarkan...';
+      _statusHint = prompt;
     });
   }
 
+  /// Nominalnya sudah lengkap, jadi tidak perlu menunggu lama.
+  bool get _soundsComplete =>
+      _drafts.every((d) => d.hasAmount && !d.isAmountGuess);
+
   Future<void> _stopListening() async {
+    // Dihentikan sendiri, jadi jangan bertanya lagi.
+    _askedForAmount = true;
     await _speechClient.stopListening();
     if (!mounted) return;
+    _rest(
+      _currentAmount > 0
+          ? 'Siap disimpan, cek dulu ya'
+          : 'Ketuk mikrofon lalu sebutkan transaksimu',
+    );
+  }
+
+  void _rest(String hint) {
     _syncListeningAnimation(false);
     setState(() {
       _isListening = false;
       _soundLevel = 0;
-      _statusHint = _currentAmount > 0
-          ? 'Siap disimpan, cek dulu ya'
-          : 'Ketuk mikrofon lalu sebutkan transaksimu';
+      _statusHint = hint;
+    });
+  }
+
+  void _finishListening() {
+    if (_drafts.any((d) => d.hasAmount)) {
+      _rest(
+        _hasSeveral
+            ? 'Terdengar ${_drafts.length} transaksi, cek dulu ya'
+            : _draft.isAmountGuess
+            ? 'Pastikan nominalnya sudah benar ya'
+            : 'Siap disimpan, cek dulu ya',
+      );
+      return;
+    }
+    if (_askedForAmount) {
+      _rest('Sebutkan atau ketik nominalnya ya');
+      return;
+    }
+    // Belum ada nominal: tanyakan sekali, tanpa perlu mengetuk lagi.
+    _askedForAmount = true;
+    _rest('Berapa nominalnya?');
+    _askTimer = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted || _isListening || _currentAmount > 0) return;
+      _startListening(prompt: 'Berapa nominalnya?');
     });
   }
 
   void _handleSpeechStatus(String status) {
-    if (!mounted) return;
+    if (!mounted || !_isListening) return;
     if (status == 'done' || status == 'notListening') {
-      if (_isListening) {
-        _syncListeningAnimation(false);
-        setState(() {
-          _isListening = false;
-          _soundLevel = 0;
-          _statusHint = _currentAmount > 0
-              ? 'Siap disimpan, cek dulu ya'
-              : 'Ketuk mikrofon untuk bicara lagi';
-        });
-      }
+      _rest(
+        _currentAmount > 0
+            ? 'Siap disimpan, cek dulu ya'
+            : 'Ketuk mikrofon untuk bicara lagi',
+      );
     }
   }
 
   void _handleSpeechError(String errorMsg) {
     if (!mounted) return;
-    final lower = errorMsg.toLowerCase();
-    final isNoMatch =
-        lower.contains('no_match') || lower.contains('speech_timeout');
-    _syncListeningAnimation(false);
-    setState(() {
-      _isListening = false;
-      _soundLevel = 0;
-      _speechUnavailable = !isNoMatch;
-      _statusHint = isNoMatch
-          ? 'Belum terdengar jelas, coba bicara lagi ya'
-          : 'Mikrofon belum aktif, kamu bisa ketik langsung di bawah';
+    final issue = VoiceIssue.fromCode(errorMsg);
+    _speechUnavailable = issue != VoiceIssue.notHeard;
+    _rest(switch (issue) {
+      _ when _currentAmount > 0 => 'Siap disimpan, cek dulu ya',
+      VoiceIssue.notHeard when _hasTranscript =>
+        'Sebutkan atau ketik nominalnya ya',
+      VoiceIssue.notHeard => 'Belum terdengar, coba bicara lebih dekat ya',
+      VoiceIssue.noPermission =>
+        'Izin mikrofon belum aktif. Nyalakan di pengaturan ponsel, atau ketik di bawah',
+      VoiceIssue.offline =>
+        'Koneksi sedang terganggu. Coba lagi, atau ketik di bawah',
+      VoiceIssue.noLanguage =>
+        'Ponsel ini belum punya pengenal suara bahasa Indonesia. Ketik di bawah dulu ya',
+      VoiceIssue.unavailable =>
+        'Mikrofon belum bisa dipakai. Coba lagi, atau ketik di bawah',
     });
   }
 
-  void _applyTranscriptText(String text, {bool triggerMascot = false}) {
-    if (_transcriptCtrl.text != text) {
-      _transcriptCtrl.value = TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: text.length),
-      );
-    }
-    _parseTranscript(text, triggerMascot: triggerMascot);
-  }
-
-  Future<void> _parseTranscript(
-    String rawText, {
-    bool triggerMascot = false,
+  /// Memahami yang terdengar. [alternates] adalah semua kemungkinan dari
+  /// ponsel, dan yang paling masuk akal yang dipakai.
+  Future<void> _hear(
+    String words, {
+    List<String>? alternates,
+    bool typed = false,
   }) async {
-    final wallets = context.read<FinanceProvider>().wallets;
+    final provider = context.read<FinanceProvider>();
+    final wallets = provider.wallets;
     final seq = ++_parseRequestSeq;
 
-    ParsedVoiceTransaction parsed;
-    if (widget.parser is LocalIndonesianVoiceParser) {
-      parsed = (widget.parser as LocalIndonesianVoiceParser).parseSync(
-        rawText,
+    VoiceReading reading;
+    final parser = widget.parser;
+    if (parser is LocalIndonesianVoiceParser) {
+      final habits = provider.spokenHabits;
+      reading = parser.hear(
+        [words, ...?alternates],
         wallets: wallets,
-        defaultWalletId: widget.initialWalletId ?? _sourceWalletId,
+        defaultWalletId: _defaultWalletId,
+        habits: habits,
       );
+      final carried = _carried;
+      if (!typed && carried != null) {
+        reading = parser.followUp(
+          carried,
+          reading,
+          wallets: wallets,
+          defaultWalletId: _defaultWalletId,
+          habits: habits,
+        );
+      }
     } else {
-      parsed = await widget.parser.parse(
-        rawText,
+      final parsed = await parser.parse(
+        words,
         wallets: wallets,
-        defaultWalletId: widget.initialWalletId ?? _sourceWalletId,
+        defaultWalletId: _defaultWalletId,
       );
+      reading = VoiceReading(transcript: words, items: [parsed]);
     }
-
     if (!mounted || seq != _parseRequestSeq) return;
 
     setState(() {
       _formError = null;
-      _type = parsed.type;
-      _categoryId = parsed.categoryId;
-      if (parsed.sourceWalletId != null) {
-        _sourceWalletId = parsed.sourceWalletId;
-      }
-      if (parsed.destinationWalletId != null) {
-        _destinationWalletId = parsed.destinationWalletId;
-      } else if (_type == TransactionType.transfer && wallets.length > 1) {
-        _destinationWalletId = wallets
-            .firstWhere(
-              (w) => w.id != _sourceWalletId,
-              orElse: () => wallets.last,
-            )
-            .id;
-      }
-
-      if (parsed.amount > 0) {
-        final formatted = SakuFormatters.formatPlainNumber(parsed.amount);
-        if (_amountCtrl.text != formatted) {
-          _amountCtrl.value = TextEditingValue(
-            text: formatted,
-            selection: TextSelection.collapsed(offset: formatted.length),
-          );
-        }
-      } else if (rawText.trim().isEmpty) {
-        _amountCtrl.clear();
-      }
-
-      if (parsed.title.isNotEmpty) {
-        if (_titleCtrl.text != parsed.title) {
-          _titleCtrl.value = TextEditingValue(
-            text: parsed.title,
-            selection: TextSelection.collapsed(offset: parsed.title.length),
-          );
-        }
-      } else if (rawText.trim().isEmpty) {
-        _titleCtrl.clear();
-      }
+      if (!typed) _setText(_transcriptCtrl, reading.transcript);
+      _drafts = [for (final item in reading.items) _withWallets(item)];
+      _index = 0;
+      _showDraft();
     });
-
-    if (triggerMascot && parsed.hasAmount) {
+    if (alternates != null && reading.hasAmount) {
       _mascotCtrl.celebrate();
     }
   }
 
+  void _onTranscriptTyped(String text) {
+    _askTimer?.cancel();
+    if (_isListening) {
+      _speechClient.cancelListening();
+      _rest('Mikrofon berhenti selama kamu mengetik');
+    }
+    _hear(text, typed: true);
+  }
+
+  static void _setText(TextEditingController controller, String text) {
+    if (controller.text == text) return;
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  /// Menyalin transaksi yang dipilih ke isian formulir.
+  void _showDraft() {
+    _setText(
+      _amountCtrl,
+      _draft.hasAmount ? SakuFormatters.formatPlainNumber(_draft.amount) : '',
+    );
+    _setText(_titleCtrl, _draft.title);
+  }
+
+  void _selectDraft(int index) {
+    if (index == _index) return;
+    SoundFeedbackService.hapticTick();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _formError = null;
+      _index = index;
+      _showDraft();
+    });
+  }
+
+  void _removeDraft(int index) {
+    SoundFeedbackService.hapticTick();
+    setState(() {
+      _formError = null;
+      _drafts = [..._drafts]..removeAt(index);
+      if (_index >= _drafts.length || _index > index) _index--;
+      _showDraft();
+    });
+  }
+
+  void _setAmount(double amount) {
+    SoundFeedbackService.hapticTick();
+    setState(() {
+      _formError = null;
+      _editDraft(
+        _draft.copyWith(
+          amount: amount,
+          isAmountGuess: false,
+          // Pilihan sebelumnya tetap bisa dikembalikan.
+          otherAmounts: [
+            _draft.amount,
+            ..._draft.otherAmounts.where((v) => v != amount),
+          ],
+        ),
+      );
+      _showDraft();
+    });
+  }
+
+  void _onAmountTyped() => setState(() {
+    _formError = null;
+    _editDraft(
+      _draft.copyWith(
+        amount: _currentAmount,
+        isAmountGuess: false,
+        otherAmounts: const [],
+      ),
+    );
+  });
+
   void _clearTranscript() {
     SoundFeedbackService.hapticTick();
+    _askTimer?.cancel();
     setState(() {
       _transcriptCtrl.clear();
       _amountCtrl.clear();
       _titleCtrl.clear();
+      _carried = null;
+      _drafts = [_withWallets(_emptyDraft)];
+      _index = 0;
+      _askedForAmount = false;
       _formError = null;
-      _statusHint = 'Ketuk mikrofon lalu sebutkan transaksimu';
+      _statusHint = _isListening
+          ? 'Mendengarkan...'
+          : 'Ketuk mikrofon lalu sebutkan transaksimu';
     });
   }
 
   void _selectType(TransactionType next) {
-    final wallets = context.read<FinanceProvider>().wallets;
+    var categoryId = _draft.categoryId;
+    if (next == TransactionType.income &&
+        !CategoryCatalog.incomeCategories.any((c) => c.id == categoryId)) {
+      categoryId = 'salary';
+    }
+    if (next == TransactionType.expense &&
+        !CategoryCatalog.expenseCategories.any((c) => c.id == categoryId)) {
+      categoryId = 'food';
+    }
     setState(() {
       _formError = null;
-      _type = next;
-      if (next == TransactionType.income) {
-        final isIncomeCat = CategoryCatalog.incomeCategories.any(
-          (c) => c.id == _categoryId,
-        );
-        if (!isIncomeCat) _categoryId = 'salary';
-      } else if (next == TransactionType.expense) {
-        final isExpenseCat = CategoryCatalog.expenseCategories.any(
-          (c) => c.id == _categoryId,
-        );
-        if (!isExpenseCat) _categoryId = 'food';
-      } else if (next == TransactionType.transfer && wallets.length > 1) {
-        if (_destinationWalletId == null ||
-            _destinationWalletId == _sourceWalletId) {
-          _destinationWalletId = wallets
-              .firstWhere(
-                (w) => w.id != _sourceWalletId,
-                orElse: () => wallets.last,
-              )
-              .id;
-        }
-      }
+      _editDraft(
+        _withWallets(_draft.copyWith(type: next, categoryId: categoryId)),
+      );
     });
   }
 
-  void _selectSourceWallet(String walletId) {
-    setState(() {
-      final prevSource = _sourceWalletId;
-      _sourceWalletId = walletId;
-      if (_type == TransactionType.transfer &&
-          _destinationWalletId == walletId &&
-          prevSource != null &&
-          prevSource != walletId) {
-        _destinationWalletId = prevSource;
-      }
-    });
+  void _selectSourceWallet(String walletId) => setState(() {
+    final previous = _draft.sourceWalletId;
+    final swaps =
+        _type == TransactionType.transfer &&
+        _draft.destinationWalletId == walletId;
+    _editDraft(
+      _draft.copyWith(
+        sourceWalletId: walletId,
+        destinationWalletId: swaps ? previous : null,
+        hasOwnWallet: true,
+        forgetMissingWallet: true,
+      ),
+    );
+  });
+
+  void _selectDestinationWallet(String walletId) => setState(() {
+    final previous = _draft.destinationWalletId;
+    final swaps = _draft.sourceWalletId == walletId;
+    _editDraft(
+      _draft.copyWith(
+        destinationWalletId: walletId,
+        sourceWalletId: swaps ? previous : null,
+        forgetMissingWallet: true,
+      ),
+    );
+  });
+
+  Future<void> _pickDate() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final now = DateTime.now();
+    final current = _draft.occurredAt ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2020),
+      lastDate: now,
+    );
+    if (picked == null || !mounted) return;
+    final when = DateTime(
+      picked.year,
+      picked.month,
+      picked.day,
+      current.hour,
+      current.minute,
+    );
+    setState(
+      () => _editDraft(
+        _draft.copyWith(occurredAt: when.isAfter(now) ? now : when),
+      ),
+    );
   }
 
-  void _selectDestinationWallet(String walletId) {
-    setState(() {
-      final prevDest = _destinationWalletId;
-      _destinationWalletId = walletId;
-      if (_type == TransactionType.transfer &&
-          _sourceWalletId == walletId &&
-          prevDest != null &&
-          prevDest != walletId) {
-        _sourceWalletId = prevDest;
-      }
-    });
+  /// Yang membuat satu transaksi belum bisa disimpan: judul dan penjelasannya.
+  (String, String)? _problemWith(ParsedVoiceTransaction draft) {
+    if (!draft.hasAmount) {
+      return (
+        'Nominal perlu diisi',
+        'Contoh: "Kopi 25rb" atau ubah nominal di atas.',
+      );
+    }
+    final byId = context.read<FinanceProvider>().walletsById;
+    final source = byId[draft.sourceWalletId];
+    if (source == null) {
+      return ('Dompet perlu dipilih', 'Belum ada dompet yang tersedia.');
+    }
+    if (source.isFrozen) {
+      return (
+        'Dompet sedang dibekukan',
+        'Dompet ${source.name} sedang dibekukan. Aktifkan dulu.',
+      );
+    }
+    if (draft.type != TransactionType.transfer) return null;
+    final target = byId[draft.destinationWalletId];
+    if (target == null || target.id == source.id) {
+      return (
+        'Dompet tujuan sama',
+        'Pilih dompet asal dan tujuan yang berbeda untuk Top Up.',
+      );
+    }
+    if (target.isFrozen) {
+      return (
+        'Dompet tujuan dibekukan',
+        'Dompet ${target.name} sedang dibekukan. Aktifkan dulu.',
+      );
+    }
+    return null;
+  }
+
+  String _titleOf(ParsedVoiceTransaction draft) {
+    final title = draft.title.trim();
+    if (title.isNotEmpty) return title;
+    if (draft.type != TransactionType.transfer) {
+      return CategoryCatalog.byId(draft.categoryId).label;
+    }
+    final byId = context.read<FinanceProvider>().walletsById;
+    return 'Top Up ${byId[draft.destinationWalletId]?.name ?? 'Saldo'}';
   }
 
   Future<void> _submit() async {
     if (_saving) return;
+    _askTimer?.cancel();
     if (_isListening) {
-      await _stopListening();
+      await _speechClient.cancelListening();
+      if (!mounted) return;
+      _rest('Siap disimpan, cek dulu ya');
     }
-    if (!mounted) return;
 
-    final amount = _currentAmount;
-    if (amount <= 0) {
-      setState(() => _formError = 'Sebutkan atau isi nominalnya dulu ya.');
-      SakuToast.warning(
-        context,
-        title: 'Nominal perlu diisi',
-        subtitle: 'Contoh: "Kopi 25rb" atau ubah nominal di atas.',
-      );
+    for (final (i, draft) in _drafts.indexed) {
+      final problem = _problemWith(draft);
+      if (problem == null) continue;
+      setState(() {
+        _index = i;
+        _showDraft();
+        _formError = draft.hasAmount
+            ? problem.$2
+            : 'Sebutkan atau isi nominalnya dulu ya.';
+      });
+      SakuToast.warning(context, title: problem.$1, subtitle: problem.$2);
       return;
     }
 
     final provider = context.read<FinanceProvider>();
-    final wallets = provider.wallets;
-    if (wallets.isEmpty) {
-      setState(() => _formError = 'Belum ada dompet yang tersedia.');
-      return;
-    }
-
-    final sourceId = _sourceWalletId ?? wallets.first.id;
-    final sourceWallet = provider.walletsById[sourceId];
-    if (sourceWallet?.isFrozen == true) {
-      final msg =
-          'Dompet ${sourceWallet!.name} sedang dibekukan. Aktifkan dulu.';
-      setState(() => _formError = msg);
-      SakuToast.warning(
-        context,
-        title: 'Dompet sedang dibekukan',
-        subtitle: msg,
-      );
-      return;
-    }
-
-    String? destId;
-    if (_type == TransactionType.transfer) {
-      destId = _destinationWalletId;
-      if (destId == null || destId == sourceId) {
-        setState(() => _formError = 'Pilih dompet tujuan yang berbeda.');
-        SakuToast.warning(
-          context,
-          title: 'Dompet tujuan sama',
-          subtitle: 'Pilih dompet asal dan tujuan yang berbeda untuk Top Up.',
-        );
-        return;
-      }
-      final destWallet = provider.walletsById[destId];
-      if (destWallet?.isFrozen == true) {
-        final msg =
-            'Dompet ${destWallet!.name} sedang dibekukan. Aktifkan dulu.';
-        setState(() => _formError = msg);
-        SakuToast.warning(
-          context,
-          title: 'Dompet tujuan dibekukan',
-          subtitle: msg,
-        );
-        return;
-      }
-    }
-
-    final categoryId = _type == TransactionType.transfer
-        ? 'other_expense'
-        : _categoryId;
-    final cleanTitle = _titleCtrl.text.trim().isEmpty
-        ? (_type == TransactionType.transfer
-              ? 'Top Up ${provider.walletsById[destId]?.name ?? 'Saldo'}'
-              : CategoryCatalog.byId(categoryId).label)
-        : _titleCtrl.text.trim();
     final transcript = _transcriptCtrl.text.trim();
-
+    final saved = [for (final d in _drafts) d.copyWith(title: _titleOf(d))];
     setState(() {
       _saving = true;
       _formError = null;
     });
-
     try {
-      await provider.addTransaction(
-        walletId: sourceId,
-        destinationWalletId: destId,
-        title: cleanTitle,
-        categoryId: categoryId,
-        type: _type,
-        amount: amount,
-        note: transcript.isNotEmpty
-            ? 'Dicatat lewat suara: "$transcript"'
-            : 'Dicatat lewat suara',
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _saving = false);
+      for (final draft in saved) {
+        final isTransfer = draft.type == TransactionType.transfer;
+        await provider.addTransaction(
+          walletId: draft.sourceWalletId!,
+          destinationWalletId: isTransfer ? draft.destinationWalletId : null,
+          title: draft.title,
+          categoryId: isTransfer ? 'other_expense' : draft.categoryId,
+          type: draft.type,
+          amount: draft.amount,
+          discountAmount: draft.type == TransactionType.expense
+              ? draft.discountAmount
+              : 0,
+          occurredAt: draft.occurredAt,
+          note: transcript.isNotEmpty
+              ? 'Dicatat lewat suara: "$transcript"'
+              : 'Dicatat lewat suara',
+        );
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-
     if (!mounted) return;
 
-    final sourceName = provider.walletsById[sourceId]?.name ?? 'Dompet';
-    final destName = destId != null
-        ? (provider.walletsById[destId]?.name ?? 'Dompet')
-        : null;
-
-    final confirmationTitle = switch (_type) {
-      TransactionType.income => 'Pemasukan Dicatat',
-      TransactionType.transfer => 'Top Up Dicatat',
-      _ => 'Pengeluaran Dicatat',
-    };
-
-    final confirmationSubtitle =
-        _type == TransactionType.transfer && destName != null
-        ? '$sourceName → $destName'
-        : '$cleanTitle - $sourceName';
-
-    final bool? isPositive = switch (_type) {
-      TransactionType.income => true,
-      TransactionType.expense => false,
-      _ => null,
-    };
-
+    final (amount, title, subtitle, isPositive) = _confirmation(saved);
     final nav = Navigator.of(context);
     nav.pop();
-
     SuccessConfirmationOverlay.show(
       nav.context,
       amount: amount,
-      title: confirmationTitle,
-      subtitle: confirmationSubtitle,
+      title: title,
+      subtitle: subtitle,
       isPositive: isPositive,
     );
+  }
+
+  (double, String, String, bool?) _confirmation(
+    List<ParsedVoiceTransaction> saved,
+  ) {
+    final byId = context.read<FinanceProvider>().walletsById;
+    String wallet(String? id) => byId[id]?.name ?? 'Dompet';
+
+    if (saved.length == 1) {
+      final only = saved.first;
+      final source = wallet(only.sourceWalletId);
+      final hemat = only.discountAmount > 0
+          ? ' - Hemat ${SakuFormatters.compactRupiah(only.discountAmount)}'
+          : '';
+      return switch (only.type) {
+        TransactionType.income => (
+          only.amount,
+          'Pemasukan Dicatat',
+          '${only.title} - $source',
+          true,
+        ),
+        TransactionType.transfer => (
+          only.amount,
+          'Top Up Dicatat',
+          '$source → ${wallet(only.destinationWalletId)}',
+          null,
+        ),
+        _ => (
+          only.amount,
+          'Pengeluaran Dicatat',
+          '${only.title} - $source$hemat',
+          false,
+        ),
+      };
+    }
+
+    final titles = saved.map((d) => d.title).join(', ');
+    final net = saved.fold(
+      0.0,
+      (sum, d) =>
+          d.type == TransactionType.income ? sum + d.amount : sum - d.amount,
+    );
+    final kinds = saved.map((d) => d.type).toSet();
+    final label = kinds.length > 1
+        ? 'Transaksi'
+        : kinds.first == TransactionType.income
+        ? 'Pemasukan'
+        : 'Pengeluaran';
+    return (net.abs(), '${saved.length} $label Dicatat', titles, net > 0);
   }
 
   RupiMood get _mascotMood {
@@ -717,9 +862,9 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
                   child: TextField(
                     controller: _transcriptCtrl,
                     minLines: 1,
-                    maxLines: 2,
+                    maxLines: 4,
                     textInputAction: TextInputAction.done,
-                    onChanged: (val) => _parseTranscript(val),
+                    onChanged: _onTranscriptTyped,
                     style: const TextStyle(
                       color: SakuColors.ink,
                       fontSize: 14.5,
@@ -730,7 +875,7 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
                       isDense: true,
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
-                      hintText: 'Contoh: "Kopi kenangan 28rb e-wallet"',
+                      hintText: 'Contoh: "Kopi susu 18 ribu e-wallet"',
                       hintStyle: TextStyle(
                         color: SakuColors.inkMuted,
                         fontSize: 13.5,
@@ -776,7 +921,8 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
               children: _examplePhrases.map((phrase) {
                 return BouncyTap(
                   onTap: () {
-                    _applyTranscriptText(phrase, triggerMascot: true);
+                    _askTimer?.cancel();
+                    _hear(phrase, alternates: const []);
                     setState(() {
                       _statusHint = 'Siap disimpan, cek dulu ya';
                     });
@@ -808,6 +954,15 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
 
           // Instant Parsed Minimalist Preview & Quick Edit
           if (_showReviewSection) ...[
+            if (_hasSeveral) ...[
+              const SizedBox(height: 16),
+              _HeardList(
+                drafts: _drafts,
+                selected: _index,
+                onSelected: _selectDraft,
+                onRemoved: _removeDraft,
+              ),
+            ],
             const SizedBox(height: 20),
             SegmentedPill<TransactionType>(
               selected: _type,
@@ -822,8 +977,10 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
             AmountField(
               controller: _amountCtrl,
               label: 'Nominal',
-              onChanged: () => setState(() => _formError = null),
+              onChanged: _onAmountTyped,
             ),
+            if (!_isListening)
+              _AmountDoubt(draft: _draft, onSelected: _setAmount),
             const SizedBox(height: 18),
 
             // Hairline grouped detail card
@@ -854,6 +1011,8 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
                         Expanded(
                           child: TextField(
                             controller: _titleCtrl,
+                            onChanged: (text) =>
+                                _editDraft(_draft.copyWith(title: text)),
                             textCapitalization: TextCapitalization.sentences,
                             style: const TextStyle(
                               color: SakuColors.ink,
@@ -897,9 +1056,22 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
                         WalletChoiceStrip(
                           bleed: 16,
                           wallets: wallets,
-                          selectedId: _sourceWalletId,
+                          selectedId: _draft.sourceWalletId,
                           onSelected: _selectSourceWallet,
                         ),
+                        if (_draft.missingWallet != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            '${_draft.missingWallet} belum ada di dompetmu. '
+                            'Pilih dompet yang dipakai ya.',
+                            style: const TextStyle(
+                              color: SakuColors.warning,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
                         if (_type == TransactionType.transfer &&
                             wallets.length > 1) ...[
                           const SizedBox(height: 12),
@@ -915,7 +1087,7 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
                           WalletChoiceStrip(
                             bleed: 16,
                             wallets: wallets,
-                            selectedId: _destinationWalletId,
+                            selectedId: _draft.destinationWalletId,
                             onSelected: _selectDestinationWallet,
                           ),
                         ],
@@ -943,14 +1115,37 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
                           CategoryChoiceStrip(
                             bleed: 16,
                             categories: categories,
-                            selectedId: _categoryId,
-                            onSelected: (id) =>
-                                setState(() => _categoryId = id),
+                            selectedId: _draft.categoryId,
+                            onSelected: (id) => setState(
+                              () => _editDraft(_draft.copyWith(categoryId: id)),
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ],
+                  if (_type == TransactionType.expense &&
+                      _draft.discountAmount > 0) ...[
+                    const Divider(height: 1, color: SakuColors.border),
+                    _DiscountRow(
+                      amount: _draft.discountAmount,
+                      onRemoved: () => setState(
+                        () => _editDraft(_draft.copyWith(discountAmount: 0)),
+                      ),
+                    ),
+                  ],
+                  const Divider(height: 1, color: SakuColors.border),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: FormValueRow(
+                      icon: Icons.event_rounded,
+                      label: 'Tanggal',
+                      value: _draft.occurredAt == null
+                          ? 'Hari ini'
+                          : SakuFormatters.relativeDay(_draft.occurredAt!),
+                      onTap: _pickDate,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1000,7 +1195,9 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
                       ),
                     )
                   : Text(
-                      hasAmount
+                      _hasSeveral
+                          ? 'Simpan ${_drafts.length} transaksi'
+                          : hasAmount
                           ? 'Simpan ${SakuFormatters.rupiah(_currentAmount)}'
                           : 'Simpan',
                       maxLines: 1,
@@ -1015,6 +1212,192 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Daftar transaksi saat satu kalimat menyebut lebih dari satu.
+class _HeardList extends StatelessWidget {
+  const _HeardList({
+    required this.drafts,
+    required this.selected,
+    required this.onSelected,
+    required this.onRemoved,
+  });
+
+  final List<ParsedVoiceTransaction> drafts;
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final ValueChanged<int> onRemoved;
+
+  @override
+  Widget build(BuildContext context) {
+    return FormGroup(
+      indent: 62,
+      children: [
+        for (final (i, draft) in drafts.indexed)
+          Semantics(
+            button: true,
+            selected: i == selected,
+            child: InkWell(
+              onTap: () => onSelected(i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                // Bening, supaya lengkung garis tepinya tidak tertutup.
+                color: SakuColors.rupiSoft.withValues(
+                  alpha: i == selected ? 1 : 0,
+                ),
+                padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                child: _row(i, draft),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _row(int index, ParsedVoiceTransaction draft) {
+    final category = CategoryCatalog.byId(draft.categoryId);
+    final isIncome = draft.type == TransactionType.income;
+    return Row(
+      children: [
+        CategoryAvatar(
+          icon: category.icon,
+          color: category.color,
+          assetPath: category.assetPath,
+          size: 34,
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                draft.title.trim().isEmpty ? category.label : draft.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: SakuColors.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                draft.hasAmount
+                    ? '${isIncome ? '+' : ''}'
+                          '${SakuFormatters.rupiah(draft.amount)}'
+                    : 'Nominal belum ada',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: !draft.hasAmount
+                      ? SakuColors.warning
+                      : isIncome
+                      ? SakuColors.positive
+                      : SakuColors.inkSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Hapus dari daftar',
+          onPressed: () => onRemoved(index),
+          icon: const Icon(
+            Icons.close_rounded,
+            size: 18,
+            color: SakuColors.inkMuted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Muncul hanya kalau nominalnya belum pasti: tidak menyebut "ribu", atau
+/// ponsel mendengar kemungkinan angka lain.
+class _AmountDoubt extends StatelessWidget {
+  const _AmountDoubt({required this.draft, required this.onSelected});
+
+  final ParsedVoiceTransaction draft;
+  final ValueChanged<double> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = draft.otherAmounts.where((v) => v > 0).take(3).toList();
+    if (!draft.hasAmount || !draft.isAmountGuess && choices.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        children: [
+          Text(
+            draft.isAmountGuess
+                ? 'Aku baca dalam ribuan. Betulkan kalau bukan ya.'
+                : 'Bukan ini nominalnya? Pilih:',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: SakuColors.inkSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          if (choices.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final choice in choices)
+                  ChoicePill(
+                    label: SakuFormatters.rupiah(choice),
+                    selected: false,
+                    onTap: () => onSelected(choice),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DiscountRow extends StatelessWidget {
+  const _DiscountRow({required this.amount, required this.onRemoved});
+
+  final double amount;
+  final VoidCallback onRemoved;
+
+  @override
+  Widget build(BuildContext context) {
+    return FormFieldRow(
+      icon: Icons.sell_outlined,
+      label: 'Hemat dari voucher',
+      trailing: IconButton(
+        tooltip: 'Hapus voucher',
+        onPressed: onRemoved,
+        icon: const Icon(
+          Icons.close_rounded,
+          size: 18,
+          color: SakuColors.inkMuted,
+        ),
+      ),
+      child: Text(
+        SakuFormatters.rupiah(amount),
+        style: const TextStyle(
+          color: SakuColors.positive,
+          fontSize: 15.5,
+          fontWeight: FontWeight.w700,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      ),
     );
   }
 }
