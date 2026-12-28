@@ -1,4 +1,4 @@
-const CACHE_NAME = "rupopi-pwa-v2";
+const CACHE_NAME = "rupopi-pwa-v3";
 const STATIC_SHELL = [
   "/app/",
   "/manifest.webmanifest",
