@@ -1,19 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Siluet satu warna untuk ikon bertema Android 13 ke atas -->
+<!-- Wajah Rupi satu warna untuk ikon bertema Android 13 ke atas -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-  <group android:translateX="24.520" android:translateY="28.805" android:scaleX="0.335" android:scaleY="0.335">
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M40.2,60C33,27.1 30.3,13.6 32,13.2C33.8,13 44.5,8.8 64,0.5C65.9,-0.2 66.9,0.7 67,3C70.6,29.6 76,46 83.2,60ZM43.5,31.8a11.9,11.9 0 1,0 23.8,0a11.9,11.9 0 1,0 -23.8,0Z" />
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M135.5,60C142.7,27.1 145.4,13.6 143.7,13.2C141.9,13 131.2,8.8 111.7,0.5C109.8,-0.2 108.8,0.7 108.7,3C105.1,29.6 99.7,46 92.5,60ZM108.39999999999999,31.7a11.9,11.9 0 1,0 23.8,0a11.9,11.9 0 1,0 -23.8,0Z" />
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M35.59,49.71C70.53,51.01 105.47,50.91 140.41,49.41C156.43,49.31 166.59,56.26 170.89,70.28C176.9,93.86 178.25,127.95 171.19,134.85C150.77,157.53 25.23,160.23 4.81,134.7C-2.7,125.54 -0.45,91.15 5.41,69.83C9.91,56.91 19.97,50.21 35.59,49.71ZM40.6,108a16,16 0 1,0 32,0a16,16 0 1,0 -32,0ZM103.5,108a16,16 0 1,0 32,0a16,16 0 1,0 -32,0Z" />
-    <group android:translateX="56.6" android:translateY="108">
-      <path android:fillColor="#FFFFFFFF" android:pathData="M0,-12.6C1,-5.4 4.7,-1.2 11.1,0C4.7,0.9 1,4.7 0,11.3C-1.1,4.8 -4.8,1 -11.1,0C-4.8,-1.2 -1.1,-5.4 0,-12.6Z" />
-    </group>
-    <group android:translateX="119.5" android:translateY="108">
-      <path android:fillColor="#FFFFFFFF" android:pathData="M0,-12.6C1,-5.4 4.7,-1.2 11.1,0C4.7,0.9 1,4.7 0,11.3C-1.1,4.8 -4.8,1 -11.1,0C-4.8,-1.2 -1.1,-5.4 0,-12.6Z" />
-    </group>
+  <group android:translateX="20.1600" android:translateY="20.1600" android:scaleX="0.066094" android:scaleY="0.066094">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M180,0L252,-320H338L426,0L458,119Q340,120 224,130L152,124ZM252,54a56,56 0 1,0 112,0a56,56 0 1,0 -112,0Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M844,0L772,-320H686L598,0L566,119Q684,120 800,130L872,124ZM660,54a56,56 0 1,0 112,0a56,56 0 1,0 -112,0Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="36" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M-524,70L512,414L1548,70" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M464,338Q512,332 560,338L580,468Q512,480 444,468Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M258.9,708.3A96,96 0 1,1 381.7,711.2A140,96 0 0,0 258.9,708.3ZM326,600a28,28 0 1,0 56,0a28,28 0 1,0 -56,0ZM283,664a11,11 0 1,0 22,0a11,11 0 1,0 -22,0Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M642.3,711.2A96,96 0 1,1 765.1,708.3A140,96 0 0,0 642.3,711.2ZM706,600a28,28 0 1,0 56,0a28,28 0 1,0 -56,0ZM663,664a11,11 0 1,0 22,0a11,11 0 1,0 -22,0Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M452,752Q512,800 572,752" />
   </group>
 </vector>
