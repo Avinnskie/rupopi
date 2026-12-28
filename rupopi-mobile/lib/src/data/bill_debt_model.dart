@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'field_limits.dart';
+import 'payment_link.dart';
 
 enum BillDebtKind { bill, debt, receivable }
 
@@ -94,6 +95,24 @@ class BillDebtModel {
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(dueDate.year, dueDate.month, dueDate.day);
     return target.difference(today).inDays;
+  }
+
+  /// Tagihan ini setelah dibayar [delta], atau setelah pembayarannya dibatalkan
+  /// kalau [delta] minus.
+  BillDebtModel withPayment(double delta) {
+    final paid = (paidAmount + delta).clamp(0.0, amount).toDouble();
+    final next = paid <= 0
+        ? SettlementStatus.pending
+        : paid >= amount
+        ? SettlementStatus.paid
+        : SettlementStatus.partial;
+    // Server menolak tagihan yang statusnya mundur, misalnya dari lunas ke
+    // belum lunas. Jadi yang dibatalkan ditulis ulang sebagai dokumen baru.
+    return copyWith(
+      id: next.index < status.index ? PaymentLink.renewedId(id) : id,
+      paidAmount: paid,
+      status: next,
+    );
   }
 
   BillDebtModel copyWith({

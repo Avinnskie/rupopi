@@ -1,16 +1,24 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/index.dart';
+import '../../data/payment_link.dart';
 import 'package:sakuflow/src/lib/index.dart';
 import 'package:sakuflow/src/lib/payday.dart';
 import 'package:sakuflow/src/lib/receipt_header_reader.dart';
 import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
 
 import 'shared_wallet_provider.dart';
+
+/// Perubahan yang harus tersimpan bersama sebuah catatan.
+typedef LinkedChange = ({
+  VoidCallback change,
+  void Function(CloudChanges changes) cloud,
+});
 
 class FinanceAlert {
   const FinanceAlert({
@@ -659,12 +667,16 @@ class FinanceProvider extends ChangeNotifier {
     bool isFromReceipt = false,
     List<ReceiptLineItem> receiptItems = const [],
 
+    /// Diisi kalau catatan ini membayar tagihan atau mencairkan titipan, lihat
+    /// [PaymentLink].
+    String? id,
+
     /// Perubahan lain yang harus tersimpan bersama catatan ini, misalnya
     /// status tagihan yang dilunasi.
-    ({VoidCallback change, void Function(CloudChanges) cloud})? together,
+    LinkedChange? together,
   }) async {
     final tx = TransactionModel(
-      id: _uuid.v4(),
+      id: id ?? _uuid.v4(),
       walletId: walletId,
       destinationWalletId: destinationWalletId,
       title: title.trim().isEmpty
@@ -766,11 +778,90 @@ class FinanceProvider extends ChangeNotifier {
   /// catatan itu setoran atau tarikan dari dompet sendiri.
   Future<void> deleteSharedEntry(String walletId, String entryId) async {
     if (_transactions.any((t) => t.id == entryId)) {
-      await deleteTransaction(entryId);
-    } else {
-      await _shared?.removeEntry(walletId, entryId);
+      return deleteTransaction(entryId);
     }
+    final entry = _shared
+        ?.entriesOf(walletId)
+        .where((e) => e.transaction.id == entryId)
+        .firstOrNull;
+    if (entry == null || !_shared!.canRemove(walletId, entry)) return;
+    await _shared.removeEntry(walletId, entryId);
+    final linked = _undoOf(entry.transaction);
+    if (linked != null) await _save(linked.change, linked.cloud);
   }
+
+  /// Tagihan, tabungan, atau titipan yang ikut berubah saat [tx] dicatat,
+  /// supaya bisa dikembalikan saat catatannya dihapus. Null kalau tidak ada.
+  ///
+  /// `effect` menjelaskan akibatnya sebelum catatannya dihapus.
+  ({String effect, VoidCallback change, void Function(CloudChanges) cloud})?
+  _undoOf(TransactionModel tx) {
+    for (final goal in _savingsGoals) {
+      final deposit = PaymentLink.depositOf(goal, tx);
+      if (deposit == null) continue;
+      final taken = min(deposit.amount, goal.currentAmount);
+      return (
+        effect: 'Setoran ke "${goal.title}" juga dibatalkan.',
+        change: () => _savingsGoals = [
+          for (final g in _savingsGoals)
+            g.id == goal.id
+                ? g.copyWith(
+                    currentAmount: g.currentAmount - taken,
+                    contributions: [
+                      for (final c in g.contributions)
+                        if (c.id != deposit.id) c,
+                    ],
+                  )
+                : g,
+        ],
+        cloud: (cloud) => cloud.removeContribution(deposit, taken),
+      );
+    }
+
+    for (final item in _billsDebts) {
+      if (!PaymentLink.isPaymentFor(item.id, tx.id)) continue;
+      final before = item.withPayment(-tx.amount);
+      return (
+        effect: '"${item.title}" kembali tercatat belum lunas.',
+        change: () => _billsDebts = [
+          for (final b in _billsDebts) b.id == item.id ? before : b,
+        ],
+        cloud: (cloud) {
+          if (before.id != item.id) cloud.removeBillDebt(item.id);
+          cloud.saveBillDebt(before);
+        },
+      );
+    }
+
+    for (final fund in _entrustedFunds) {
+      if (PaymentLink.isIntakeOf(fund, tx)) {
+        return (
+          effect: 'Titipan "${fund.title}" juga dihapus.',
+          change: () => _entrustedFunds = [
+            for (final f in _entrustedFunds)
+              if (f.id != fund.id) f,
+          ],
+          cloud: (cloud) => cloud.removeEntrustedFund(fund.id),
+        );
+      }
+      if (!PaymentLink.isPaymentFor(fund.id, tx.id)) continue;
+      final before = fund.copyWith(
+        releasedAmount: max(0, fund.releasedAmount - tx.amount),
+        isSettled: false,
+      );
+      return (
+        effect: 'Titipan "${fund.title}" kembali tercatat belum diteruskan.',
+        change: () => _entrustedFunds = [
+          for (final f in _entrustedFunds) f.id == fund.id ? before : f,
+        ],
+        cloud: (cloud) => cloud.saveEntrustedFund(before),
+      );
+    }
+    return null;
+  }
+
+  /// Yang ikut berubah kalau [tx] dihapus, selain saldo dompetnya.
+  String? effectOfDeleting(TransactionModel tx) => _undoOf(tx)?.effect;
 
   Future<void> deleteTransaction(String txId) async {
     final idx = _transactions.indexWhere((t) => t.id == txId);
@@ -778,14 +869,17 @@ class FinanceProvider extends ChangeNotifier {
     final tx = _transactions[idx];
 
     final undo = _balanceShifts(tx).map((id, delta) => MapEntry(id, -delta));
+    final linked = _undoOf(tx);
     await _save(
       () {
         _transactions = _transactions.where((t) => t.id != txId).toList();
         _applyShifts(undo);
+        linked?.change();
       },
       (cloud) {
         cloud.removeTransaction(txId);
         undo.forEach(cloud.shiftBalance);
+        linked?.cloud(cloud);
       },
     );
     for (final side in [tx.walletId, ?tx.destinationWalletId]) {
@@ -938,6 +1032,7 @@ class FinanceProvider extends ChangeNotifier {
       contributions: [contribution, ...goal.contributions],
     );
     await addTransaction(
+      id: contribution.id,
       walletId: walletId,
       title: 'Tabungan: ${goal.title}',
       merchant: 'Target Tabungan',
@@ -1057,20 +1152,13 @@ class FinanceProvider extends ChangeNotifier {
         .clamp(0.0, item.remainingAmount);
     if (payNow <= 0) return;
 
-    final newPaid = item.paidAmount + payNow;
-    final nextStatus = newPaid >= item.amount
-        ? SettlementStatus.paid
-        : SettlementStatus.partial;
-
-    final updated = item.copyWith(
-      paidAmount: newPaid,
-      status: nextStatus,
-    );
+    final updated = item.withPayment(payNow);
     final txType = item.kind == BillDebtKind.receivable
         ? TransactionType.income
         : TransactionType.expense;
 
     await addTransaction(
+      id: PaymentLink.paymentId(item.id, _uuid.v4()),
       walletId: walletId,
       title: item.kind == BillDebtKind.receivable
           ? 'Pelunasan Piutang: ${item.title}'
@@ -1125,6 +1213,7 @@ class FinanceProvider extends ChangeNotifier {
 
     if (addToWalletBalance) {
       await addTransaction(
+        id: fund.id,
         walletId: walletId,
         title: 'Titipan: ${fund.title}',
         merchant: fund.ownerName,
@@ -1166,6 +1255,7 @@ class FinanceProvider extends ChangeNotifier {
 
     if (deductWalletBalance) {
       await addTransaction(
+        id: PaymentLink.paymentId(fund.id, _uuid.v4()),
         walletId: fund.walletId,
         title: 'Bayar Titipan: ${fund.title}',
         merchant: fund.ownerName,

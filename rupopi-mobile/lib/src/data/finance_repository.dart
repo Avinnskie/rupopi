@@ -422,6 +422,18 @@ class CloudChanges {
       );
   }
 
+  /// Menarik kembali satu setoran. [taken] bisa lebih kecil dari setorannya
+  /// kalau jumlah terkumpulnya pernah diubah sendiri.
+  void removeContribution(SavingsContribution contribution, double taken) {
+    final goal = _doc('savings_goals', contribution.goalId);
+    _batch
+      ..update(goal, {
+        'currentAmount': FieldValue.increment(-taken),
+        'updatedAt': FieldValue.serverTimestamp(),
+      })
+      ..delete(goal.collection('contributions').doc(contribution.id));
+  }
+
   /// Firestore tidak ikut menghapus isi di bawah sebuah dokumen, jadi riwayat
   /// setorannya dihapus satu per satu.
   void removeSavingsGoal(SavingsGoalModel goal) {

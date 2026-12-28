@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/rupopi_assets.dart';
@@ -8,6 +9,7 @@ import '../../data/transaction_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
+import '../providers/finance_provider.dart';
 
 /// Rincian satu transaksi, termasuk daftar barang dari struk kalau ada.
 class TransactionDetailPage extends StatelessWidget {
@@ -64,11 +66,15 @@ class TransactionDetailPage extends StatelessWidget {
       title: 'Detail Transaksi',
       footer: onDelete == null ? null : OutlinedButton.icon(
         onPressed: () async {
+          final effect = context.read<FinanceProvider?>()?.effectOfDeleting(tx);
           final confirmed = await confirmDelete(
             context,
             title: 'Hapus transaksi ini?',
-            message: 'Saldo dompetnya ikut dikembalikan seperti sebelum '
-                'transaksi ini dicatat.',
+            message: [
+              'Saldo dompetnya ikut dikembalikan seperti sebelum transaksi '
+                  'ini dicatat.',
+              ?effect,
+            ].join(' '),
           );
           if (!confirmed || !context.mounted) return;
           Navigator.of(context).pop();
