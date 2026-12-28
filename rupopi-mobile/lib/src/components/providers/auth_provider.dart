@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sakuflow/firebase_options.dart';
+import 'package:sakuflow/src/data/account_cleaner.dart';
 import 'package:sakuflow/src/data/user_profile_model.dart';
 import 'package:sakuflow/src/lib/auth_validators.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
@@ -402,6 +403,10 @@ class AuthProvider extends ChangeNotifier {
       .set(data, SetOptions(merge: true))
       .timeout(const Duration(seconds: 4), onTimeout: () {});
 
+  /// Pembersihan akun sebelumnya. Firestore berhenti sebentar selama itu, jadi
+  /// akun berikutnya menunggu sampai selesai.
+  Future<void>? _cleaning;
+
   Future<void> _loadOrCreateUserProfile(
     User user, {
     String? fallbackName,
@@ -410,6 +415,7 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     final db = FirebaseBootstrap.firestoreOrNull;
     if (db == null) return;
+    await _cleaning;
 
     final docRef = db.collection('users').doc(user.uid);
     final resolvedProvider = authProviderOverride ??
@@ -1078,6 +1084,7 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final appleCode = await _confirmIdentity(user, currentPassword);
+      final cleaner = AccountCleaner(FirebaseBootstrap.firestoreOrNull);
 
       // Delete all Firestore subcollections + /users/{uid} + local cache
       await removeProfilePhoto();
@@ -1090,7 +1097,9 @@ class AuthProvider extends ChangeNotifier {
               ?.revokeTokenWithAuthorizationCode(appleCode);
         } catch (_) {}
       }
+      await cleaner.prepare(user.uid);
       await user.delete();
+      await (_cleaning = cleaner.clean(user.uid));
 
       if (!kIsWeb && _googleInitialized) {
         try {
@@ -1121,6 +1130,9 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> signOut() async {
     final auth = FirebaseBootstrap.authOrNull;
+    final uid = _user?.uid;
+    final cleaner = AccountCleaner(FirebaseBootstrap.firestoreOrNull);
+    if (uid != null) await cleaner.prepare(uid);
     if (!kIsWeb && _googleInitialized) {
       try {
         await GoogleSignIn.instance.signOut();
@@ -1129,6 +1141,7 @@ class AuthProvider extends ChangeNotifier {
     if (auth != null) {
       await auth.signOut();
     }
+    if (uid != null) await (_cleaning = cleaner.clean(uid));
     _user = null;
     _profile = null;
     _guestProfile = null;

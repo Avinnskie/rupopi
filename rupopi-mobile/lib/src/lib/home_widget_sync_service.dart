@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../components/providers/finance_provider.dart';
 import '../data/home_widget_snapshot.dart';
+import 'finance_planner_engine.dart';
 
 /// Platform bridge abstraction for `home_widget` so unit and widget tests can
 /// verify cross-platform widget data sync and deep-link handling cleanly.
@@ -168,6 +169,33 @@ class HomeWidgetSyncService {
       return _lastSnapshot;
     }
 
+    await _publish(snapshot);
+    return snapshot;
+  }
+
+  /// Mengosongkan widget setelah keluar akun, supaya saldo dan tagihannya tidak
+  /// tertinggal di layar utama.
+  Future<void> clear() async {
+    final now = _clock();
+    await _publish(
+      HomeWidgetSnapshot.fromFinance(
+        userName: '',
+        totalBalance: 0,
+        safeToSpend: 0,
+        monthlyExpense: 0,
+        hideBalance: _hideBalanceOnWidget,
+        streak: FinancePlannerEngine.computeLoggingStreak(
+          transactions: const [],
+          now: now,
+        ),
+        savingsGoals: const [],
+        billsDebts: const [],
+        now: now,
+      ),
+    );
+  }
+
+  Future<void> _publish(HomeWidgetSnapshot snapshot) async {
     _lastFingerprint = snapshot.contentFingerprint;
     _lastSnapshot = snapshot;
 
@@ -198,8 +226,6 @@ class HomeWidgetSyncService {
     } catch (_) {
       // Non-fatal in widget tests or when widgets are not yet pinned.
     }
-
-    return snapshot;
   }
 
   Future<HomeWidgetAction?> getInitialLaunchAction() async {

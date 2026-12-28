@@ -32,8 +32,10 @@ class FinanceRepository {
   /// Per-UID isolated local cache key so multiple SaaS accounts on one device
   /// never read or overwrite each other's offline snapshot.
   String get _scopedLocalKey => _activeUserId != null
-      ? 'rupopi_local_snapshot_uid_${_activeUserId!}'
+      ? localKeyOf(_activeUserId!)
       : _guestLocalKey;
+
+  static String localKeyOf(String uid) => 'rupopi_local_snapshot_uid_$uid';
 
   bool get isCloudSyncActive => _firestore != null && _activeUserId != null;
 
@@ -292,7 +294,7 @@ class FinanceRepository {
     await _userDoc(uid).delete().timeout(patience);
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('rupopi_local_snapshot_uid_$uid');
+    await prefs.remove(localKeyOf(uid));
   }
 
   /// Satu dokumen yang rusak dilewati, bukan menggagalkan semuanya.

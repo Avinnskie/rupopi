@@ -23,6 +23,7 @@ import '../components/templates/index.dart';
 import 'app_lock_pin_page.dart';
 import 'insight_page.dart';
 import 'onboarding_page.dart';
+import 'sign_out.dart';
 
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key, this.embeddedInShell = false});
@@ -214,8 +215,7 @@ class AccountPage extends StatelessWidget {
         }
       },
       onSignOut: () async {
-        finance.clearSessionState();
-        await auth.signOut();
+        await signOutAndClear(context);
         if (context.mounted) {
           Navigator.of(context).popUntil((route) => route.isFirst);
         }
@@ -225,6 +225,7 @@ class AccountPage extends StatelessWidget {
           currentPassword: currentPassword,
           onDeleteCloudData: finance.deleteAllCloudDataForCurrentUser,
         );
+        if (ok) await clearTraces(notifications);
         if (context.mounted) {
           if (ok) {
             Navigator.of(context).popUntil((route) => route.isFirst);

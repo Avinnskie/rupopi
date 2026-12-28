@@ -9,6 +9,7 @@ import 'package:sakuflow/src/lib/device_data_guard.dart';
 import '../components/atoms/index.dart';
 import '../components/providers/index.dart';
 import 'app_lock_screen.dart';
+import 'sign_out.dart';
 
 /// Navigator utama Rupopi. Dipakai layar kunci untuk menutup halaman yang masih
 /// terbuka setelah pengguna keluar dari akun.
@@ -155,9 +156,7 @@ class _LockLayerState extends State<_LockLayer> {
   static Future<void> _signInAgain(BuildContext context) async {
     final lock = context.read<AppLockProvider>();
     final auth = context.read<AuthProvider>();
-    final finance = context.read<FinanceProvider>();
-    finance.clearSessionState();
-    await auth.signOut();
+    await signOutAndClear(context);
     // Baru ditandai setelah benar-benar keluar. Kalau tidak, sesi yang masih
     // aktif bisa dipakai untuk melewati PIN.
     if (auth.isSignedInCloud) return;
@@ -169,9 +168,9 @@ class _LockLayerState extends State<_LockLayer> {
     final lock = context.read<AppLockProvider>();
     final auth = context.read<AuthProvider>();
     final finance = context.read<FinanceProvider>();
-    finance.clearSessionState();
     await DeviceDataGuard.eraseGuestData();
-    await auth.signOut();
+    if (!context.mounted) return;
+    await signOutAndClear(context);
     if (auth.isSignedInCloud) return;
     rupopiNavigatorKey.currentState?.popUntil((route) => route.isFirst);
     if (!auth.shouldShowAuthGate) await finance.initialize();

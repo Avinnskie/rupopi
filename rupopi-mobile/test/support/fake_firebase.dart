@@ -99,12 +99,16 @@ class FakeAccount {
 }
 
 class _Pending {
-  _Pending(this.ops) {
+  _Pending(this.ops, this.owner) {
     // Saat aplikasi ditutup, tidak ada lagi yang menunggu hasilnya.
     unawaited(done.future.catchError((_) {}));
   }
 
   final List<_Op> ops;
+
+  /// Antrean Firestore terpisah per akun, dan hanya terkirim selama pemiliknya
+  /// sedang masuk.
+  final String? owner;
   final Completer<void> done = Completer<void>();
 }
 
@@ -138,22 +142,32 @@ class FakePhoneCloud {
   bool get isOnline => _online;
   int get pendingWrites => _queue.length;
 
+  /// Isi cache Firestore di HP ini.
+  Iterable<String> get cachedPaths => _view.keys;
+  bool isRunning = true;
+
   void goOffline() => _online = false;
 
   Future<void> goOnline() async {
     _online = true;
-    while (_queue.isNotEmpty) {
-      _send(_queue.removeAt(0));
-    }
+    _flush();
     _refresh();
     await Future<void>.delayed(Duration.zero);
+  }
+
+  void _flush() {
+    final own = _queue.where((p) => p.owner == account?.uid).toList();
+    for (final pending in own) {
+      _queue.remove(pending);
+      _send(pending);
+    }
   }
 
   /// Cache seperti yang terlihat aplikasi: data server terakhir yang pernah
   /// diunduh, ditambah tulisan yang belum terkirim.
   Map<String, Map<String, dynamic>> get _view {
     final view = {for (final e in _known.entries) e.key: _copy(e.value)};
-    for (final waiting in _queue) {
+    for (final waiting in _queue.where((p) => p.owner == account?.uid)) {
       try {
         _apply(view, waiting.ops, server.now);
       } on FirebaseException {
@@ -172,7 +186,7 @@ class FakePhoneCloud {
   }
 
   Future<void> _write(List<_Op> ops) {
-    final pending = _Pending(ops);
+    final pending = _Pending(ops, account?.uid);
     if (_online) {
       _send(pending);
     } else {
@@ -209,6 +223,7 @@ class FakePhoneCloud {
 
   void _setAccount(FakeAccount? next) {
     account = next;
+    if (_online) _flush();
     _authChanges.add(next == null ? null : _User(this, next));
   }
 
@@ -342,6 +357,31 @@ class _Firestore extends FirebaseFirestorePlatform {
 
   @override
   WriteBatchPlatform batch() => _Batch(phone);
+
+  @override
+  Future<void> waitForPendingWrites() async {
+    final owner = phone.account?.uid;
+    while (phone._queue.any((p) => p.owner == owner)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  @override
+  Future<void> terminate() async => phone.isRunning = false;
+
+  @override
+  Future<void> clearPersistence() async {
+    // Sama seperti aslinya: hanya boleh saat Firestore berhenti.
+    if (phone.isRunning) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'failed-precondition',
+      );
+    }
+    phone._known.clear();
+    phone._queue.clear();
+    phone.isRunning = true;
+  }
 
   DocumentSnapshotPlatform snapshot(
     String path,

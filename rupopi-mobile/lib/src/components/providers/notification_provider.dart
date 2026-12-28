@@ -304,6 +304,25 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Membatalkan semua notifikasi dan riwayatnya setelah keluar akun, karena
+  /// isinya memuat nama dan nominal tagihan. Pengaturan dan pengingat buatan
+  /// sendiri tetap disimpan untuk saat pemiliknya masuk lagi.
+  Future<void> clearForSignOut() async {
+    _lastFinance = null;
+    _lastSyncFingerprint = null;
+    _scheduledPlans = const [];
+    _inboxItems = const [];
+    _historyItems = const [];
+    _pendingTapAction = null;
+    await _persistHistory();
+    try {
+      await _client.cancelAll();
+    } catch (_) {
+      // Keluar akun tetap jalan walau notifikasinya belum bisa dibatalkan.
+    }
+    notifyListeners();
+  }
+
   Future<void> _checkAndTriggerBudgetAlerts({
     required List<BudgetModel> budgets,
     required Map<String, double> spendByCategory,
