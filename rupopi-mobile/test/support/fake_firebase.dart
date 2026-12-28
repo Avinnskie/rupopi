@@ -609,10 +609,12 @@ class _Auth extends FirebaseAuthPlatform {
       phone.account == null ? null : _User(phone, phone.account!);
 
   @override
-  Stream<UserPlatform?> authStateChanges() async* {
-    yield currentUser;
-    yield* phone._authChanges.stream;
-  }
+  Stream<UserPlatform?> authStateChanges() => Stream.multi((out) {
+    // Berlangganan sejak awal, supaya kabar masuk tidak ada yang terlewat.
+    out.add(currentUser);
+    final sub = phone._authChanges.stream.listen(out.add);
+    out.onCancel = sub.cancel;
+  });
 
   UserCredentialPlatform _signIn(FakeAccount account) {
     account.signedInLongAgo = false;
@@ -648,8 +650,27 @@ class _Auth extends FirebaseAuthPlatform {
     final account = phone.server.accounts.values
         .where((a) => a.email == email && a.password == password)
         .firstOrNull;
-    if (account == null)
+    if (account == null) {
       throw FirebaseAuthException(code: 'invalid-credential');
+    }
+    return _signIn(account);
+  }
+
+  @override
+  Future<UserCredentialPlatform> signInWithCredential(
+    AuthCredential credential,
+  ) async {
+    _needsNetwork();
+    final known = phone.server.accounts.values
+        .where((a) => a.providers.contains(credential.providerId))
+        .firstOrNull;
+    if (known != null) return _signIn(known);
+    final account = FakeAccount(
+      uid: 'uid${phone.server.accounts.length + 1}',
+      email: 'x7k2@${credential.providerId}',
+      providers: [credential.providerId],
+    );
+    phone.server.accounts[account.uid] = account;
     return _signIn(account);
   }
 
@@ -722,8 +743,12 @@ class _User extends UserPlatform {
   }
 
   @override
-  Future<void> updateProfile(Map<String, String?> profile) async =>
-      account.name = profile['displayName'] ?? account.name;
+  Future<void> updateProfile(Map<String, String?> profile) async {
+    // Di HP, kabar "sudah masuk" selalu datang lebih dulu daripada jawaban
+    // server untuk perubahan nama.
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    account.name = profile['displayName'] ?? account.name;
+  }
 
   @override
   Future<void> sendEmailVerification(ActionCodeSettings? settings) async {}

@@ -362,6 +362,9 @@ class AuthProvider extends ChangeNotifier {
     }
 
     _authSub = auth.authStateChanges().listen((user) async {
+      // Saat masuk atau daftar, profilnya disiapkan oleh fungsi itu sendiri.
+      // Hanya di sana nama yang diketik, atau yang diberikan Apple, diketahui.
+      if (user != null && _isLoading) return;
       final prevUid = _user?.uid;
       _user = user;
       if (user == null) {
@@ -481,6 +484,7 @@ class AuthProvider extends ChangeNotifier {
         onboardingCompleted: true,
       );
     }
+    if (isLoginEvent) await _loadLocalAvatar();
     notifyListeners();
   }
 
@@ -728,7 +732,11 @@ class AuthProvider extends ChangeNotifier {
       );
       _user = res.user;
       if (_user != null) {
-        await _user!.updateDisplayName(fullName.trim());
+        try {
+          await _user!.updateDisplayName(fullName.trim());
+        } catch (_) {
+          // Akunnya sudah jadi, dan namanya tetap masuk ke profil di bawah.
+        }
         await _loadOrCreateUserProfile(
           _user!,
           fallbackName: fullName.trim(),

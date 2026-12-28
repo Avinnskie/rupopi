@@ -11,7 +11,7 @@ import 'support/fake_firebase.dart';
 /// Lembar "Masuk dengan Apple" tiruan.
 class _FakeApple extends SignInWithApplePlatform {
   bool isCancelled = false;
-  int shown = 0;
+  String? givenName;
 
   @override
   Future<AuthorizationCredentialAppleID> getAppleIDCredential({
@@ -20,16 +20,15 @@ class _FakeApple extends SignInWithApplePlatform {
     String? nonce,
     String? state,
   }) async {
-    shown++;
     if (isCancelled) {
       throw const SignInWithAppleAuthorizationException(
         code: AuthorizationErrorCode.canceled,
         message: '',
       );
     }
-    return const AuthorizationCredentialAppleID(
+    return AuthorizationCredentialAppleID(
       userIdentifier: 'apel',
-      givenName: null,
+      givenName: givenName,
       familyName: null,
       email: null,
       authorizationCode: 'kode',
@@ -152,6 +151,14 @@ void main() {
     expect(auth.isSignedInCloud, isFalse);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getKeys().where((k) => k.contains(uid)), isEmpty);
+  });
+
+  test('nama dari Apple dipakai, karena hanya diberikan satu kali', () async {
+    SignInWithApplePlatform.instance = _FakeApple()..givenName = 'Rani';
+    final auth = openAuth();
+    expect(await auth.signInWithApple(), isTrue);
+    expect(cloud.docs['users/${auth.user!.uid}']!['fullName'], 'Rani');
+    expect(cloud.docs['users/${auth.user!.uid}']!['authProvider'], 'apple');
   });
 
   test('menyimpan profil tanpa sinyal tidak macet, lalu menyusul', () async {
