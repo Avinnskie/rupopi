@@ -810,7 +810,6 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
         receiptItems: _isManualMode || _selectedType != TransactionType.expense
             ? const []
             : (_scanResult?.items ?? const []),
-        receiptRawText: _isManualMode ? null : _scanResult?.rawText,
       );
 
       // Record Top-Up admin fee as a separate fee expense on the source wallet

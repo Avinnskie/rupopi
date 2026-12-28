@@ -658,7 +658,6 @@ class FinanceProvider extends ChangeNotifier {
     DateTime? occurredAt,
     bool isFromReceipt = false,
     List<ReceiptLineItem> receiptItems = const [],
-    String? receiptRawText,
 
     /// Perubahan lain yang harus tersimpan bersama catatan ini, misalnya
     /// status tagihan yang dilunasi.
@@ -681,7 +680,6 @@ class FinanceProvider extends ChangeNotifier {
       occurredAt: occurredAt ?? DateTime.now(),
       isFromReceipt: isFromReceipt,
       receiptItems: receiptItems,
-      receiptRawText: receiptRawText,
     );
 
     if (await _recordShared(tx)) {

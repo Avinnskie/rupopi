@@ -130,9 +130,6 @@ class SharedEntry {
   Map<String, dynamic> toFirestore() => {
     ...transaction.toFirestore(),
     'createdBy': createdBy,
-    // Teks mentah struk bisa memuat nomor kartu atau telepon, jadi tidak
-    // ikut dibagikan ke anggota lain.
-    'receiptRawText': null,
   };
 
   factory SharedEntry.fromFirestore(

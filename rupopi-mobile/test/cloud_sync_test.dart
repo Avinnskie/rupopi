@@ -201,7 +201,6 @@ void main() {
         type: TransactionType.expense,
         amount: 1000,
         note: 'Dicatat lewat suara: ${'kata ' * 200}',
-        receiptRawText: 'x' * 9000,
         receiptItems: [
           const ReceiptLineItem(name: '', quantity: 1, price: 1000),
           ReceiptLineItem(name: 'B' * 400, quantity: 1, price: 0),
@@ -212,7 +211,7 @@ void main() {
       expect((saved['title'] as String).length, 120);
       expect((saved['merchant'] as String).length, 120);
       expect((saved['note'] as String).length, 500);
-      expect((saved['receiptRawText'] as String).length, 8000);
+      expect(saved, isNot(contains('receiptRawText')));
       for (final item in saved['receiptItems'] as List) {
         expect((item['name'] as String).length, inInclusiveRange(1, 160));
       }

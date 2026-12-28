@@ -85,7 +85,6 @@ class TransactionModel {
     required this.occurredAt,
     this.isFromReceipt = false,
     this.receiptItems = const [],
-    this.receiptRawText,
   });
 
   final String id;
@@ -102,7 +101,6 @@ class TransactionModel {
   final DateTime occurredAt;
   final bool isFromReceipt;
   final List<ReceiptLineItem> receiptItems;
-  final String? receiptRawText;
 
   bool get isPositiveDisplay => type == TransactionType.income;
   double get originalAmount => amount + discountAmount;
@@ -132,7 +130,6 @@ class TransactionModel {
     DateTime? occurredAt,
     bool? isFromReceipt,
     List<ReceiptLineItem>? receiptItems,
-    String? receiptRawText,
   }) {
     return TransactionModel(
       id: id ?? this.id,
@@ -149,7 +146,6 @@ class TransactionModel {
       occurredAt: occurredAt ?? this.occurredAt,
       isFromReceipt: isFromReceipt ?? this.isFromReceipt,
       receiptItems: receiptItems ?? this.receiptItems,
-      receiptRawText: receiptRawText ?? this.receiptRawText,
     );
   }
 
@@ -169,7 +165,6 @@ class TransactionModel {
       'occurred_at': occurredAt.toIso8601String(),
       'is_from_receipt': isFromReceipt,
       'receipt_items': receiptItems.map((e) => e.toMap()).toList(),
-      'receipt_raw_text': receiptRawText,
     };
   }
 
@@ -189,7 +184,6 @@ class TransactionModel {
       'occurredAt': Timestamp.fromDate(occurredAt),
       'isFromReceipt': isFromReceipt,
       'receiptItems': receiptItems.take(100).map((e) => e.toFirestore()).toList(),
-      'receiptRawText': receiptRawText?.clip(8000),
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
@@ -242,8 +236,6 @@ class TransactionModel {
       isFromReceipt:
           (map['isFromReceipt'] ?? map['is_from_receipt']) as bool? ?? false,
       receiptItems: parsedItems,
-      receiptRawText:
-          (map['receiptRawText'] ?? map['receipt_raw_text']) as String?,
     );
   }
 

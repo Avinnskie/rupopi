@@ -300,7 +300,6 @@ void main() {
         type: TransactionType.expense,
         amount: 180000,
         discountAmount: 25000,
-        receiptRawText: 'KARTU 4111 1111 1111 1111',
       );
       await settle();
       expect(finance.currentMonthExpense, expense);
@@ -309,7 +308,7 @@ void main() {
       expect(sinta.byId(id)!.balance, 820000);
       final entry = sinta.entriesOf(id).single;
       expect(entry.transaction.discountAmount, 25000);
-      expect(entry.toFirestore()['receiptRawText'], isNull);
+      expect(entry.toFirestore(), isNot(contains('receiptRawText')));
     });
 
     test('setoran memindahkan uang tanpa dianggap belanja', () async {
