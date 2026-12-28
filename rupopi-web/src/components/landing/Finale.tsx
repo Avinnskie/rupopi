@@ -2,7 +2,8 @@
 
 import React, { useRef } from "react";
 
-import { DOWNLOAD, PLATFORMS } from "./download";
+import { DOWNLOAD, isReleased, PLATFORMS } from "./download";
+import { MainCta } from "./MainCta";
 import { RupiMascot } from "./RupiMascot";
 import { gsap, MEDIA, SplitText, useGSAP } from "./gsap";
 import { createRupiRig } from "./rupiRig";
@@ -15,14 +16,14 @@ const STAR =
 const STARS = [
   "left-[8%] top-[16%] w-[74px] max-desk:top-[10%] max-desk:w-[58px]",
   "left-[21%] top-[30%] w-[26px] max-desk:top-[21%]",
-  "left-[13%] top-[66%] w-10",
+  "left-[13%] top-[66%] w-10 max-desk:left-[5%] max-desk:top-[70%]",
   "left-[32%] top-[14%] w-5 max-desk:top-[9%]",
   "left-[5%] top-[44%] w-[30px]",
   "left-[28%] top-[82%] w-[22px] max-desk:top-[73%]",
   "right-[10%] top-[22%] w-14 max-desk:top-[15%] max-desk:w-[46px]",
   "right-[26%] top-[13%] w-6 max-desk:top-[8%]",
-  "right-[5%] top-[56%] w-[34px]",
-  "right-[15%] top-[74%] w-[62px] max-desk:top-[69%] max-desk:w-[46px]",
+  "right-[5%] top-[56%] w-[34px] max-desk:top-[62%]",
+  "right-[15%] top-[74%] w-[62px] max-desk:top-[71%] max-desk:w-[46px]",
   "right-[33%] top-[86%] w-[18px] max-desk:top-[76%]",
 ];
 
@@ -174,21 +175,30 @@ export function Finale() {
           >
             Mulai dari satu struk.
           </h2>
-          <div className="lp-actions relative flex flex-wrap justify-center gap-2.5">
-            {PLATFORMS.map(({ key, name }) => {
-              const url = DOWNLOAD[key];
-              if (url === null) return null;
-              return url ? (
-                <a key={key} href={url} data-press className={`${BUTTON} bg-rupi text-night`}>
-                  Download untuk {name}
-                </a>
-              ) : (
-                <span key={key} data-press className={`${BUTTON} bg-[#443a4b] text-cream`}>
-                  {name}, segera hadir
-                </span>
-              );
-            })}
-          </div>
+          {isReleased ? (
+            <div className="lp-actions relative flex flex-wrap justify-center gap-2.5">
+              {PLATFORMS.map(({ key, name }) => {
+                const url = DOWNLOAD[key];
+                if (url === null) return null;
+                return url ? (
+                  <a key={key} href={url} data-press className={`${BUTTON} bg-rupi text-night`}>
+                    Download untuk {name}
+                  </a>
+                ) : (
+                  <span key={key} data-press className={`${BUTTON} bg-[#443a4b] text-cream`}>
+                    {name}, segera hadir
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="lp-actions relative flex max-w-[27rem] flex-col items-center gap-7">
+              <p className="text-pretty text-[18px] leading-relaxed">
+                Rupopi masih dikembangkan. Aksesnya dibuka bertahap untuk 20–30 peserta terpilih, di Android dan iPhone.
+              </p>
+              <MainCta download="Download" className={`${BUTTON} bg-rupi text-night`} />
+            </div>
+          )}
           <p className="lp-night__small absolute inset-x-gutter bottom-[calc(max(26px,env(safe-area-inset-bottom,0px))+var(--spacing-bar))] text-pretty text-[15px] text-[#b9adbf]">
             Semua fitur utamanya gratis. Angka di halaman ini hanya contoh.
           </p>

@@ -3,7 +3,7 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 
-import { DownloadLink } from "./DownloadLink";
+import { MainCta } from "./MainCta";
 import { RupiMascot } from "./RupiMascot";
 import { gsap, MEDIA, ScrollTrigger, useGSAP } from "./gsap";
 import { HEADING } from "./styles";
@@ -40,7 +40,7 @@ export function Nav() {
   return (
     <header
       ref={root}
-      className="fixed left-1/2 top-[max(16px,env(safe-area-inset-top,0px))] z-60 ml-[calc(min(100vw-32px,640px)/-2)] flex w-[min(100vw-32px,640px)] max-w-[calc(100vw-32px)] items-center justify-between gap-3 rounded-full bg-white py-1.5 pl-4 pr-1.5"
+      className="fixed left-1/2 top-[max(16px,env(safe-area-inset-top,0px))] z-60 ml-[calc(min(100vw-32px,720px)/-2)] flex w-[min(100vw-32px,720px)] max-w-[calc(100vw-32px)] items-center justify-between gap-3 rounded-full bg-white py-1.5 pl-4 pr-1.5"
     >
       <Link
         href="/"
@@ -61,9 +61,10 @@ export function Nav() {
           </a>
         ))}
       </nav>
-      <DownloadLink className="inline-flex min-h-11 items-center rounded-full bg-night px-5 text-[15px] font-semibold text-white">
-        Download
-      </DownloadLink>
+      <MainCta
+        download="Download"
+        className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-night px-5 text-[15px] font-semibold text-white"
+      />
     </header>
   );
 }

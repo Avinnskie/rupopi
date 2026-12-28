@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 
-import { linkForThisDevice } from "./download";
+import { isReleased, linkForThisDevice } from "./download";
 import { gsap, MEDIA, ScrollTrigger } from "./gsap";
 
 /** Lompat ke bagian download di ujung halaman, dengan semua adegan sudah selesai. */
@@ -54,8 +55,18 @@ function diveToDownload(x: number, y: number) {
     );
 }
 
+/** Tombol utama landing page: pendaftaran Early Access dulu, download setelah rilis. */
+export function MainCta({ className, download }: Readonly<{ className?: string; download: string }>) {
+  if (isReleased) return <DownloadLink className={className}>{download}</DownloadLink>;
+  return (
+    <Link href="/early-access/" data-press className={className}>
+      Daftar Early Access
+    </Link>
+  );
+}
+
 /** Tombol download: di HP langsung ke tokonya, selain itu ke bagian download. */
-export function DownloadLink({
+function DownloadLink({
   className,
   children,
 }: Readonly<{ className?: string; children: React.ReactNode }>) {

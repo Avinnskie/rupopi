@@ -2,7 +2,7 @@
 
 import React, { useRef } from "react";
 
-import { DownloadLink } from "./DownloadLink";
+import { MainCta } from "./MainCta";
 import { RupiMascot } from "./RupiMascot";
 import { gsap, MEDIA, SplitText, useGSAP } from "./gsap";
 import { createRupiRig, type RupiRig } from "./rupiRig";
@@ -340,11 +340,10 @@ export function Hero() {
           berapa yang aman dibelanjakan hari ini.
         </p>
         <div data-intro className="pointer-events-auto flex flex-wrap gap-2.5 intro:invisible">
-          <DownloadLink
+          <MainCta
+            download="Download aplikasinya"
             className={`${BUTTON} bg-night text-white max-desk:min-h-13 max-desk:px-5 max-desk:text-[16px]`}
-          >
-            Download aplikasinya
-          </DownloadLink>
+          />
         </div>
       </div>
 
