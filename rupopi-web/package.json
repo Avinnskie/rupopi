@@ -2,16 +2,22 @@
   "name": "rupopi-web",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "early:dev": "npx --yes firebase-tools@15 emulators:exec --project demo-rupopi-early --config early-access/firebase.json --only auth,firestore \"next dev\"",
+    "early:test": "npx --yes firebase-tools@15 emulators:exec --project demo-rupopi-early --config early-access/firebase.json --only auth,firestore \"node early-access/tests/run.mjs\""
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
     "canvas-confetti": "^1.9.4",
     "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
     "gsap": "^3.15.1",
     "lucide-react": "^1.92.0",
     "next": "16.5.1",
