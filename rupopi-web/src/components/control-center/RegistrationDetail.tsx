@@ -1,0 +1,333 @@
+"use client";
+
+import React, { useState } from "react";
+
+import { ApiError, post } from "@/lib/early-access/client";
+import {
+  COHORTS,
+  COMMITMENTS,
+  FEATURES,
+  FREQUENCIES,
+  INTERVIEWS,
+  labelOf,
+  METHODS,
+  OBSTACLES,
+  PLATFORMS,
+  SEATED,
+  STATUSES,
+  TRANSITIONS,
+  type Cohort,
+  type Status,
+} from "@/lib/early-access/options";
+import type { AdminRegistration, AuditEntry, Quota } from "@/lib/early-access/types";
+
+const BUTTON = "min-h-12 cursor-pointer rounded-full px-5 text-[16px] font-semibold";
+const PRIMARY = `${BUTTON} bg-night text-white`;
+const SECONDARY = `${BUTTON} bg-mist`;
+
+const date = (ms: number) =>
+  new Date(ms).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+const ACTIONS: Record<AuditEntry["action"], string> = {
+  register: "Mendaftar",
+  duplicate: "Email yang sama didaftarkan lagi, diabaikan",
+  status: "Status diubah",
+  cohort: "Pindah batch",
+  verification: "Tautan verifikasi dibuat",
+  verify: "Email dipastikan pemiliknya",
+  release: "Kursi dibebaskan",
+  erase: "Data dihapus",
+  quota: "Kuota diubah",
+};
+const ACTORS: Record<string, string> = { form: "formulir", participant: "peserta", retention: "masa simpan" };
+
+const invitation = (nickname: string, link: string) => `Halo${nickname ? ` ${nickname}` : ""},
+
+Ini dari Rupopi. Kamu terpilih untuk ikut uji coba Early Access selama 14 hari.
+
+Sebelum undangannya dikirim, pastikan dulu email ini milikmu lewat tautan berikut. Berlaku 7 hari dan hanya bisa dipakai sekali:
+${link}
+
+Kalau bukan kamu yang mendaftar, buka tautan yang sama lalu pilih "Bukan aku". Datanya langsung dihapus.
+
+Rupopi tidak pernah meminta kata sandi, PIN, atau nomor rekening.`;
+
+type Confirming = { label: string; question: string; body: Record<string, unknown> };
+
+interface DetailProps {
+  registration: AdminRegistration;
+  quota: Quota;
+  onChange: (id: string, registration: AdminRegistration | null, quota: Quota) => void;
+}
+
+export function RegistrationDetail({ registration: r, quota, onChange }: Readonly<DetailProps>) {
+  const [cohort, setCohort] = useState<Cohort>(
+    r.cohort ?? COHORTS.find((c) => quota.used[c.value] < quota.capacity[c.value])?.value ?? COHORTS[0].value
+  );
+  const [confirming, setConfirming] = useState<Confirming | null>(null);
+  const [link, setLink] = useState("");
+  const [isCopied, setCopied] = useState(false);
+  const [history, setHistory] = useState<AuditEntry[] | null>(null);
+  const [problem, setProblem] = useState("");
+  const [isBusy, setBusy] = useState(false);
+
+  const url = `/api/admin/registrations/${r.id}/`;
+  const next = TRANSITIONS[r.status];
+  const isStuckSeat = r.holdsSeat && !SEATED.includes(r.status);
+
+  const send = async (body: Record<string, unknown>) => {
+    if (isBusy) return;
+    setBusy(true);
+    setProblem("");
+    setConfirming(null);
+    try {
+      const result = await post<{ registration: AdminRegistration | null; quota: Quota; verifyToken?: string }>(url, body);
+      if (result.verifyToken) {
+        setLink(`${window.location.origin}/early-access/verifikasi/#${result.verifyToken}`);
+        setCopied(false);
+      }
+      onChange(r.id, result.registration, result.quota);
+    } catch (e) {
+      setProblem((e as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const move = (to: Status, extra = {}) => send({ type: "status", from: r.status, to, ...extra });
+  const askMove = (to: Status, label: string, question: string) =>
+    setConfirming({ label, question, body: { type: "status", from: r.status, to } });
+
+  const loadHistory = async () => {
+    try {
+      setHistory((await post<{ history: AuditEntry[] }>(url, { type: "history" })).history);
+    } catch (e) {
+      setProblem((e as ApiError).message);
+    }
+  };
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(invitation(r.nickname, link));
+    setCopied(true);
+  };
+
+  const a = r.answers;
+  const facts: [string, string][] = a
+    ? [
+        ["HP", labelOf(PLATFORMS, a.platform)],
+        ["Mencatat pakai", labelOf(METHODS, a.method)],
+        ["Dalam seminggu", labelOf(FREQUENCIES, a.frequency)],
+        ["Hambatan", a.obstacles.map((o) => labelOf(OBSTACLES, o)).join(", ")],
+        ["Ingin mencoba", a.features.map((f) => labelOf(FEATURES, f)).join(", ")],
+        ["Uji coba 14 hari", labelOf(COMMITMENTS, a.commitment)],
+        ["Wawancara", a.interview ? labelOf(INTERVIEWS, a.interview) : "Tidak dijawab"],
+        ["Email", r.isVerified ? "Sudah dipastikan" : "Belum dipastikan"],
+        ["Mendaftar", date(r.createdAt)],
+        ["Dihapus otomatis", r.purgeAfter ? date(r.purgeAfter) : "-"],
+      ]
+    : [];
+
+  return (
+    <div className="grid gap-8 px-5 pb-7 pt-2 desk:grid-cols-2 desk:gap-12 desk:px-7">
+      {a ? (
+        <dl className="flex flex-col gap-2.5 text-[16px]">
+          {facts.map(([name, value]) => (
+            <div key={name} className="grid grid-cols-[9rem_1fr] gap-3">
+              <dt className="text-night-soft">{name}</dt>
+              <dd className="font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-[16px] leading-relaxed text-night-soft">
+          Orangnya sudah menghapus datanya, tetapi ia pernah diundang. Cabut dulu aksesnya di TestFlight atau Google Play
+          beserta akun Rupopi-nya, baru bebaskan kursinya.
+        </p>
+      )}
+
+      <div className="flex flex-col gap-4">
+        {problem && (
+          <p role="alert" className="rounded-[16px] bg-[#fde7e4] px-4 py-3 text-[15px] font-semibold">
+            {problem}
+          </p>
+        )}
+
+        {confirming ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-[16px] font-semibold leading-relaxed">{confirming.question}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" autoFocus onClick={() => send(confirming.body)} className={PRIMARY}>
+                {confirming.label}
+              </button>
+              <button type="button" onClick={() => setConfirming(null)} className={SECONDARY}>
+                Tidak jadi
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {!r.isErased && (next.includes("approved") || r.holdsSeat) && !isStuckSeat && (
+              <fieldset className="flex flex-wrap items-center gap-2">
+                <legend className="mb-2 text-[15px] font-semibold text-night-soft">Batch</legend>
+                {COHORTS.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    aria-pressed={cohort === c.value}
+                    onClick={() => {
+                      setCohort(c.value);
+                      if (r.holdsSeat && c.value !== r.cohort) void send({ type: "cohort", cohort: c.value });
+                    }}
+                    className={`${BUTTON} ${(r.holdsSeat ? r.cohort : cohort) === c.value ? "bg-rupi" : "bg-mist"}`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </fieldset>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {next.includes("approved") && (
+                <button type="button" aria-disabled={isBusy} onClick={() => move("approved", { cohort })} className={PRIMARY}>
+                  Setujui ke {labelOf(COHORTS, cohort)}
+                </button>
+              )}
+              {r.status === "approved" && !r.isVerified && (
+                <button type="button" aria-disabled={isBusy} onClick={() => send({ type: "verification" })} className={PRIMARY}>
+                  {r.isLinkPending || link ? "Buat tautan verifikasi baru" : "Buat tautan verifikasi"}
+                </button>
+              )}
+              {r.status === "approved" && r.isVerified && (
+                <button type="button" aria-disabled={isBusy} onClick={() => move("invited")} className={PRIMARY}>
+                  Tandai sudah diundang
+                </button>
+              )}
+              {next.includes("activated") && (
+                <button type="button" aria-disabled={isBusy} onClick={() => move("activated")} className={PRIMARY}>
+                  Tandai sudah aktif
+                </button>
+              )}
+              {isStuckSeat && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfirming({
+                      label: "Bebaskan kursi",
+                      question: "Pastikan undangan dan akunnya di aplikasi sudah dicabut. Kursinya lalu bisa dipakai orang lain.",
+                      body: { type: "release" },
+                    })
+                  }
+                  className={PRIMARY}
+                >
+                  Bebaskan kursi
+                </button>
+              )}
+              {next.includes("waitlisted") && !isStuckSeat && (
+                <button type="button" aria-disabled={isBusy} onClick={() => move("waitlisted")} className={SECONDARY}>
+                  {r.status === "pending_review" ? "Masukkan ke waitlist" : "Kembalikan ke waitlist"}
+                </button>
+              )}
+              {next.includes("rejected") && (
+                <button
+                  type="button"
+                  onClick={() => askMove("rejected", "Tolak", "Tolak pendaftaran ini? Datanya terhapus otomatis setelah 30 hari.")}
+                  className={SECONDARY}
+                >
+                  Tolak
+                </button>
+              )}
+              {next.includes("revoked") && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    askMove("revoked", "Cabut akses", "Ini hanya mencatat pencabutannya. Akses di TestFlight atau Google Play dan akun Rupopi-nya tetap harus kamu cabut sendiri.")
+                  }
+                  className={SECONDARY}
+                >
+                  Cabut akses
+                </button>
+              )}
+              {next.includes("withdrawn") && (
+                <button
+                  type="button"
+                  onClick={() => askMove("withdrawn", "Catat mundur", "Catat bahwa peserta ini mengundurkan diri?")}
+                  className={SECONDARY}
+                >
+                  Catat mundur
+                </button>
+              )}
+              {!r.isErased && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfirming({
+                      label: "Hapus data",
+                      question: "Hapus email, nama, dan semua jawabannya sekarang? Ini tidak bisa dibatalkan.",
+                      body: { type: "erase" },
+                    })
+                  }
+                  className={SECONDARY}
+                >
+                  Hapus data
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
+        {r.status === "approved" && !r.isVerified && (
+          <p className="text-[15px] leading-relaxed text-night-soft">
+            {r.isLinkPending
+              ? "Menunggu peserta memastikan emailnya. Setelah itu undangannya baru bisa dikirim."
+              : "Undangan baru bisa dikirim setelah peserta memastikan emailnya."}
+          </p>
+        )}
+
+        {link && r.status === "approved" && (
+          <div className="flex flex-col gap-3 rounded-[20px] bg-mist p-4">
+            <p className="text-[15px] font-semibold">Kirim pesan ini ke {r.email}. Tautannya hanya muncul sekali.</p>
+            <textarea
+              readOnly
+              rows={8}
+              value={invitation(r.nickname, link)}
+              aria-label="Pesan verifikasi"
+              className="w-full resize-y rounded-[14px] bg-white p-3.5 text-[15px] leading-relaxed focus:outline-3 focus:outline-night"
+            />
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={`mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Kamu terpilih untuk Early Access Rupopi")}&body=${encodeURIComponent(invitation(r.nickname, link))}`}
+                className={`${PRIMARY} inline-flex items-center`}
+              >
+                Tulis email
+              </a>
+              <button type="button" onClick={copy} className={`${BUTTON} bg-white`}>
+                {isCopied ? "Tersalin" : "Salin pesan"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {history ? (
+          <ol className="flex flex-col gap-2 text-[15px]">
+            {history.map((h) => (
+              <li key={h.id}>
+                <span className="font-semibold">{ACTIONS[h.action]}</span>
+                {h.action === "status" && h.to && ` ke ${labelOf(STATUSES, h.to)}`}
+                <span className="block text-night-soft">
+                  {date(h.at)}, oleh {ACTORS[h.actor] ?? "admin"}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <button
+            type="button"
+            onClick={loadHistory}
+            className="min-h-11 cursor-pointer self-start text-[15px] font-semibold underline decoration-2 underline-offset-[5px]"
+          >
+            Lihat riwayat
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
