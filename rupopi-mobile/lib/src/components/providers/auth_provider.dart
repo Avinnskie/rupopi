@@ -390,6 +390,15 @@ class AuthProvider extends ChangeNotifier {
     _googleInitialized = true;
   }
 
+  /// Tanpa sinyal, Firestore menyimpan profilnya di HP dan mengirimnya sendiri
+  /// nanti, jadi layar cukup menunggu sebentar.
+  static Future<void> _saveProfile(
+    DocumentReference<Map<String, dynamic>> doc,
+    Map<String, dynamic> data,
+  ) => doc
+      .set(data, SetOptions(merge: true))
+      .timeout(const Duration(seconds: 4), onTimeout: () {});
+
   Future<void> _loadOrCreateUserProfile(
     User user, {
     String? fallbackName,
@@ -437,9 +446,9 @@ class AuthProvider extends ChangeNotifier {
         );
         _profile = refreshed;
         if (isLoginEvent || onboardingDone != existing.onboardingCompleted) {
-          await docRef.set(
+          await _saveProfile(
+            docRef,
             refreshed.toFirestoreUpdate(includeLastLogin: isLoginEvent),
-            SetOptions(merge: true),
           );
         }
       } else {
@@ -459,7 +468,7 @@ class AuthProvider extends ChangeNotifier {
           lastLoginAt: DateTime.now(),
         );
         _profile = created;
-        await docRef.set(created.toFirestoreCreate());
+        await _saveProfile(docRef, created.toFirestoreCreate());
       }
     } catch (_) {
       // Fallback in-memory profile if offline during startup
@@ -545,6 +554,23 @@ class AuthProvider extends ChangeNotifier {
 
   /// Native Sign in with Apple backed by Firebase Auth (required on iOS
   /// alongside Google Sign-In per App Store Review Guideline 4.8).
+  Future<(OAuthCredential, AuthorizationCredentialAppleID)> _askApple() async {
+    final rawNonce = _generateNonce();
+    final answer = await SignInWithApple.getAppleIDCredential(
+      scopes: [
+        AppleIDAuthorizationScopes.email,
+        AppleIDAuthorizationScopes.fullName,
+      ],
+      nonce: sha256.convert(utf8.encode(rawNonce)).toString(),
+    );
+    final credential = OAuthProvider('apple.com').credential(
+      idToken: answer.identityToken,
+      accessToken: answer.authorizationCode,
+      rawNonce: rawNonce,
+    );
+    return (credential, answer);
+  }
+
   Future<bool> signInWithApple() async {
     final auth = FirebaseBootstrap.authOrNull;
     if (auth == null) {
@@ -560,22 +586,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final rawNonce = _generateNonce();
-      final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
-      final appleCredential = await SignInWithApple.getAppleIDCredential(
-        scopes: [
-          AppleIDAuthorizationScopes.email,
-          AppleIDAuthorizationScopes.fullName,
-        ],
-        nonce: hashedNonce,
-      );
-
-      final oauthCredential = OAuthProvider('apple.com').credential(
-        idToken: appleCredential.identityToken,
-        accessToken: appleCredential.authorizationCode,
-        rawNonce: rawNonce,
-      );
-
+      final (oauthCredential, appleCredential) = await _askApple();
       final credential = await auth.signInWithCredential(oauthCredential);
       _user = credential.user;
 
@@ -898,17 +909,14 @@ class AuthProvider extends ChangeNotifier {
       if (db != null) {
         final docRef = db.collection('users').doc(user.uid);
         try {
-          await docRef.set(
-            updated.toFirestoreUpdate(),
-            SetOptions(merge: true),
-          );
+          await _saveProfile(docRef, updated.toFirestoreUpdate());
         } on FirebaseException catch (e) {
           if (e.code == 'permission-denied') {
             // Backward-compatible retry without optional goal fields if rules
             // on server are temporarily behind the client schema.
-            await docRef.set(
+            await _saveProfile(
+              docRef,
               updated.toFirestoreUpdate(includeGoalFields: false),
-              SetOptions(merge: true),
             );
           } else {
             rethrow;
@@ -1019,6 +1027,36 @@ class AuthProvider extends ChangeNotifier {
   /// App Store & Play Store compliant permanent account deletion:
   /// re-authenticates the user, invokes [onDeleteCloudData] to purge Firestore
   /// records & local cache, and deletes the Firebase Auth account.
+  /// Firebase menolak menghapus akun yang masuknya sudah lama. Karena itu
+  /// orangnya dipastikan dulu, sebelum satu catatan pun dihapus. Hasilnya kode
+  /// dari Apple kalau akunnya memakai Apple.
+  Future<String?> _confirmIdentity(User user, String? password) async {
+    if (hasPasswordProvider &&
+        user.email != null &&
+        (password?.isNotEmpty ?? false)) {
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: user.email!, password: password!),
+      );
+      return null;
+    }
+    if (hasAppleProvider) {
+      final (credential, answer) = await _askApple();
+      await user.reauthenticateWithCredential(credential);
+      return answer.authorizationCode;
+    }
+    if (hasGoogleProvider && !kIsWeb) {
+      await _ensureGoogleInitialized();
+      final googleUser = await GoogleSignIn.instance.authenticate();
+      await user.reauthenticateWithCredential(
+        GoogleAuthProvider.credential(
+          idToken: googleUser.authentication.idToken,
+        ),
+      );
+      return null;
+    }
+    throw FirebaseAuthException(code: 'requires-recent-login');
+  }
+
   Future<bool> deleteAccount({
     String? currentPassword,
     required Future<void> Function() onDeleteCloudData,
@@ -1031,28 +1069,19 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Re-authenticate before destructive delete
-      if (hasPasswordProvider &&
-          currentPassword != null &&
-          currentPassword.isNotEmpty &&
-          user.email != null) {
-        final cred = EmailAuthProvider.credential(
-          email: user.email!,
-          password: currentPassword,
-        );
-        await user.reauthenticateWithCredential(cred);
-      } else if (hasGoogleProvider && !kIsWeb) {
-        await _ensureGoogleInitialized();
-        final googleUser = await GoogleSignIn.instance.authenticate();
-        final oauthCred = GoogleAuthProvider.credential(
-          idToken: googleUser.authentication.idToken,
-        );
-        await user.reauthenticateWithCredential(oauthCred);
-      }
+      final appleCode = await _confirmIdentity(user, currentPassword);
 
       // Delete all Firestore subcollections + /users/{uid} + local cache
       await removeProfilePhoto();
       await onDeleteCloudData();
+      if (appleCode != null) {
+        try {
+          // Apple meminta izinnya dicabut saat akun dihapus. Kalau gagal,
+          // penghapusannya tetap diteruskan.
+          await FirebaseBootstrap.authOrNull
+              ?.revokeTokenWithAuthorizationCode(appleCode);
+        } catch (_) {}
+      }
       await user.delete();
 
       if (!kIsWeb && _googleInitialized) {
@@ -1070,8 +1099,11 @@ class AuthProvider extends ChangeNotifier {
         fallback: e.message,
       );
       return false;
-    } catch (e) {
-      _errorMessage = 'Gagal menghapus akun: $e';
+    } on SignInWithAppleAuthorizationException {
+      _errorMessage = 'Penghapusan dibatalkan. Akunmu tetap ada.';
+      return false;
+    } catch (_) {
+      _errorMessage = 'Akunmu belum terhapus. Cek internet lalu coba lagi.';
       return false;
     } finally {
       _isLoading = false;

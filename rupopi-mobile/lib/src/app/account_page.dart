@@ -107,7 +107,13 @@ class AccountPage extends StatelessWidget {
       onPickPhotoFromCamera: () => _pickPhoto(context, ImageSource.camera),
       onSyncNow: () async {
         await finance.syncNow();
-        if (context.mounted) {
+        if (context.mounted && finance.lastError != null) {
+          SakuToast.warning(
+            context,
+            title: 'Belum bisa memperbarui',
+            subtitle: finance.lastError,
+          );
+        } else if (context.mounted) {
           SakuToast.show(
             context,
             title: 'Data sudah terbaru',
