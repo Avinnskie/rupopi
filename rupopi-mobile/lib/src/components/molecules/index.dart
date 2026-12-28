@@ -21,6 +21,7 @@ export 'rupi_loading_view.dart';
 export 'saku_page.dart';
 export 'savings_goal_card.dart';
 export 'settings_row.dart';
+export 'setup_top_bar.dart';
 export 'spending_summary_card.dart';
 export 'transaction_row.dart';
 export 'voucher_ticket.dart';

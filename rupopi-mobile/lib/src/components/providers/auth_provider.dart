@@ -337,6 +337,12 @@ class AuthProvider extends ChangeNotifier {
     return guest.isEmpty ? guestName : guest;
   }
 
+  /// False kalau yang tampil hanya potongan alamat email, misalnya akun yang
+  /// masuk tanpa membagikan namanya.
+  bool get hasOwnName =>
+      AuthValidators.validateName(displayName) == null &&
+      displayName != _user?.email?.split('@').first;
+
   String get emailLabel => _user?.email ?? _profile?.email ?? 'Belum masuk akun';
 
   String get syncStatusLabel {

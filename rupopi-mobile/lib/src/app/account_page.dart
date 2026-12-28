@@ -104,7 +104,7 @@ class AccountPage extends StatelessWidget {
       ),
       onOpenWidgets: () => HomeWidgetSettingsPage.open(context),
       onOpenAppLock: () => _openAppLock(context, appLock),
-      onOpenOnboarding: () => OnboardingPage.open(context),
+      onOpenOnboarding: () => PreferencesPage.open(context),
       onPickPhotoFromGallery: () => _pickPhoto(context, ImageSource.gallery),
       onPickPhotoFromCamera: () => _pickPhoto(context, ImageSource.camera),
       onSyncNow: () async {

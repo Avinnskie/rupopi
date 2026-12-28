@@ -212,7 +212,6 @@ void main() {
       List<String> capturedGoals = const [];
       String? capturedCustomNote;
       int capturedCycleDay = 0;
-      double capturedInitialBalance = 0;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -223,23 +222,20 @@ void main() {
               required fullName,
               required monthlyIncomeTarget,
               required allowanceCycleDay,
-              required initialMainBalance,
               required usageGoals,
               customGoalNote,
             }) async {
               capturedGoals = usageGoals;
               capturedCustomNote = customGoalNote;
               capturedCycleDay = allowanceCycleDay;
-              capturedInitialBalance = initialMainBalance;
             },
-            onSkip: () async {},
           ),
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      // Post-signup onboarding opens straight onto Goal Discovery (no duplicate welcome)
+      // Dibuka dari Profil, langsung di pilihan tujuan pemakaian
       expect(find.text('Pakai Rupopi untuk apa?'), findsOneWidget);
 
       // Select 2 goals + expandable custom need note
@@ -265,11 +261,12 @@ void main() {
       expect(find.text('Atur Ritme Keuanganmu'), findsOneWidget);
       expect(find.text('Halo, Avin!'), findsOneWidget);
 
-      // Tap quick balance preset "Rp 1jt" -> updates live preview card immediately
-      await tester.ensureVisible(find.text('Rp 1jt'));
-      await tester.tap(find.text('Rp 1jt'));
+      // Target bulanan langsung terlihat di kartunya
+      expect(find.text('Belum diatur'), findsOneWidget);
+      await tester.ensureVisible(find.text('Rp 5jt'));
+      await tester.tap(find.text('Rp 5jt'));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('Rp 1.000.000'), findsOneWidget);
+      expect(find.text('Rp 5.000.000'), findsOneWidget);
 
       // Open custom 1-31 payday picker via "Lainnya" and pick date 20
       await tester.ensureVisible(find.text('Lainnya'));
@@ -283,14 +280,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 700));
       expect(find.text('Siklus tiap tgl 20'), findsOneWidget);
 
-      await tester.tap(find.text('Mulai Pakai Rupopi'));
+      await tester.tap(find.text('Simpan Preferensi'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(capturedGoals, containsAll(['daily_tracking', 'saving_goals']));
       expect(capturedCustomNote, 'Bantu catat uang kas komunitas');
       expect(capturedCycleDay, 20);
-      expect(capturedInitialBalance, 1000000);
       expect(tester.takeException(), isNull);
 
       var galleryPicked = false;

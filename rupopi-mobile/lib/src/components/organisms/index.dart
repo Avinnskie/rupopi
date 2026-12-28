@@ -33,3 +33,4 @@ export 'voice_expense_page.dart';
 export 'voucher_insight_page.dart';
 export 'wallet_cards_deck.dart';
 export 'wallet_pages.dart';
+export 'wallet_setup_pages.dart';

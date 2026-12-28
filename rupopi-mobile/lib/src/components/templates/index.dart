@@ -1,6 +1,7 @@
 export 'account_template.dart';
 export 'all_menus_template.dart';
 export 'auth_template.dart';
+export 'first_setup_template.dart';
 export 'home_template.dart';
 export 'insight_template.dart';
 export 'onboarding_template.dart';

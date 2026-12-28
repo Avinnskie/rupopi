@@ -7,18 +7,10 @@ import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/rupopi_assets.dart';
 
 import '../atoms/index.dart';
-import '../molecules/index.dart';
 import '../organisms/profile_pages.dart';
 
-/// Pure-white, ultra-clean 3-step interactive Rupopi onboarding inspired by
-/// Family Wallet's playful floating-character welcome choreography:
-/// - Step 0: Pure-white opening coin drop -> radial spring bloom of Rupopi IP
-///   character stickers around interactive Rupi + crisp centered typography &
-///   stacked pill CTAs ("Uangmu. Kendalimu.").
-/// - Step 1: Interactive Goal Discovery ("Pakai Rupopi untuk apa?") with real
-///   Rupopi IP icons, live reacting Rupi, & expandable custom need input.
-/// - Step 2: Minimalist Rhythm Setup ("Atur Ritme Keuanganmu") for nickname,
-///   payday cycle, optional target, & initial balance.
+/// Mengubah lagi tujuan pemakaian dan ritme keuangan dari Profil, dua langkah.
+/// Akun baru memakai [FirstSetupTemplate], yang juga menyiapkan dompetnya.
 class OnboardingTemplate extends StatefulWidget {
   const OnboardingTemplate({
     super.key,
@@ -27,11 +19,8 @@ class OnboardingTemplate extends StatefulWidget {
     this.initialCustomGoalNote,
     this.initialCycleDay = 1,
     this.initialMonthlyIncomeTarget = 0,
-    this.initialStep = 1,
-    this.isRevisitMode = false,
     required this.isLoading,
     required this.onComplete,
-    required this.onSkip,
   });
 
   final String initialName;
@@ -39,67 +28,47 @@ class OnboardingTemplate extends StatefulWidget {
   final String? initialCustomGoalNote;
   final int initialCycleDay;
   final double initialMonthlyIncomeTarget;
-  final int initialStep;
-  final bool isRevisitMode;
   final bool isLoading;
   final Future<void> Function({
     required String fullName,
     required double monthlyIncomeTarget,
     required int allowanceCycleDay,
-    required double initialMainBalance,
     required List<String> usageGoals,
     String? customGoalNote,
-  }) onComplete;
-  final Future<void> Function() onSkip;
+  })
+  onComplete;
 
   @override
   State<OnboardingTemplate> createState() => _OnboardingTemplateState();
 }
 
-class _OnboardingTemplateState extends State<OnboardingTemplate>
-    with SingleTickerProviderStateMixin {
+class _OnboardingTemplateState extends State<OnboardingTemplate> {
   static const _quickDays = [1, 5, 10, 15, 25, 28];
-  static const _quickBalancePresets = <({String label, int amount})>[
-    (label: '500rb', amount: 500000),
-    (label: '1jt', amount: 1000000),
-    (label: '2jt', amount: 2000000),
-    (label: '5jt', amount: 5000000),
-  ];
   static const _quickIncomePresets = <({String label, int amount})>[
     (label: '3jt', amount: 3000000),
     (label: '5jt', amount: 5000000),
     (label: '10jt', amount: 10000000),
   ];
 
-  late final AnimationController _entranceCtrl;
   late final TextEditingController _nameCtrl;
   late final TextEditingController _incomeCtrl;
-  final TextEditingController _balanceCtrl = TextEditingController();
   late final TextEditingController _customGoalCtrl;
   final RupiMascotController _mascotCtrl = RupiMascotController();
 
-  late int _step; // 0 = Welcome Cloud (optional), 1 = Usage Goals, 2 = Rhythm Setup
-  late int _prevStep;
+  int _step = 1; // 1 = tujuan pemakaian, 2 = ritme keuangan
+  int _prevStep = 1;
   late Set<String> _selectedGoals;
   bool _showCustomGoalInput = false;
   late int _cycleDay;
   String? _nameError;
   bool _isSubmitting = false;
   bool _setupTouched = false;
-  DateTime? _lastExitAttempt;
 
   bool get _busy => widget.isLoading || _isSubmitting;
 
   @override
   void initState() {
     super.initState();
-    _step = widget.initialStep.clamp(0, 2);
-    _prevStep = _step;
-    _entranceCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1450),
-    )..forward();
-
     _nameCtrl = TextEditingController(text: widget.initialName);
     _incomeCtrl = TextEditingController(
       text: widget.initialMonthlyIncomeTarget > 0
@@ -117,17 +86,15 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
 
   @override
   void dispose() {
-    _entranceCtrl.dispose();
     _nameCtrl.dispose();
     _incomeCtrl.dispose();
-    _balanceCtrl.dispose();
     _customGoalCtrl.dispose();
     _mascotCtrl.dispose();
     super.dispose();
   }
 
   void _goToStep(int next) {
-    final clamped = next.clamp(0, 2);
+    final clamped = next.clamp(1, 2);
     if (clamped == _step) return;
     HapticFeedback.selectionClick();
     FocusScope.of(context).unfocus();
@@ -149,35 +116,8 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
     });
   }
 
-  void _handleSystemBack() {
-    final minStep = widget.initialStep.clamp(0, 2);
-    if (_step > minStep) {
-      _goToStep(_step - 1);
-      return;
-    }
-
-    if (widget.isRevisitMode) {
-      Navigator.of(context).maybePop();
-      return;
-    }
-
-    final now = DateTime.now();
-    if (_lastExitAttempt != null &&
-        now.difference(_lastExitAttempt!) < const Duration(seconds: 2)) {
-      SystemNavigator.pop();
-      return;
-    }
-
-    _lastExitAttempt = now;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(
-      const SnackBar(
-        content: Text('Tekan kembali sekali lagi untuk keluar dari Rupopi'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
+  void _handleSystemBack() =>
+      _step == 1 ? Navigator.of(context).pop() : _goToStep(1);
 
   Future<void> _submitSetup() async {
     if (_busy) return;
@@ -207,9 +147,6 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
         fullName: resolvedName,
         monthlyIncomeTarget: SakuFormatters.parseRupiahInput(_incomeCtrl.text),
         allowanceCycleDay: _cycleDay,
-        initialMainBalance: widget.isRevisitMode
-            ? 0
-            : SakuFormatters.parseRupiahInput(_balanceCtrl.text),
         usageGoals: _selectedGoals.toList(),
         customGoalNote: customNote.isEmpty ? null : customNote,
       );
@@ -221,14 +158,14 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
   }
 
   String _assetForGoal(String id) => switch (id) {
-        'daily_tracking' => RupopiAssets.featPindaiStruk,
-        'saving_goals' => RupopiAssets.featNabung,
-        'budget_control' => RupopiAssets.featBudget,
-        'multi_wallet' => RupopiAssets.featDompet,
-        'entrusted_shared' => RupopiAssets.featTitipan,
-        'side_business' => RupopiAssets.featInsight,
-        _ => RupopiAssets.featTargetBaru,
-      };
+    'daily_tracking' => RupopiAssets.featPindaiStruk,
+    'saving_goals' => RupopiAssets.featNabung,
+    'budget_control' => RupopiAssets.featBudget,
+    'multi_wallet' => RupopiAssets.featDompet,
+    'entrusted_shared' => RupopiAssets.featTitipan,
+    'side_business' => RupopiAssets.featInsight,
+    _ => RupopiAssets.featTargetBaru,
+  };
 
   int get _totalSelectedCount =>
       _selectedGoals.length +
@@ -265,177 +202,16 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
             );
           },
           child: switch (_step) {
-            0 => KeyedSubtree(
-                key: const ValueKey<int>(0),
-                child: _buildWelcomeStep(),
-              ),
             1 => KeyedSubtree(
-                key: const ValueKey<int>(1),
-                child: _buildGoalDiscoveryStep(),
-              ),
+              key: const ValueKey<int>(1),
+              child: _buildGoalDiscoveryStep(),
+            ),
             _ => KeyedSubtree(
-                key: const ValueKey<int>(2),
-                child: _buildSetupStep(),
-              ),
+              key: const ValueKey<int>(2),
+              child: _buildSetupStep(),
+            ),
           },
         ),
-      ),
-    );
-  }
-
-  /// Step 0: Iconic Family-Wallet-style pure-white welcome with coin drop,
-  /// radial floating Rupopi IP character cloud, centered headline & stacked pills.
-  Widget _buildWelcomeStep() {
-    return SafeArea(
-      top: false,
-      child: AnimatedBuilder(
-        animation: _entranceCtrl,
-        builder: (_, _) {
-          final t = _entranceCtrl.value;
-          final textRaw = ((t - 0.56) / 0.30).clamp(0.0, 1.0);
-          final textEase = Curves.easeOutCubic.transform(textRaw);
-          final ctaRaw = ((t - 0.68) / 0.30).clamp(0.0, 1.0);
-          final ctaEase = Curves.easeOutCubic.transform(ctaRaw);
-
-          return Column(
-            children: [
-              // Upper ~56% living floating sticker cloud on pure white
-              Expanded(
-                flex: 56,
-                child: OnboardingStickerCloud(
-                  entranceProgress: t,
-                  mascotController: _mascotCtrl,
-                ),
-              ),
-
-              // Lower centered Family-Wallet typography + stacked pill actions
-              Padding(
-                padding: const EdgeInsets.fromLTRB(26, 4, 26, 18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Opacity(
-                      opacity: textEase,
-                      child: Transform.translate(
-                        offset: Offset(0, (1.0 - textEase) * 18),
-                        child: const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Uangmu.\nKendalimu.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: SakuColors.ink,
-                                fontSize: 32,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -1.1,
-                                height: 1.08,
-                              ),
-                            ),
-                            SizedBox(height: 10),
-                            Text(
-                              'Catat pengeluaran secepat foto, pisahkan titipan, dan wujudkan tabunganmu bareng Rupi.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: SakuColors.inkMuted,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                                height: 1.45,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    Opacity(
-                      opacity: ctaEase,
-                      child: Transform.translate(
-                        offset: Offset(0, (1.0 - ctaEase) * 20),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Primary Full-Width Pill Button
-                            BouncyTap(
-                              scaleDown: 0.97,
-                              onTap: widget.isLoading
-                                  ? null
-                                  : () => _goToStep(1),
-                              child: Container(
-                                width: double.infinity,
-                                height: 52,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: SakuColors.ink,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: const Text(
-                                  'Mulai Sekarang',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-
-                            // Soft Secondary Pill Button (no harsh outline)
-                            BouncyTap(
-                              scaleDown: 0.97,
-                              onTap: widget.isLoading
-                                  ? null
-                                  : () {
-                                      if (widget.isRevisitMode) {
-                                        Navigator.of(context).pop();
-                                      } else {
-                                        widget.onSkip();
-                                      }
-                                    },
-                              child: Container(
-                                width: double.infinity,
-                                height: 50,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: SakuColors.softSurface,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  widget.isRevisitMode
-                                      ? 'Tutup'
-                                      : 'Lewati Dulu',
-                                  style: const TextStyle(
-                                    color: SakuColors.ink,
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            const Text(
-                              'Butuh 30 detik agar Rupopi pas dengan kebutuhanmu.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: SakuColors.inkMuted,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
       ),
     );
   }
@@ -447,27 +223,15 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
     final RupiMood rupiMood = selectedCount >= 2
         ? RupiMood.celebrating
         : selectedCount == 1
-            ? RupiMood.happy
-            : RupiMood.wink;
+        ? RupiMood.happy
+        : RupiMood.wink;
 
     return SafeArea(
       child: Column(
         children: [
           _buildMinimalTopBar(
             stepProgress: 0.5,
-            onBack: widget.initialStep == 0
-                ? () => _goToStep(0)
-                : (widget.isRevisitMode
-                    ? () => Navigator.of(context).maybePop()
-                    : null),
-            trailingLabel: widget.isRevisitMode ? 'Tutup' : 'Lewati',
-            onTrailingTap: () {
-              if (widget.isRevisitMode) {
-                Navigator.of(context).pop();
-              } else {
-                _goToStep(2);
-              }
-            },
+            onBack: () => Navigator.of(context).pop(),
           ),
 
           Expanded(
@@ -830,40 +594,22 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
   Widget _buildSetupStep() {
     final previewName = _nameCtrl.text.trim().isEmpty
         ? (widget.initialName.trim().isEmpty
-            ? 'Kamu'
-            : widget.initialName.trim().split(RegExp(r'\s+')).first)
+              ? 'Kamu'
+              : widget.initialName.trim().split(RegExp(r'\s+')).first)
         : _nameCtrl.text.trim().split(RegExp(r'\s+')).first;
-    final currentBalance = SakuFormatters.parseRupiahInput(_balanceCtrl.text);
     final currentIncome = SakuFormatters.parseRupiahInput(_incomeCtrl.text);
     final hasValidName =
         AuthValidators.validateName(_nameCtrl.text.trim()) == null;
     final isCustomDay = !_quickDays.contains(_cycleDay);
     final pickedGoalAssets = _selectedGoals.map(_assetForGoal).toList();
-    final previewAmount = !widget.isRevisitMode && currentBalance > 0
-        ? currentBalance
-        : currentIncome;
-    final previewAmountLabel = !widget.isRevisitMode && currentBalance > 0
-        ? 'Saldo awal utama'
-        : (currentIncome > 0 ? 'Target bulanan' : 'Saldo awal utama');
-    final rupiMood = (_setupTouched || currentBalance > 0 || currentIncome > 0)
+    final rupiMood = (_setupTouched || currentIncome > 0)
         ? RupiMood.celebrating
         : RupiMood.proud;
 
     return SafeArea(
       child: Column(
         children: [
-          _buildMinimalTopBar(
-            stepProgress: 1.0,
-            onBack: () => _goToStep(1),
-            trailingLabel: widget.isRevisitMode ? 'Tutup' : 'Lewati',
-            onTrailingTap: () {
-              if (widget.isRevisitMode) {
-                Navigator.of(context).pop();
-              } else {
-                widget.onSkip();
-              }
-            },
-          ),
+          _buildMinimalTopBar(stepProgress: 1.0, onBack: () => _goToStep(1)),
 
           Expanded(
             child: SingleChildScrollView(
@@ -882,7 +628,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Lihat langsung tampilan ruang Rupopimu sebelum mulai.',
+                    'Perubahannya langsung terlihat di kartu ini.',
                     style: TextStyle(
                       color: SakuColors.inkMuted,
                       fontSize: 13,
@@ -922,7 +668,9 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                                 gradient: RadialGradient(
                                   colors: [
                                     SakuColors.limeSoft.withValues(alpha: 0.9),
-                                    SakuColors.pastelSky.withValues(alpha: 0.35),
+                                    SakuColors.pastelSky.withValues(
+                                      alpha: 0.35,
+                                    ),
                                     SakuColors.surface.withValues(alpha: 0),
                                   ],
                                 ),
@@ -969,19 +717,20 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                                       const SizedBox(width: 8),
                                       SizedBox(
                                         height: 22,
-                                        width: (pickedGoalAssets
-                                                    .take(3)
-                                                    .length *
+                                        width:
+                                            (pickedGoalAssets.take(3).length *
                                                 15.0) +
                                             8,
                                         child: Stack(
                                           children: [
-                                            for (var i = 0;
-                                                i <
-                                                    pickedGoalAssets
-                                                        .take(3)
-                                                        .length;
-                                                i++)
+                                            for (
+                                              var i = 0;
+                                              i <
+                                                  pickedGoalAssets
+                                                      .take(3)
+                                                      .length;
+                                              i++
+                                            )
                                               Positioned(
                                                 left: i * 14.0,
                                                 child: Container(
@@ -1013,11 +762,11 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      previewAmountLabel,
+                                    const Text(
+                                      'Target bulanan',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: SakuColors.inkMuted,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
@@ -1025,7 +774,9 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      SakuFormatters.rupiah(previewAmount),
+                                      currentIncome > 0
+                                          ? SakuFormatters.rupiah(currentIncome)
+                                          : 'Belum diatur',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -1126,90 +877,6 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                             ),
                           ),
                         ),
-                        if (!widget.isRevisitMode) ...[
-                          const Divider(
-                            height: 1,
-                            indent: 46,
-                            color: SakuColors.border,
-                          ),
-                          _OnboardingFieldRow(
-                            icon: Icons.account_balance_wallet_outlined,
-                            label: 'Saldo Awal Utama (opsional)',
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Text(
-                                      'Rp ',
-                                      style: TextStyle(
-                                        color: SakuColors.inkMuted,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _balanceCtrl,
-                                        keyboardType: const TextInputType
-                                            .numberWithOptions(decimal: false),
-                                        inputFormatters: const [
-                                          RupiahInputFormatter(),
-                                        ],
-                                        onChanged: (_) => setState(() {
-                                          _setupTouched = true;
-                                        }),
-                                        style: const TextStyle(
-                                          color: SakuColors.ink,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                        decoration: const InputDecoration(
-                                          hintText: '0',
-                                          hintStyle: TextStyle(
-                                            color: SakuColors.inkMuted,
-                                            fontWeight: FontWeight.w400,
-                                          ),
-                                          isDense: true,
-                                          contentPadding: EdgeInsets.zero,
-                                          border: InputBorder.none,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: _quickBalancePresets.map((preset) {
-                                    final active =
-                                        currentBalance.round() == preset.amount;
-                                    return _QuickAmountChip(
-                                      label: 'Rp ${preset.label}',
-                                      selected: active,
-                                      onTap: () {
-                                        HapticFeedback.selectionClick();
-                                        final formatted =
-                                            SakuFormatters.formatPlainNumber(
-                                          preset.amount,
-                                        );
-                                        _balanceCtrl.value = TextEditingValue(
-                                          text: formatted,
-                                          selection: TextSelection.collapsed(
-                                            offset: formatted.length,
-                                          ),
-                                        );
-                                        setState(() => _setupTouched = true);
-                                        _mascotCtrl.jump();
-                                      },
-                                    );
-                                  }).toList(),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
                         const Divider(
                           height: 1,
                           indent: 46,
@@ -1234,8 +901,10 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                                   Expanded(
                                     child: TextField(
                                       controller: _incomeCtrl,
-                                      keyboardType: const TextInputType
-                                          .numberWithOptions(decimal: false),
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: false,
+                                          ),
                                       inputFormatters: const [
                                         RupiahInputFormatter(),
                                       ],
@@ -1275,8 +944,8 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                                       HapticFeedback.selectionClick();
                                       final formatted =
                                           SakuFormatters.formatPlainNumber(
-                                        preset.amount,
-                                      );
+                                            preset.amount,
+                                          );
                                       _incomeCtrl.value = TextEditingValue(
                                         text: formatted,
                                         selection: TextSelection.collapsed(
@@ -1457,9 +1126,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                         ),
                       )
                     : Text(
-                        widget.isRevisitMode
-                            ? 'Simpan Preferensi'
-                            : 'Mulai Pakai Rupopi',
+                        'Simpan Preferensi',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 15,
@@ -1476,34 +1143,29 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
 
   Widget _buildMinimalTopBar({
     required double stepProgress,
-    VoidCallback? onBack,
-    String? trailingLabel,
-    VoidCallback? onTrailingTap,
+    required VoidCallback onBack,
   }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          if (onBack != null)
-            BouncyTap(
-              scaleDown: 0.9,
-              onTap: _busy ? null : onBack,
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                  color: SakuColors.softSurface,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.arrow_back_rounded,
-                  size: 19,
-                  color: SakuColors.ink,
-                ),
+          BouncyTap(
+            scaleDown: 0.9,
+            onTap: _busy ? null : onBack,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: const BoxDecoration(
+                color: SakuColors.softSurface,
+                shape: BoxShape.circle,
               ),
-            )
-          else
-            const SizedBox(width: 38),
+              child: const Icon(
+                Icons.arrow_back_rounded,
+                size: 19,
+                color: SakuColors.ink,
+              ),
+            ),
+          ),
           Expanded(
             child: Center(
               child: Container(
@@ -1530,24 +1192,18 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
               ),
             ),
           ),
-          if (trailingLabel != null && onTrailingTap != null)
-            TextButton(
-              onPressed: widget.isLoading ? null : onTrailingTap,
-              style: TextButton.styleFrom(
-                foregroundColor: SakuColors.inkMuted,
-                minimumSize: const Size(38, 38),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: Text(
-                trailingLabel,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            )
-          else
-            const SizedBox(width: 38),
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            style: TextButton.styleFrom(
+              foregroundColor: SakuColors.inkMuted,
+              minimumSize: const Size(38, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: const Text(
+              'Tutup',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+          ),
         ],
       ),
     );
@@ -1662,7 +1318,9 @@ class _OnboardingFieldRow extends StatelessWidget {
             child: Icon(
               icon,
               size: 18,
-              color: errorText != null ? SakuColors.danger : SakuColors.inkMuted,
+              color: errorText != null
+                  ? SakuColors.danger
+                  : SakuColors.inkMuted,
             ),
           ),
           const SizedBox(width: 12),
