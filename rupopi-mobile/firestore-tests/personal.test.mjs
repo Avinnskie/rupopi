@@ -248,6 +248,72 @@ describe("tulisan yang dikirim aplikasi", () => {
     );
   });
 
+  test("menghapus pembayaran: tagihannya ditulis ulang, belum lunas", async () => {
+    // Status tidak bisa mundur, jadi dokumen lamanya diganti yang baru. ID
+    // pembayarannya diawali ID tagihan supaya tetap dikenali.
+    const id = "0d5f8a52-3f0e-4c0f-9a51-0c4f7f0e2b11";
+    const payment = `${id}_7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f`;
+    const pay = writeBatch(mine);
+    pay.set(doc(mine, `users/avi/transactions/${payment}`), transaction(payment));
+    pay.set(
+      doc(mine, `users/avi/bills_debts/${id}`),
+      bill(id, { status: "paid", paidAmount: 250000 }),
+    );
+    await assertSucceeds(pay.commit());
+
+    const undo = writeBatch(mine);
+    undo.delete(doc(mine, `users/avi/transactions/${payment}`));
+    undo.update(doc(mine, "users/avi/wallets/w1"), {
+      balance: increment(250000),
+      updatedAt: serverTimestamp(),
+    });
+    undo.delete(doc(mine, `users/avi/bills_debts/${id}`));
+    undo.set(doc(mine, `users/avi/bills_debts/${id}~2`), bill(`${id}~2`));
+    await assertSucceeds(undo.commit());
+  });
+
+  test("menghapus setoran: targetnya ikut berkurang", async () => {
+    const goalRef = doc(mine, "users/avi/savings_goals/g1");
+    const depositRef = doc(mine, "users/avi/savings_goals/g1/contributions/t1");
+    await updateDoc(goalRef, {
+      currentAmount: increment(50000),
+      updatedAt: serverTimestamp(),
+    });
+    await setDoc(depositRef, contribution("t1", "g1"));
+    const undo = writeBatch(mine);
+    undo.delete(doc(mine, "users/avi/transactions/t1"));
+    undo.update(goalRef, {
+      currentAmount: increment(-50000),
+      updatedAt: serverTimestamp(),
+    });
+    undo.delete(depositRef);
+    await assertSucceeds(undo.commit());
+  });
+
+  test("memindahkan catatan tamu dalam kiriman besar", async () => {
+    const notes = writeBatch(mine);
+    for (let i = 0; i < 200; i++) {
+      notes.set(doc(mine, `users/avi/transactions/n${i}`), transaction(`n${i}`));
+    }
+    await assertSucceeds(notes.commit());
+
+    // Setiap setoran memeriksa targetnya, dan pemeriksaan seperti itu dibatasi.
+    const savings = writeBatch(mine);
+    savings.set(doc(mine, "users/avi/savings_goals/g2"), goal("g2"));
+    for (let i = 0; i < 400; i++) {
+      savings.set(
+        doc(mine, `users/avi/savings_goals/g2/contributions/c${i}`),
+        contribution(`c${i}`, "g2"),
+      );
+    }
+    await assertSucceeds(savings.commit());
+
+    const wallets = writeBatch(mine);
+    wallets.set(doc(mine, "users/avi/wallets/w2"), wallet("w2"));
+    wallets.delete(doc(mine, "users/avi/wallets/w1"));
+    await assertSucceeds(wallets.commit());
+  });
+
   test("menghapus target beserta setorannya, lalu seluruh akun", async () => {
     await setDoc(
       doc(mine, "users/avi/savings_goals/g1/contributions/c1"),

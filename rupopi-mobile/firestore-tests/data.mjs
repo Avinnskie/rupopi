@@ -29,7 +29,6 @@ export const transaction = (id, more = {}) => ({
   occurredAt: Timestamp.now(),
   isFromReceipt: false,
   receiptItems: [],
-  receiptRawText: null,
   createdAt: serverTimestamp(),
   ...more,
 });
