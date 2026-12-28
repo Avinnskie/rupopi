@@ -42,6 +42,7 @@ class HomeHeroHeader extends StatelessWidget {
     required this.onHistoryTap,
     required this.onAlertsTap,
     required this.onAddIncomeTap,
+    required this.onFillBalanceTap,
     required this.onQuickExpenseTap,
     required this.onSavingsTap,
     required this.onMoreMenusTap,
@@ -84,6 +85,7 @@ class HomeHeroHeader extends StatelessWidget {
   final VoidCallback onHistoryTap;
   final VoidCallback onAlertsTap;
   final VoidCallback onAddIncomeTap;
+  final VoidCallback onFillBalanceTap;
   final VoidCallback onQuickExpenseTap;
   final VoidCallback onSavingsTap;
   final VoidCallback onMoreMenusTap;
@@ -197,7 +199,7 @@ class HomeHeroHeader extends StatelessWidget {
             obscureBalance: obscureBalance,
             onSelectWalletFilter: onSelectWalletFilter,
             onToggleObscure: onToggleObscure,
-            onAddIncomeTap: onAddIncomeTap,
+            onFillBalanceTap: onFillBalanceTap,
             onSavingsTap: onSavingsTap,
             onWalletsTap: onWalletsTap,
             onInsightTap: onInsightTap,

@@ -9,6 +9,7 @@ import '../../data/budget_model.dart';
 import '../../data/savings_goal_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
+import 'incomplete_balance_note.dart';
 import 'wallet_picker_page.dart';
 
 /// Swipeable hero container on Beranda combining 4 live cards:
@@ -33,7 +34,7 @@ class HomeHeroCarousel extends StatefulWidget {
     required this.obscureBalance,
     required this.onSelectWalletFilter,
     required this.onToggleObscure,
-    required this.onAddIncomeTap,
+    required this.onFillBalanceTap,
     required this.onSavingsTap,
     required this.onWalletsTap,
     required this.onInsightTap,
@@ -55,7 +56,9 @@ class HomeHeroCarousel extends StatefulWidget {
   final bool obscureBalance;
   final ValueChanged<String?> onSelectWalletFilter;
   final VoidCallback onToggleObscure;
-  final VoidCallback onAddIncomeTap;
+
+  /// Mengisi saldo awal, bukan mencatat pemasukan.
+  final VoidCallback onFillBalanceTap;
   final VoidCallback onSavingsTap;
   final VoidCallback onWalletsTap;
   final VoidCallback onInsightTap;
@@ -218,7 +221,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                     width: 148,
                     height: 130,
                     isShy: widget.obscureBalance,
-                    mood: widget.safeToSpendSummary.isDeficit
+                    mood: widget.safeToSpendSummary.isTight
                         ? RupiMood.cautious
                         : RupiMood.happy,
                   ),
@@ -250,6 +253,14 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
   Widget _buildBalanceSlide() {
     final entrusted = widget.safeToSpendSummary.totalEntrustedHeld;
     final hasEntrusted = widget.activeWallet == null && entrusted > 0;
+    final wallet = widget.activeWallet;
+    final unfilled = wallet == null
+        ? widget.safeToSpendSummary.unfilledWallets
+        : (wallet.isBalanceKnown ? 0 : 1);
+    final isUnknown = wallet == null
+        ? widget.safeToSpendSummary.hasNoBalance
+        : unfilled > 0;
+    final needsFilling = unfilled > 0 || widget.displayedBalance <= 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,18 +323,30 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
           ],
         ),
         const SizedBox(height: 6),
-        HeroBalanceText(
-          amount: widget.displayedBalance,
-          fontSize: 31,
-          obscured: widget.obscureBalance,
-          uniformWeight: true,
-        ),
+        if (isUnknown)
+          const Text(
+            WalletModel.unfilledLabel,
+            style: TextStyle(
+              color: SakuColors.ink,
+              fontSize: 27,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+              height: 1.25,
+            ),
+          )
+        else
+          HeroBalanceText(
+            amount: widget.displayedBalance,
+            fontSize: 31,
+            obscured: widget.obscureBalance,
+            uniformWeight: true,
+          ),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.only(right: 36),
           child: GestureDetector(
-            onTap: widget.displayedBalance <= 0
-                ? widget.onAddIncomeTap
+            onTap: needsFilling
+                ? widget.onFillBalanceTap
                 : () => _goToPage(1),
             child: Container(
               padding: const EdgeInsets.symmetric(
@@ -338,7 +361,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    widget.displayedBalance <= 0
+                    needsFilling
                         ? Icons.add_circle_outline_rounded
                         : hasEntrusted
                             ? Icons.handshake_outlined
@@ -349,8 +372,10 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                   const SizedBox(width: 5),
                   Flexible(
                     child: Text(
-                      widget.displayedBalance <= 0
-                          ? 'Ketuk untuk isi saldo awal Anda'
+                      needsFilling
+                          ? isUnknown || unfilled == 0
+                                ? 'Ketuk untuk isi saldonya'
+                                : '$unfilled saldo belum diisi'
                           : widget.obscureBalance
                               ? hasEntrusted
                                   ? 'Termasuk uang titipan Rp ******'
@@ -411,7 +436,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
 
   Widget _buildSafeToSpendSlide() {
     final s = widget.safeToSpendSummary;
-    final isTight = s.isDeficit;
+    final isTight = s.isTight;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,9 +444,17 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
         Row(
           children: [
             Icon(
-              isTight ? Icons.warning_amber_rounded : Icons.verified_outlined,
+              s.isIncomplete
+                  ? Icons.hourglass_empty_rounded
+                  : isTight
+                      ? Icons.warning_amber_rounded
+                      : Icons.verified_outlined,
               size: 16,
-              color: isTight ? SakuColors.danger : SakuColors.positive,
+              color: s.isIncomplete
+                  ? SakuColors.rupiDeep
+                  : isTight
+                      ? SakuColors.danger
+                      : SakuColors.positive,
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -438,8 +471,16 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
             ),
             const SizedBox(width: 8),
             StatusBadge(
-              label: isTight ? 'Perlu Atur' : 'Aman',
-              color: isTight ? SakuColors.danger : SakuColors.positive,
+              label: s.isIncomplete
+                  ? 'Belum lengkap'
+                  : isTight
+                      ? 'Perlu Atur'
+                      : 'Aman',
+              color: s.isIncomplete
+                  ? SakuColors.rupiDeep
+                  : isTight
+                      ? SakuColors.danger
+                      : SakuColors.positive,
             ),
           ],
         ),
@@ -448,31 +489,39 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            widget.obscureBalance
+            widget.obscureBalance && !s.hasNoBalance
                 ? 'Rp ******'
-                : SakuFormatters.rupiah(s.safeToSpend),
+                : s.amountLabel,
             style: TextStyle(
               color: isTight ? SakuColors.danger : SakuColors.ink,
-              fontSize: 28,
+              fontSize: s.hasNoBalance ? 25 : 28,
               fontWeight: FontWeight.w800,
-              letterSpacing: widget.obscureBalance ? 1.8 : -0.9,
+              letterSpacing:
+                  widget.obscureBalance && !s.hasNoBalance ? 1.8 : -0.9,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          widget.obscureBalance
-              ? 'Setelah dikurangi titipan, tagihan & budget'
-              : 'Titipan ${SakuFormatters.compactRupiah(s.totalEntrustedHeld)} - Tagihan ${SakuFormatters.compactRupiah(s.upcomingBillsDue)}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: SakuColors.inkMuted,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
+        if (s.isIncomplete)
+          IncompleteBalanceNote(
+            isCompact: true,
+            onTap: widget.onFillBalanceTap,
+            unfilled: s.unfilledWallets,
+          )
+        else
+          Text(
+            widget.obscureBalance
+                ? 'Setelah dikurangi titipan, tagihan & budget'
+                : 'Titipan ${SakuFormatters.compactRupiah(s.totalEntrustedHeld)} - Tagihan ${SakuFormatters.compactRupiah(s.upcomingBillsDue)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: SakuColors.inkMuted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
         const Spacer(),
         Row(
           children: [

@@ -42,6 +42,7 @@ class HomeTemplate extends StatelessWidget {
     required this.onToggleObscure,
     required this.onAlertsTap,
     required this.onAddIncomeTap,
+    required this.onFillBalanceTap,
     required this.onQuickExpenseTap,
     required this.onSavingsTap,
     required this.onMoreMenusTap,
@@ -88,6 +89,7 @@ class HomeTemplate extends StatelessWidget {
   final VoidCallback onToggleObscure;
   final VoidCallback onAlertsTap;
   final VoidCallback onAddIncomeTap;
+  final VoidCallback onFillBalanceTap;
   final VoidCallback onQuickExpenseTap;
   final VoidCallback onSavingsTap;
   final VoidCallback onMoreMenusTap;
@@ -144,6 +146,7 @@ class HomeTemplate extends StatelessWidget {
                   onHistoryTap: onViewAllHistoryTap,
                   onAlertsTap: onAlertsTap,
                   onAddIncomeTap: onAddIncomeTap,
+                  onFillBalanceTap: onFillBalanceTap,
                   onQuickExpenseTap: onQuickExpenseTap,
                   onSavingsTap: onSavingsTap,
                   onMoreMenusTap: onMoreMenusTap,

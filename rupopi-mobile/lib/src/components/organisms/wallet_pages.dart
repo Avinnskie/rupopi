@@ -11,6 +11,7 @@ import '../providers/finance_provider.dart';
 import 'success_confirmation_overlay.dart';
 import 'transaction_calculator_page.dart';
 import 'transaction_detail_page.dart';
+import 'wallet_setup_pages.dart';
 
 /// Saldo satu dompet dan transaksi terakhirnya.
 class WalletDetailPage extends StatelessWidget {
@@ -66,9 +67,10 @@ class WalletDetailPage extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              provider.isWalletBalanceHidden(wallet.id)
+              provider.isWalletBalanceHidden(wallet.id) &&
+                      current.isBalanceKnown
                   ? 'Rp ******'
-                  : SakuFormatters.rupiah(current.balance),
+                  : current.balanceLabel,
               style: const TextStyle(
                 color: SakuColors.ink,
                 fontSize: 36,
@@ -80,32 +82,40 @@ class WalletDetailPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(
-                child: PillButton(
-                  label: 'Isi Saldo',
-                  icon: Icons.add_rounded,
-                  expand: true,
-                  onPressed: () => TransactionCalculatorPage.open(
-                    context,
-                    initialType: TransactionType.income,
-                    initialWalletId: wallet.id,
+          if (!current.isBalanceKnown)
+            PillButton(
+              label: 'Isi Saldo Awal',
+              icon: Icons.add_rounded,
+              expand: true,
+              onPressed: () => WalletBalancePage.open(context, current),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: PillButton(
+                    label: 'Isi Saldo',
+                    icon: Icons.add_rounded,
+                    expand: true,
+                    onPressed: () => TransactionCalculatorPage.open(
+                      context,
+                      initialType: TransactionType.income,
+                      initialWalletId: wallet.id,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: PillButton(
-                  label: 'Atur Saldo',
-                  icon: Icons.edit_outlined,
-                  variant: PillButtonVariant.light,
-                  expand: true,
-                  onPressed: () => WalletBalancePage.open(context, current),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PillButton(
+                    label: 'Atur Saldo',
+                    icon: Icons.edit_outlined,
+                    variant: PillButtonVariant.light,
+                    expand: true,
+                    onPressed: () => WalletBalancePage.open(context, current),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: 30),
           const FieldLabel('Transaksi terakhir'),
           if (transactions.isEmpty)
@@ -153,7 +163,9 @@ class WalletBalancePage extends StatefulWidget {
 
 class _WalletBalancePageState extends State<WalletBalancePage> {
   late final _balanceCtrl = TextEditingController(
-    text: SakuFormatters.formatPlainNumber(widget.wallet.balance),
+    text: widget.wallet.isBalanceKnown
+        ? SakuFormatters.formatPlainNumber(widget.wallet.balance)
+        : '',
   );
   String? _balanceError;
 
@@ -263,16 +275,18 @@ class _WalletFormPageState extends State<WalletFormPage> {
       );
       return;
     }
-    final balance = SakuFormatters.parseRupiahInput(_balanceCtrl.text);
-    final suffix = _suffixCtrl.text.trim();
+    final amount = _balanceCtrl.text.trim();
     final finance = context.read<FinanceProvider>();
+    WalletModel? wallet;
     final isSaved = await trySaving(
       context,
-      () => finance.addWallet(
+      () async => wallet = await finance.addWallet(
         name: name,
         type: _type,
-        accountSuffix: suffix.isEmpty ? '0001' : suffix,
-        initialBalance: balance,
+        accountSuffix: _suffixCtrl.text,
+        initialBalance: amount.isEmpty
+            ? null
+            : SakuFormatters.parseRupiahInput(amount),
         theme: _theme,
       ),
     );
@@ -281,8 +295,14 @@ class _WalletFormPageState extends State<WalletFormPage> {
     SakuToast.show(
       context,
       title: 'Dompet $name Ditambahkan',
-      subtitle: SakuFormatters.rupiah(balance),
+      subtitle: wallet?.balanceLabel,
     );
+  }
+
+  Future<void> _addMany() async {
+    final count = await WalletAddManyPage.open(context);
+    if (count == null || !mounted) return;
+    Navigator.of(context).pop('$count dompet baru');
   }
 
   @override
@@ -314,6 +334,7 @@ class _WalletFormPageState extends State<WalletFormPage> {
           AmountField(
             controller: _balanceCtrl,
             label: 'Saldo awal',
+            helper: 'Kosongkan kalau belum tahu. Isi 0 kalau memang habis.',
             onChanged: () => setState(() {}),
           ),
           const SizedBox(height: 28),
@@ -356,6 +377,12 @@ class _WalletFormPageState extends State<WalletFormPage> {
                   onTap: () => setState(() => _theme = theme),
                 ),
             ],
+          ),
+          const SizedBox(height: 18),
+          TextButton.icon(
+            onPressed: _addMany,
+            icon: const Icon(Icons.library_add_outlined, size: 18),
+            label: const Text('Tambah beberapa dompet sekaligus'),
           ),
         ],
       ),

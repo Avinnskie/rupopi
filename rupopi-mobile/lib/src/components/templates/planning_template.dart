@@ -7,6 +7,7 @@ import 'package:sakuflow/src/lib/rupopi_assets.dart';
 import '../../data/category_catalog.dart';
 import '../../data/planned_purchase_model.dart';
 import '../atoms/index.dart';
+import '../molecules/incomplete_balance_note.dart';
 import '../organisms/index.dart';
 
 enum PlanningTab { savings, budgets, bills, entrusted }
@@ -24,6 +25,7 @@ class PlanningTemplate extends StatelessWidget {
     required this.onPickAllowanceDate,
     required this.onTryFirstTap,
     required this.onReplanTap,
+    required this.onFillBalancesTap,
     required this.onScanPlannedPurchase,
     required this.onDeletePlannedPurchase,
   });
@@ -38,6 +40,7 @@ class PlanningTemplate extends StatelessWidget {
   final VoidCallback onPickAllowanceDate;
   final VoidCallback onTryFirstTap;
   final VoidCallback onReplanTap;
+  final VoidCallback onFillBalancesTap;
   final ValueChanged<PlannedPurchaseModel> onScanPlannedPurchase;
   final ValueChanged<String> onDeletePlannedPurchase;
 
@@ -134,9 +137,11 @@ class PlanningTemplate extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Text(
-                          'Sisa Aman',
-                          style: TextStyle(
+                        Text(
+                          safeToSpendSummary.isIncomplete
+                              ? 'Sisa Aman Sementara'
+                              : 'Sisa Aman',
+                          style: const TextStyle(
                             color: SakuColors.inkMuted,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -163,9 +168,9 @@ class PlanningTemplate extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        SakuFormatters.rupiah(safeToSpendSummary.safeToSpend),
+                        safeToSpendSummary.amountLabel,
                         style: TextStyle(
-                          color: safeToSpendSummary.isDeficit
+                          color: safeToSpendSummary.isTight
                               ? SakuColors.danger
                               : SakuColors.ink,
                           fontSize: 27,
@@ -174,6 +179,12 @@ class PlanningTemplate extends StatelessWidget {
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
+                    ),
+                    IncompleteBalanceNote(
+                      margin: const EdgeInsets.only(top: 10),
+                      isCompact: true,
+                      unfilled: safeToSpendSummary.unfilledWallets,
+                      onTap: onFillBalancesTap,
                     ),
                     const SizedBox(height: 14),
                     Row(

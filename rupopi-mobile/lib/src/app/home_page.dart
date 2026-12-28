@@ -61,6 +61,24 @@ class _HomePageState extends State<HomePage> {
     return false;
   }
 
+  /// Saldo awal tidak dicatat sebagai pemasukan, supaya laporan bulan ini
+  /// tidak melonjak. Kalau dompetnya sudah dipakai lalu habis, yang dibutuhkan
+  /// justru mencatat uang masuk.
+  void _fillBalance() {
+    final finance = context.read<FinanceProvider>();
+    final isStillNew =
+        finance.unfilledWallets.isNotEmpty || finance.transactions.isEmpty;
+    if (isStillNew && finance.activeWallets.isNotEmpty) {
+      WalletBalancesPage.open(context);
+    } else {
+      TransactionCalculatorPage.open(
+        context,
+        initialType: TransactionType.income,
+        initialWalletId: _selectedWalletId,
+      );
+    }
+  }
+
   /// Pindah tab selalu menutup halaman yang masih terbuka di atas Beranda.
   void _goToTab(int index) {
     Navigator.of(context).popUntil((route) => route.isFirst);
@@ -155,6 +173,7 @@ class _HomePageState extends State<HomePage> {
         initialType: TransactionType.income,
         initialWalletId: _selectedWalletId,
       ),
+      onFillBalanceTap: _fillBalance,
       onQuickExpenseTap: () => TransactionCalculatorPage.open(
         context,
         initialType: TransactionType.expense,

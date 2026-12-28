@@ -14,6 +14,7 @@ import '../providers/finance_provider.dart';
 import 'shared_wallets_section.dart';
 import 'transaction_calculator_page.dart';
 import 'wallet_pages.dart';
+import 'wallet_setup_pages.dart';
 
 class WalletCardsDeck extends StatefulWidget {
   const WalletCardsDeck({super.key});
@@ -94,6 +95,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
     if (provider.activeWallets.every((w) => w.isFrozen)) {
       return RupiMood.chilly;
     }
+    if (provider.safeToSpendSummary.hasNoBalance) return RupiMood.sleepy;
     if (provider.totalBalance <= 0) return RupiMood.cautious;
     if (provider.totalBalance >= 10000000) return RupiMood.proud;
     return RupiMood.happy;
@@ -103,7 +105,10 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
     return switch (mood) {
       RupiMood.shy => 'Ssst, saldo aman rahasia!',
       RupiMood.chilly => 'Semua dompet sedang dibekukan',
-      RupiMood.sleepy => 'Semua dompet sedang nonaktif',
+      RupiMood.sleepy =>
+        provider.activeWallets.isEmpty
+            ? 'Semua dompet sedang nonaktif'
+            : 'Yuk isi saldonya dulu',
       RupiMood.cautious => 'Yuk isi saldo dompetmu dulu',
       RupiMood.proud => 'Mantap! Dompetmu sehat banget',
       RupiMood.celebrating => 'Dompet makin rapi & siap dipakai',
@@ -143,10 +148,15 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
 
     // Compute positive active total for balance share bars & card share badges
     final activePositiveTotal = allWallets
-        .where((w) => w.isActive && w.balance > 0)
+        .where((w) => w.isActive && w.isBalanceKnown && w.balance > 0)
         .fold<double>(0.0, (sum, w) => sum + w.balance);
-    final positiveActiveWallets =
-        allWallets.where((w) => w.isActive && w.balance > 0).toList();
+    final positiveActiveWallets = allWallets
+        .where((w) => w.isActive && w.isBalanceKnown && w.balance > 0)
+        .toList();
+
+    final totalLabel = provider.safeToSpendSummary.hasNoBalance
+        ? WalletModel.unfilledLabel
+        : SakuFormatters.rupiah(provider.totalBalance);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 118),
@@ -373,7 +383,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                             key: ValueKey<String>(
                               provider.isTotalWalletBalanceHidden
                                   ? 'total_hidden'
-                                  : 'total_${provider.totalBalance}',
+                                  : 'total_$totalLabel',
                             ),
                             alignment: Alignment.centerLeft,
                             child: FittedBox(
@@ -382,9 +392,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                               child: Text(
                                 provider.isTotalWalletBalanceHidden
                                     ? 'Rp ******'
-                                    : SakuFormatters.rupiah(
-                                        provider.totalBalance,
-                                      ),
+                                    : totalLabel,
                                 textAlign: TextAlign.left,
                                 style: TextStyle(
                                   color: SakuColors.ink,
@@ -590,6 +598,12 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
           ],
           const SizedBox(height: 12),
 
+          IncompleteBalanceNote(
+            margin: const EdgeInsets.only(bottom: 12),
+            isCompact: true,
+            unfilled: provider.unfilledWallets.length,
+            onTap: () => WalletBalancesPage.open(context),
+          ),
           const SharedWalletsShortcut(),
 
           // Slim Interactive Wallet Type Filter Bar
@@ -707,6 +721,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
           else
             ...visibleWallets.map((wallet) {
               final share = (wallet.isActive &&
+                      wallet.isBalanceKnown &&
                       wallet.balance > 0 &&
                       activePositiveTotal > 0)
                   ? ((wallet.balance / activePositiveTotal) * 100).round()

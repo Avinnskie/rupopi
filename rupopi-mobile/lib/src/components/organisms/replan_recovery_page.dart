@@ -11,6 +11,7 @@ import '../atoms/index.dart';
 import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
 import 'success_confirmation_overlay.dart';
+import 'wallet_setup_pages.dart';
 
 /// Minimalist "Susun Ulang" plan-recovery sheet:
 /// Clean hairline trigger card (kiriman mundur + biaya mendadak), concise
@@ -281,6 +282,11 @@ class _ReplanRecoveryPageState extends State<ReplanRecoveryPage> {
                 ],
               ],
             ),
+          ),
+          IncompleteBalanceNote(
+            margin: const EdgeInsets.only(top: 12),
+            unfilled: baseSummary.unfilledWallets,
+            onTap: () => WalletBalancesPage.open(context),
           ),
           const SizedBox(height: 14),
 

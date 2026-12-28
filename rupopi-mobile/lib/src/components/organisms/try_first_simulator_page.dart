@@ -15,6 +15,7 @@ import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
 import 'replan_recovery_page.dart';
 import 'share_verdict_page.dart';
+import 'wallet_setup_pages.dart';
 
 /// Hasil membaca screenshot: null kalau pengguna batal memilih gambar.
 typedef ScreenshotPriceReader = Future<({ScreenshotPrice? found})?> Function();
@@ -158,8 +159,10 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
   Widget build(BuildContext context) {
     final provider = context.watch<FinanceProvider>();
     final summary = provider.safeToSpendSummary;
-    // Tanpa dompet, sisa uang diketik di sini saja dan tidak disimpan.
-    final isQuickCheck = provider.activeWallets.isEmpty;
+    // Tanpa dompet atau tanpa satu pun saldo, sisa uang diketik di sini saja
+    // dan tidak disimpan.
+    final isQuickCheck =
+        provider.activeWallets.isEmpty || summary.hasNoBalance;
     final quickBalance = isQuickCheck
         ? SakuFormatters.parseRupiahInput(_quickBalanceCtrl.text)
         : 0.0;
@@ -217,7 +220,8 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
             label: 'Harga barang',
             helper: isQuickCheck
                 ? 'Isi harganya, Rupi bantu putuskan.'
-                : 'Sisa amanmu ${SakuFormatters.rupiah(summary.safeToSpend)} '
+                : 'Sisa amanmu ${summary.isIncomplete ? 'sementara ' : ''}'
+                      '${SakuFormatters.rupiah(summary.safeToSpend)} '
                       'untuk ${summary.daysUntilAllowance} hari',
             onChanged: () => setState(() {}),
           ),
@@ -246,6 +250,11 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
               )
             else
               const _AskBalanceHint(),
+            IncompleteBalanceNote(
+              margin: const EdgeInsets.only(top: 12),
+              unfilled: summary.unfilledWallets,
+              onTap: () => WalletBalancesPage.open(context),
+            ),
             ..._buildAlternative(
               sim,
               canSuggest: canJudge && advice.verdict == PurchaseVerdict.cariMurah,
@@ -586,7 +595,10 @@ class _SafeToSpendBreakdown extends StatelessWidget {
       indent: 16,
       children: [
         DetailRow(
-          label: 'Saldo semua dompet',
+          label: summary.isIncomplete
+              ? 'Saldo ${summary.countedWallets} dari '
+                    '${summary.countedWallets + summary.unfilledWallets} dompet'
+              : 'Saldo semua dompet',
           value: SakuFormatters.rupiah(summary.totalWalletBalance),
         ),
         if (summary.totalEntrustedHeld > 0)
@@ -605,10 +617,13 @@ class _SafeToSpendBreakdown extends StatelessWidget {
             value: minus(summary.remainingBudgetNeed),
           ),
         DetailRow(
-          label: 'Sisa aman',
+          label: summary.isIncomplete ? 'Sisa aman sementara' : 'Sisa aman',
           value: SakuFormatters.rupiah(summary.safeToSpend),
-          valueColor:
-              summary.isDeficit ? SakuColors.danger : SakuColors.positive,
+          valueColor: summary.isIncomplete
+              ? SakuColors.ink
+              : summary.isDeficit
+              ? SakuColors.danger
+              : SakuColors.positive,
         ),
       ],
     );

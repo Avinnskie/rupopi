@@ -6,6 +6,7 @@ export 'digital_wallet_card.dart';
 export 'entrusted_fund_card.dart';
 export 'form_fields.dart';
 export 'home_hero_carousel.dart';
+export 'incomplete_balance_note.dart';
 export 'insight_months_chart.dart';
 export 'insight_progress_chart.dart';
 export 'logging_streak_card.dart';

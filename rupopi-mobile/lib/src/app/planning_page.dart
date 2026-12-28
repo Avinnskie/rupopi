@@ -101,6 +101,7 @@ class _PlanningPageState extends State<PlanningPage> {
         onContinueToScan: widget.onNavigateToScanner,
       ),
       onReplanTap: () => ReplanRecoveryPage.open(context),
+      onFillBalancesTap: () => WalletBalancesPage.open(context),
       onScanPlannedPurchase: (item) {
         finance.setScannerDraft(
           ScannerPrefillDraft(
