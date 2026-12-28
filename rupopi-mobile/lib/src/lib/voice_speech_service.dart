@@ -7,7 +7,7 @@ typedef VoiceResultCallback = void Function(
   required bool isFinal,
 });
 
-/// Minimal abstraction over on-device speech recognition so [VoiceExpenseSheet]
+/// Minimal abstraction over on-device speech recognition so [VoiceExpensePage]
 /// stays cleanly decoupled from platform plugins and fully testable.
 abstract class VoiceSpeechClient {
   Future<bool> initialize({

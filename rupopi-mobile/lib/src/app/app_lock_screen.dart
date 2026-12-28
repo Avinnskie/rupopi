@@ -173,7 +173,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
           biometricLabel: lock.biometricKind.inSentence,
           biometricIcon: biometricIconFor(lock.biometricKind),
           footer: TextButton(
-            onPressed: () => _openForgotSheet(lock.recoveryUid != null),
+            onPressed: () => _openForgotPin(lock.recoveryUid != null),
             style: TextButton.styleFrom(
               foregroundColor: SakuColors.inkSecondary,
             ),
@@ -187,12 +187,10 @@ class _AppLockScreenState extends State<AppLockScreen> {
     );
   }
 
-  Future<void> _openForgotSheet(bool canSignInAgain) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      builder: (_) => _ForgotPinSheet(
+  Future<void> _openForgotPin(bool canSignInAgain) {
+    return SakuPage.open<void>(
+      context,
+      (_) => _ForgotPinPage(
         canSignInAgain: canSignInAgain,
         onConfirm:
             canSignInAgain ? widget.onSignInAgain : widget.onEraseGuestData,
@@ -201,8 +199,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
   }
 }
 
-class _ForgotPinSheet extends StatefulWidget {
-  const _ForgotPinSheet({
+class _ForgotPinPage extends StatefulWidget {
+  const _ForgotPinPage({
     required this.canSignInAgain,
     required this.onConfirm,
   });
@@ -211,10 +209,10 @@ class _ForgotPinSheet extends StatefulWidget {
   final Future<void> Function() onConfirm;
 
   @override
-  State<_ForgotPinSheet> createState() => _ForgotPinSheetState();
+  State<_ForgotPinPage> createState() => _ForgotPinPageState();
 }
 
-class _ForgotPinSheetState extends State<_ForgotPinSheet> {
+class _ForgotPinPageState extends State<_ForgotPinPage> {
   final _confirmCtrl = TextEditingController();
   String? _error;
   bool _isBusy = false;
@@ -248,64 +246,43 @@ class _ForgotPinSheetState extends State<_ForgotPinSheet> {
   @override
   Widget build(BuildContext context) {
     final signIn = widget.canSignInAgain;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          20 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SheetHandle(),
-            const Text(
-              'Lupa PIN?',
-              style: TextStyle(
-                color: SakuColors.ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
-              ),
+    return SakuPage(
+      title: 'Lupa PIN',
+      footer: PillButton(
+        label: signIn ? 'Masuk Ulang' : 'Hapus Catatan Tamu',
+        variant:
+            signIn ? PillButtonVariant.darkSolid : PillButtonVariant.danger,
+        expand: true,
+        isLoading: _isBusy,
+        onPressed: _submit,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            signIn
+                ? 'Masuk ulang ke akunmu, lalu buat PIN baru. Catatanmu tetap tersimpan di akun.'
+                : 'PIN ini dibuat di mode tamu, jadi tidak ada akun untuk memulihkannya. Satu-satunya jalan adalah menghapus semua catatan mode tamu di HP ini, dan catatan itu tidak bisa dikembalikan.',
+            style: const TextStyle(
+              color: SakuColors.inkSecondary,
+              fontSize: 14.5,
+              height: 1.5,
             ),
-            const SizedBox(height: 6),
-            Text(
-              signIn
-                  ? 'Masuk ulang ke akunmu, lalu buat PIN baru. Catatanmu tetap tersimpan di akun.'
-                  : 'PIN ini dibuat di mode tamu, jadi tidak ada akun untuk memulihkannya. Satu-satunya jalan adalah menghapus semua catatan mode tamu di HP ini, dan catatan itu tidak bisa dikembalikan.',
-              style: const TextStyle(
-                color: SakuColors.inkMuted,
-                fontSize: 13,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (!signIn) ...[
-              AppTextField(
-                controller: _confirmCtrl,
-                label: 'Ketik HAPUS untuk konfirmasi',
-                hint: 'HAPUS',
-                prefixIcon: Icons.warning_amber_rounded,
-                errorText: _error,
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-            PillButton(
-              label: signIn ? 'Masuk Ulang' : 'Hapus Catatan Tamu',
-              variant: signIn
-                  ? PillButtonVariant.darkSolid
-                  : PillButtonVariant.danger,
-              expand: true,
-              isLoading: _isBusy,
-              onPressed: _submit,
+          ),
+          if (!signIn) ...[
+            const SizedBox(height: 24),
+            AppTextField(
+              controller: _confirmCtrl,
+              label: 'Ketik HAPUS untuk konfirmasi',
+              hint: 'HAPUS',
+              prefixIcon: Icons.warning_amber_rounded,
+              errorText: _error,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
             ),
           ],
-        ),
+        ],
       ),
     );
   }

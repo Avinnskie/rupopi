@@ -13,6 +13,7 @@ class AllMenusPage extends StatelessWidget {
     required this.onOpenPlanningTab,
     required this.onCobaDulu,
     required this.onSusunUlang,
+    required this.onTargetBaru,
     required this.onPengingat,
     required this.onDompet,
     required this.onRiwayat,
@@ -28,6 +29,7 @@ class AllMenusPage extends StatelessWidget {
   final ValueChanged<PlanningTab> onOpenPlanningTab;
   final VoidCallback onCobaDulu;
   final VoidCallback onSusunUlang;
+  final VoidCallback onTargetBaru;
   final VoidCallback onPengingat;
   final VoidCallback onDompet;
   final VoidCallback onRiwayat;
@@ -44,6 +46,7 @@ class AllMenusPage extends StatelessWidget {
     required ValueChanged<PlanningTab> onOpenPlanningTab,
     required VoidCallback onCobaDulu,
     required VoidCallback onSusunUlang,
+    required VoidCallback onTargetBaru,
     required VoidCallback onPengingat,
     required VoidCallback onDompet,
     required VoidCallback onRiwayat,
@@ -61,6 +64,7 @@ class AllMenusPage extends StatelessWidget {
           onOpenPlanningTab: onOpenPlanningTab,
           onCobaDulu: onCobaDulu,
           onSusunUlang: onSusunUlang,
+          onTargetBaru: onTargetBaru,
           onPengingat: onPengingat,
           onDompet: onDompet,
           onRiwayat: onRiwayat,
@@ -71,44 +75,34 @@ class AllMenusPage extends StatelessWidget {
     );
   }
 
-  void _popThen(BuildContext context, VoidCallback action) {
-    Navigator.of(context).pop();
-    action();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final sections = AllMenusFactory.buildSections(
-      onIsiSaldo: () => _popThen(context, onIsiSaldo),
-      onCatat: () => _popThen(context, onCatat),
-      onTransfer: () => _popThen(context, onTransfer),
-      onPindaiStruk: () => _popThen(context, onPindaiStruk),
-      onCatatSuara: onCatatSuara == null
-          ? null
-          : () => _popThen(context, onCatatSuara!),
-      onTabungan: () =>
-          _popThen(context, () => onOpenPlanningTab(PlanningTab.savings)),
-      onNabung: () =>
-          _popThen(context, () => onOpenPlanningTab(PlanningTab.savings)),
-      onCobaDulu: () => _popThen(context, onCobaDulu),
-      onSusunUlang: () => _popThen(context, onSusunUlang),
-      onTargetBaru: () =>
-          _popThen(context, () => onOpenPlanningTab(PlanningTab.savings)),
-      onSisaAman: () =>
-          _popThen(context, () => onOpenPlanningTab(PlanningTab.savings)),
-      onBudget: () =>
-          _popThen(context, () => onOpenPlanningTab(PlanningTab.budgets)),
-      onTagihan: () =>
-          _popThen(context, () => onOpenPlanningTab(PlanningTab.bills)),
-      onTitipan: () =>
-          _popThen(context, () => onOpenPlanningTab(PlanningTab.entrusted)),
-      onPengingat: () => _popThen(context, onPengingat),
-      onDompet: () => _popThen(context, onDompet),
-      onRiwayat: () => _popThen(context, onRiwayat),
-      onInsight: () => _popThen(context, onInsight),
-      onProfil: () => _popThen(context, onProfil),
-    );
+    // Setiap fitur dibuka di atas menu ini, jadi tombol kembali pulang ke
+    // sini. Pindah tab diurus pemanggilnya, yang menutup menu lebih dulu.
+    void openPlanning(PlanningTab tab) => onOpenPlanningTab(tab);
 
-    return AllMenusTemplate(sections: sections);
+    return AllMenusTemplate(
+      sections: AllMenusFactory.buildSections(
+        onIsiSaldo: onIsiSaldo,
+        onCatat: onCatat,
+        onTransfer: onTransfer,
+        onPindaiStruk: onPindaiStruk,
+        onCatatSuara: onCatatSuara,
+        onTabungan: () => openPlanning(PlanningTab.savings),
+        onNabung: () => openPlanning(PlanningTab.savings),
+        onCobaDulu: onCobaDulu,
+        onSusunUlang: onSusunUlang,
+        onTargetBaru: onTargetBaru,
+        onSisaAman: () => openPlanning(PlanningTab.savings),
+        onBudget: () => openPlanning(PlanningTab.budgets),
+        onTagihan: () => openPlanning(PlanningTab.bills),
+        onTitipan: () => openPlanning(PlanningTab.entrusted),
+        onPengingat: onPengingat,
+        onDompet: onDompet,
+        onRiwayat: onRiwayat,
+        onInsight: onInsight,
+        onProfil: onProfil,
+      ),
+    );
   }
 }

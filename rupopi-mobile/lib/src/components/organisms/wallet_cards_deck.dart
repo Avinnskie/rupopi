@@ -11,8 +11,8 @@ import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
-import 'success_confirmation_overlay.dart';
-import 'transaction_calculator_sheet.dart';
+import 'transaction_calculator_page.dart';
+import 'wallet_pages.dart';
 
 class WalletCardsDeck extends StatefulWidget {
   const WalletCardsDeck({super.key});
@@ -183,7 +183,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                 icon: Icons.add_rounded,
                 variant: PillButtonVariant.darkSolid,
                 compact: true,
-                onPressed: () => _openAddWalletSheet(context),
+                onPressed: () => _addWallet(),
               ),
             ],
           ),
@@ -492,7 +492,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                                       RupiMood.celebrating,
                                       'Siap atur transfer dompet!',
                                     );
-                                    TransactionCalculatorSheet.show(
+                                    TransactionCalculatorPage.open(
                                       context,
                                       initialType: TransactionType.transfer,
                                     );
@@ -750,13 +750,13 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                     'Siap transfer dari ${wallet.name}!',
                     jump: true,
                   );
-                  TransactionCalculatorSheet.show(
+                  TransactionCalculatorPage.open(
                     context,
                     initialType: TransactionType.transfer,
                     initialWalletId: wallet.id,
                   );
                 },
-                onDetailsTap: () => _showWalletHistory(context, wallet, provider),
+                onDetailsTap: () => WalletDetailPage.open(context, wallet),
                 onMascotPoke: (cardMood) {
                   _triggerReaction(
                     RupiMood.wink,
@@ -771,398 +771,10 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
     );
   }
 
-  void _showWalletHistory(
-    BuildContext context,
-    WalletModel wallet,
-    FinanceProvider provider,
-  ) {
-    final txs = provider.transactions
-        .where(
-          (t) => t.walletId == wallet.id || t.destinationWalletId == wallet.id,
-        )
-        .take(15)
-        .toList();
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SheetHandle(),
-                Row(
-                  children: [
-                    Container(
-                      width: 14,
-                      height: 14,
-                      decoration: BoxDecoration(
-                        color: wallet.theme.accentColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        wallet.name,
-                        style: const TextStyle(
-                          color: SakuColors.ink,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      provider.isWalletBalanceHidden(wallet.id)
-                          ? 'Rp ******'
-                          : SakuFormatters.rupiah(wallet.balance),
-                      style: const TextStyle(
-                        color: SakuColors.ink,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: PillButton(
-                        label: 'Atur Saldo',
-                        icon: Icons.edit_rounded,
-                        variant: PillButtonVariant.darkSolid,
-                        compact: true,
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          _openEditBalanceSheet(context, wallet);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: PillButton(
-                        label: 'Isi Saldo',
-                        icon: Icons.add_rounded,
-                        variant: PillButtonVariant.light,
-                        compact: true,
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          TransactionCalculatorSheet.show(
-                            context,
-                            initialType: TransactionType.income,
-                            initialWalletId: wallet.id,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (txs.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Center(
-                      child: Text(
-                        'Belum ada transaksi pada dompet ini.',
-                        style: TextStyle(color: SakuColors.inkMuted),
-                      ),
-                    ),
-                  )
-                else
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 340),
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: txs.length,
-                      itemBuilder: (_, idx) =>
-                          TransactionRow(transaction: txs[idx], wallet: wallet),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _openEditBalanceSheet(BuildContext context, WalletModel wallet) {
-    final ctrl = TextEditingController(
-      text: SakuFormatters.formatPlainNumber(wallet.balance),
-    );
-    String? balanceError;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  14,
-                  20,
-                  20 + MediaQuery.of(ctx).viewInsets.bottom,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SheetHandle(),
-                    Text(
-                      'Atur Saldo ${wallet.name}',
-                      style: const TextStyle(
-                        color: SakuColors.ink,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Sesuaikan saldo saat ini langsung dengan isi dompet/rekening asli Anda.',
-                      style:
-                          TextStyle(color: SakuColors.inkMuted, fontSize: 12.5),
-                    ),
-                    const SizedBox(height: 14),
-                    AppTextField(
-                      controller: ctrl,
-                      label: 'Saldo Saat Ini (Rp)',
-                      hint: '2.500.000',
-                      prefixIcon: Icons.account_balance_wallet_outlined,
-                      isCurrency: true,
-                      allowNegativeCurrency: true,
-                      errorText: balanceError,
-                      onChanged: (_) {
-                        if (balanceError != null) {
-                          setModalState(() => balanceError = null);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    PillButton(
-                      label: 'Simpan Saldo',
-                      variant: PillButtonVariant.darkSolid,
-                      expand: true,
-                      onPressed: () async {
-                        if (ctrl.text.trim().isEmpty) {
-                          setModalState(
-                            () => balanceError = 'Saldo perlu diisi',
-                          );
-                          SakuToast.warning(
-                            ctx,
-                            title: 'Saldo perlu diisi',
-                            subtitle:
-                                'Masukkan nominal saldo saat ini (boleh 0).',
-                          );
-                          return;
-                        }
-                        final parsed = SakuFormatters.parseRupiahInput(
-                          ctrl.text,
-                          allowNegative: true,
-                          fallback: wallet.balance,
-                        );
-                        await context
-                            .read<FinanceProvider>()
-                            .updateWalletBalance(
-                              wallet.id,
-                              parsed,
-                            );
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                        if (context.mounted) {
-                          await SuccessConfirmationOverlay.show(
-                            context,
-                            amount: parsed,
-                            title: 'Saldo Diperbarui',
-                            subtitle: '${wallet.name} siap digunakan',
-                          );
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _openAddWalletSheet(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    final suffixCtrl = TextEditingController();
-    final balanceCtrl = TextEditingController();
-    var selectedType = WalletType.ewallet;
-    var selectedTheme = WalletCardTheme.violet;
-    String? nameError;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  14,
-                  20,
-                  20 + MediaQuery.of(ctx).viewInsets.bottom,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SheetHandle(),
-                      const Text(
-                        'Tambah Dompet Baru',
-                        style: TextStyle(
-                          color: SakuColors.ink,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      SegmentedPill<WalletType>(
-                        selected: selectedType,
-                        onChanged: (v) => setModalState(() => selectedType = v),
-                        items: const [
-                          (value: WalletType.cash, label: 'Tunai'),
-                          (value: WalletType.bank, label: 'Bank'),
-                          (value: WalletType.ewallet, label: 'E-Wallet'),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: nameCtrl,
-                        label: 'Nama Dompet / Rekening',
-                        hint: 'Contoh: Mandiri, OVO, DANA, Dompet Saku',
-                        prefixIcon: Icons.account_balance_wallet_outlined,
-                        errorText: nameError,
-                        onChanged: (_) {
-                          if (nameError != null) {
-                            setModalState(() => nameError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: balanceCtrl,
-                        label: 'Saldo Awal (Rp)',
-                        hint: '1.500.000',
-                        prefixIcon: Icons.payments_outlined,
-                        isCurrency: true,
-                      ),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: suffixCtrl,
-                        label: '4 Digit Terakhir / Label Kartu',
-                        hint: '8821 atau CASH',
-                        prefixIcon: Icons.credit_card_outlined,
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Warna Kartu Digital',
-                        style: TextStyle(
-                          color: SakuColors.inkMuted,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: WalletCardTheme.values.map((t) {
-                          final isSel = t == selectedTheme;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 12),
-                            child: GestureDetector(
-                              onTap: () =>
-                                  setModalState(() => selectedTheme = t),
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(colors: t.gradient),
-                                  shape: BoxShape.circle,
-                                  border: isSel
-                                      ? Border.all(
-                                          color: SakuColors.ink,
-                                          width: 3,
-                                        )
-                                      : null,
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 18),
-                      PillButton(
-                        label: 'Simpan Dompet',
-                        variant: PillButtonVariant.darkSolid,
-                        expand: true,
-                        onPressed: () async {
-                          if (nameCtrl.text.trim().isEmpty) {
-                            setModalState(
-                              () => nameError = 'Nama dompet perlu diisi',
-                            );
-                            SakuToast.warning(
-                              ctx,
-                              title: 'Nama dompet perlu diisi',
-                              subtitle:
-                                  'Masukkan nama dompet atau rekening terlebih dahulu.',
-                            );
-                            return;
-                          }
-                          final bal = SakuFormatters.parseRupiahInput(
-                            balanceCtrl.text,
-                          );
-                          final createdName = nameCtrl.text.trim();
-                          await context.read<FinanceProvider>().addWallet(
-                            name: createdName,
-                            type: selectedType,
-                            accountSuffix: suffixCtrl.text.trim().isEmpty
-                                ? '0001'
-                                : suffixCtrl.text.trim(),
-                            initialBalance: bal,
-                            theme: selectedTheme,
-                          );
-                          if (ctx.mounted) Navigator.of(ctx).pop();
-                          if (mounted) {
-                            _triggerReaction(
-                              RupiMood.celebrating,
-                              'Yeay! $createdName siap dipakai!',
-                            );
-                          }
-                          if (context.mounted) {
-                            SakuToast.show(
-                              context,
-                              title: 'Dompet $createdName Ditambahkan',
-                              subtitle: SakuFormatters.rupiah(bal),
-                            );
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
+  Future<void> _addWallet() async {
+    final name = await WalletFormPage.open(context);
+    if (name == null || !mounted) return;
+    _triggerReaction(RupiMood.celebrating, 'Yeay! $name siap dipakai!');
   }
 }
 

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../../data/budget_model.dart';
-import '../../data/category_catalog.dart';
+
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/rupopi_assets.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
+import 'budget_form_page.dart';
 
 class BudgetPlannerSection extends StatelessWidget {
   const BudgetPlannerSection({super.key});
@@ -57,7 +57,7 @@ class BudgetPlannerSection extends StatelessWidget {
               icon: Icons.tune_rounded,
               variant: PillButtonVariant.darkSolid,
               compact: true,
-              onPressed: () => _openBudgetForm(context),
+              onPressed: () => BudgetFormPage.open(context),
             ),
           ],
         ),
@@ -137,7 +137,7 @@ class BudgetPlannerSection extends StatelessWidget {
                     icon: Icons.add_rounded,
                     variant: PillButtonVariant.darkSolid,
                     compact: true,
-                    onPressed: () => _openBudgetForm(context),
+                    onPressed: () => BudgetFormPage.open(context),
                   ),
                 ],
               ),
@@ -148,201 +148,11 @@ class BudgetPlannerSection extends StatelessWidget {
             (b) => BudgetProgressCard(
               budget: b,
               spent: spendMap[b.categoryId] ?? 0,
-              onEdit: () => _openBudgetForm(context, existing: b),
+              onEdit: () => BudgetFormPage.open(context, existing: b),
               onDelete: () => provider.deleteBudget(b.id),
             ),
           ),
       ],
-    );
-  }
-
-  void _openBudgetForm(BuildContext context, {BudgetModel? existing}) {
-    var selectedCategoryId = existing?.categoryId ?? 'food';
-    final limitCtrl = TextEditingController(
-      text: existing != null
-          ? SakuFormatters.formatPlainNumber(existing.limitAmount)
-          : '',
-    );
-    var threshold = existing?.warningThreshold ?? 0.80;
-    String? limitError;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.lightSheet,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  14,
-                  20,
-                  20 + MediaQuery.of(ctx).viewInsets.bottom,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                    const SheetHandle(),
-                    Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.asset(
-                            RupopiAssets.featBudget,
-                            width: 38,
-                            height: 38,
-                            fit: BoxFit.cover,
-                            filterQuality: FilterQuality.medium,
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Text(
-                            existing == null
-                                ? 'Atur Limit Budget Kategori'
-                                : 'Ubah Limit Budget',
-                            style: const TextStyle(
-                              color: SakuColors.textOnLightPrimary,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: CategoryCatalog.expenseCategories
-                          .where((c) => c.id != 'savings_out')
-                          .map((cat) {
-                        final isSel = cat.id == selectedCategoryId;
-                        return GestureDetector(
-                          onTap: () =>
-                              setModalState(() => selectedCategoryId = cat.id),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSel
-                                  ? SakuColors.textOnLightPrimary
-                                  : SakuColors.lightSoftSurface,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              cat.label,
-                              style: TextStyle(
-                                color: isSel
-                                    ? Colors.white
-                                    : SakuColors.textOnLightPrimary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    AppTextField(
-                      controller: limitCtrl,
-                      label: 'Limit Pengeluaran Bulanan (Rp)',
-                      hint: '1.500.000',
-                      prefixIcon: Icons.shield_outlined,
-                      isCurrency: true,
-                      errorText: limitError,
-                      onChanged: (_) {
-                        if (limitError != null) {
-                          setModalState(() => limitError = null);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Peringatan dini saat terpakai',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: SakuColors.textOnLightMuted,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${(threshold * 100).round()}%',
-                          style: const TextStyle(
-                            color: SakuColors.textOnLightPrimary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Slider(
-                      value: threshold,
-                      min: 0.50,
-                      max: 0.95,
-                      divisions: 9,
-                      activeColor: SakuColors.textOnLightPrimary,
-                      onChanged: (v) => setModalState(() => threshold = v),
-                    ),
-                    const SizedBox(height: 10),
-                    PillButton(
-                      label: 'Simpan Budget',
-                      variant: PillButtonVariant.darkSolid,
-                      expand: true,
-                      onPressed: () async {
-                        final limit =
-                            SakuFormatters.parseRupiahInput(limitCtrl.text);
-                        if (limit <= 0) {
-                          setModalState(
-                            () => limitError = 'Limit pengeluaran perlu diisi',
-                          );
-                          SakuToast.warning(
-                            ctx,
-                            title: 'Limit budget perlu diisi',
-                            subtitle:
-                                'Masukkan nominal batas pengeluaran lebih dari Rp 0.',
-                          );
-                          return;
-                        }
-                        await context.read<FinanceProvider>().upsertBudget(
-                              categoryId: selectedCategoryId,
-                              limitAmount: limit,
-                              warningThreshold: threshold,
-                            );
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                        if (context.mounted) {
-                          final catName =
-                              CategoryCatalog.byId(selectedCategoryId).label;
-                          SakuToast.show(
-                            context,
-                            title: 'Budget $catName Tersimpan',
-                            subtitle: 'Limit ${SakuFormatters.rupiah(limit)}',
-                          );
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }

@@ -7,11 +7,12 @@ import 'package:sakuflow/src/lib/biometric_service.dart';
 import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
 
 import '../atoms/index.dart';
+import '../molecules/index.dart';
 import '../providers/index.dart';
 
 /// Pengaturan kunci yang sudah aktif.
-class AppLockSettingsSheet extends StatefulWidget {
-  const AppLockSettingsSheet({
+class AppLockSettingsPage extends StatefulWidget {
+  const AppLockSettingsPage({
     super.key,
     required this.onChangePin,
     required this.onConfirmTurnOff,
@@ -24,27 +25,23 @@ class AppLockSettingsSheet extends StatefulWidget {
   final Future<bool> Function() onConfirmTurnOff;
   final HomeWidgetSyncService? widgetSync;
 
-  static Future<void> show(
+  static Future<void> open(
     BuildContext context, {
     required Future<bool> Function() onChangePin,
     required Future<bool> Function() onConfirmTurnOff,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      builder: (_) => AppLockSettingsSheet(
-        onChangePin: onChangePin,
-        onConfirmTurnOff: onConfirmTurnOff,
-      ),
-    );
-  }
+  }) => SakuPage.open<void>(
+    context,
+    (_) => AppLockSettingsPage(
+      onChangePin: onChangePin,
+      onConfirmTurnOff: onConfirmTurnOff,
+    ),
+  );
 
   @override
-  State<AppLockSettingsSheet> createState() => _AppLockSettingsSheetState();
+  State<AppLockSettingsPage> createState() => _AppLockSettingsPageState();
 }
 
-class _AppLockSettingsSheetState extends State<AppLockSettingsSheet> {
+class _AppLockSettingsPageState extends State<AppLockSettingsPage> {
   late final HomeWidgetSyncService _widgetSync =
       widget.widgetSync ?? HomeWidgetSyncService.instance;
   bool _hideOnWidget = false;
@@ -63,8 +60,9 @@ class _AppLockSettingsSheetState extends State<AppLockSettingsSheet> {
   }
 
   Future<void> _setBiometric(bool value) async {
-    final result =
-        await context.read<AppLockProvider>().setBiometricEnabled(value);
+    final result = await context.read<AppLockProvider>().setBiometricEnabled(
+      value,
+    );
     if (!mounted) return;
     if (result == BiometricResult.lockedOut ||
         result == BiometricResult.unavailable) {
@@ -113,80 +111,66 @@ class _AppLockSettingsSheetState extends State<AppLockSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     final lock = context.watch<AppLockProvider>();
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SheetHandle(),
-            const Text(
-              'Kunci Aplikasi',
-              style: TextStyle(
-                color: SakuColors.ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
-              ),
+    return SakuPage(
+      title: 'Kunci Aplikasi',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _GroupLabel('Kunci setelah ditinggal'),
+          const SizedBox(height: 8),
+          SegmentedPill<AppLockDelay>(
+            items: [
+              for (final delay in AppLockDelay.values)
+                (value: delay, label: delay.label),
+            ],
+            selected: lock.delay,
+            onChanged: lock.setDelay,
+          ),
+          const SizedBox(height: 18),
+          Container(
+            decoration: BoxDecoration(
+              color: SakuColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: SakuColors.border),
             ),
-            const SizedBox(height: 18),
-            const _GroupLabel('Kunci setelah ditinggal'),
-            const SizedBox(height: 8),
-            SegmentedPill<AppLockDelay>(
-              items: [
-                for (final delay in AppLockDelay.values)
-                  (value: delay, label: delay.label),
-              ],
-              selected: lock.delay,
-              onChanged: lock.setDelay,
-            ),
-            const SizedBox(height: 18),
-            Container(
-              decoration: BoxDecoration(
-                color: SakuColors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: SakuColors.border),
-              ),
-              child: Column(
-                children: [
-                  if (lock.biometricKind.isAvailable) ...[
-                    _SwitchRow(
-                      icon: Icons.fingerprint_rounded,
-                      title: lock.biometricKind.label,
-                      subtitle: 'Buka Rupopi tanpa mengetik PIN',
-                      value: lock.canUseBiometric,
-                      onChanged: _setBiometric,
-                    ),
-                    const _Hairline(),
-                  ],
+            child: Column(
+              children: [
+                if (lock.biometricKind.isAvailable) ...[
                   _SwitchRow(
-                    icon: Icons.widgets_outlined,
-                    title: 'Samarkan saldo di widget',
-                    subtitle: _hideOnWidget
-                        ? 'Angka di layar utama tersembunyi'
-                        : 'Widget masih menampilkan saldomu',
-                    value: _hideOnWidget,
-                    onChanged: _setHideOnWidget,
+                    icon: Icons.fingerprint_rounded,
+                    title: lock.biometricKind.label,
+                    subtitle: 'Buka Rupopi tanpa mengetik PIN',
+                    value: lock.canUseBiometric,
+                    onChanged: _setBiometric,
                   ),
                   const _Hairline(),
-                  _ActionRow(
-                    icon: Icons.pin_outlined,
-                    title: 'Ubah PIN',
-                    onTap: _changePin,
-                  ),
-                  const _Hairline(),
-                  _ActionRow(
-                    icon: Icons.lock_open_rounded,
-                    title: 'Matikan Kunci',
-                    color: SakuColors.danger,
-                    onTap: _turnOff,
-                  ),
                 ],
-              ),
+                _SwitchRow(
+                  icon: Icons.widgets_outlined,
+                  title: 'Samarkan saldo di widget',
+                  subtitle: _hideOnWidget
+                      ? 'Angka di layar utama tersembunyi'
+                      : 'Widget masih menampilkan saldomu',
+                  value: _hideOnWidget,
+                  onChanged: _setHideOnWidget,
+                ),
+                const _Hairline(),
+                _ActionRow(
+                  icon: Icons.pin_outlined,
+                  title: 'Ubah PIN',
+                  onTap: _changePin,
+                ),
+                const _Hairline(),
+                _ActionRow(
+                  icon: Icons.lock_open_rounded,
+                  title: 'Matikan Kunci',
+                  color: SakuColors.danger,
+                  onTap: _turnOff,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -218,11 +202,11 @@ class _Hairline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Divider(
-        height: 1,
-        indent: 48,
-        endIndent: 16,
-        color: SakuColors.border,
-      );
+    height: 1,
+    indent: 48,
+    endIndent: 16,
+    color: SakuColors.border,
+  );
 }
 
 class _SwitchRow extends StatelessWidget {

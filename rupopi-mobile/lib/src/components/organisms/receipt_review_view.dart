@@ -154,10 +154,10 @@ class ReceiptReviewView extends StatelessWidget {
         .firstOrNull;
 
     final heroLabel = isTopUp
-        ? 'NOMINAL TOP UP'
+        ? 'Nominal top up'
         : isIncome
-            ? 'TOTAL MASUK'
-            : 'TOTAL BELANJA';
+            ? 'Total masuk'
+            : 'Total belanja';
     final saveButtonLabel = isTopUp
         ? 'Geser untuk top up'
         : isIncome
@@ -948,7 +948,7 @@ class ReceiptReviewView extends StatelessWidget {
 
                     // Minimalist Single-Row Category Selector (Expense / Income only)
                     if (!isTopUp) ...[
-                      const _MinimalSectionLabel('KATEGORI'),
+                      const _MinimalSectionLabel('Kategori'),
                       const SizedBox(height: 9),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -1010,10 +1010,10 @@ class ReceiptReviewView extends StatelessWidget {
                     // Minimalist Single-Row Primary Wallet Selector
                     _MinimalSectionLabel(
                       isTopUp
-                          ? 'DARI DOMPET'
+                          ? 'Dari dompet'
                           : isIncome
-                              ? 'MASUK KE'
-                              : 'BAYAR DARI',
+                              ? 'Masuk ke'
+                              : 'Bayar dari',
                     ),
                     const SizedBox(height: 9),
                     SingleChildScrollView(
@@ -1437,10 +1437,9 @@ class _MinimalSectionLabel extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(
-          color: SakuColors.inkMuted,
-          fontSize: 11,
+          color: SakuColors.inkSecondary,
+          fontSize: 13,
           fontWeight: FontWeight.w700,
-          letterSpacing: 0.9,
         ),
       ),
     );

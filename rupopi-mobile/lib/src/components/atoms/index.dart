@@ -13,7 +13,6 @@ export 'rupi_rive_mascot.dart';
 export 'saku_logo.dart';
 export 'saku_toast.dart';
 export 'segmented_pill.dart';
-export 'sheet_handle.dart';
 export 'slide_to_confirm_button.dart';
 export 'status_badge.dart';
 export 'user_avatar.dart';

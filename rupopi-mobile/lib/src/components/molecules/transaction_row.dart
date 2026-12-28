@@ -15,12 +15,21 @@ class TransactionRow extends StatelessWidget {
     this.wallet,
     this.onTap,
     this.compact = false,
+    this.showDate = true,
+    this.showPlainType = true,
   });
 
   final TransactionModel transaction;
   final WalletModel? wallet;
   final VoidCallback? onTap;
   final bool compact;
+
+  /// Matikan kalau tanggalnya sudah tertulis di judul kelompok.
+  final bool showDate;
+
+  /// Matikan untuk menyembunyikan "Pengeluaran" dan "Pemasukan", yang sudah
+  /// terbaca dari tanda plus minusnya.
+  final bool showPlainType;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +51,12 @@ class TransactionRow extends StatelessWidget {
                         : isPositive
                             ? 'Pemasukan'
                             : 'Pengeluaran';
+    final isPlainType = typeTag == 'Pengeluaran' || typeTag == 'Pemasukan';
+    final when = compact
+        ? SakuFormatters.compactTimeOrDay(transaction.occurredAt)
+        : showDate
+            ? SakuFormatters.relativeDay(transaction.occurredAt)
+            : SakuFormatters.clock(transaction.occurredAt);
 
     return Material(
       color: Colors.transparent,
@@ -81,14 +96,12 @@ class TransactionRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      compact
-                          ? '${wallet?.name ?? category.label} - ${SakuFormatters.compactTimeOrDay(transaction.occurredAt)}'
-                          : '${wallet?.name ?? category.label} - ${SakuFormatters.relativeDay(transaction.occurredAt)}',
+                      '${wallet?.name ?? category.label}, $when',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: SakuColors.inkMuted,
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -136,7 +149,8 @@ class TransactionRow extends StatelessWidget {
                           ),
                         ),
                       ),
-                    ] else if (!compact) ...[
+                    ] else if (!compact &&
+                        (showPlainType || !isPlainType)) ...[
                       const SizedBox(height: 2),
                       Text(
                         typeTag,

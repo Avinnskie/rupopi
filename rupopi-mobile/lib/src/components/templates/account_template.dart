@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sakuflow/src/data/user_profile_model.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
-import 'package:sakuflow/src/lib/auth_validators.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 
 import '../atoms/index.dart';
 import '../molecules/index.dart';
+import '../organisms/profile_pages.dart';
 
 /// Minimalist, human-friendly Profile & Account screen for Rupopi.
 /// Clean pure-white surface, hairline grouped settings, quiet pull-to-refresh,
@@ -197,7 +197,7 @@ class AccountTemplate extends StatelessWidget {
                 child: BouncyTap(
                   scaleDown: 0.92,
                   onTap: canEditPhoto
-                      ? () => _openProfilePhotoSheet(context)
+                      ? () => _openProfilePhoto(context)
                       : null,
                   child: UserAvatar(
                     displayName: displayName,
@@ -244,7 +244,7 @@ class AccountTemplate extends StatelessWidget {
                   message: 'Edit profil',
                   child: BouncyTap(
                     scaleDown: 0.92,
-                    onTap: () => _openEditProfileSheet(context),
+                    onTap: () => _openEditProfile(context),
                     child: Container(
                       width: 38,
                       height: 38,
@@ -553,7 +553,7 @@ class AccountTemplate extends StatelessWidget {
                   icon: Icons.calendar_today_outlined,
                   title: 'Tanggal Gajian / Kiriman',
                   subtitle: _paydaySummary(),
-                  onTap: () => _openEditProfileSheet(context),
+                  onTap: () => _openEditProfile(context),
                 ),
               ],
             ),
@@ -578,7 +578,10 @@ class AccountTemplate extends StatelessWidget {
                     icon: Icons.lock_outline_rounded,
                     title: 'Ubah Kata Sandi',
                     subtitle: 'Ganti kata sandi masuk akunmu',
-                    onTap: () => _openChangePasswordSheet(context),
+                    onTap: () => SakuPage.open<void>(
+                      context,
+                      (_) => ChangePasswordPage(onSave: onChangePassword),
+                    ),
                   ),
                   const _RowDivider(),
                 ],
@@ -602,7 +605,13 @@ class AccountTemplate extends StatelessWidget {
                   title: 'Hapus Akun',
                   iconColor: SakuColors.danger,
                   titleColor: SakuColors.danger,
-                  onTap: () => _openDeleteAccountSheet(context),
+                  onTap: () => SakuPage.open<void>(
+                    context,
+                    (_) => DeleteAccountPage(
+                      needsPassword: hasPasswordProvider,
+                      onDelete: onDeleteAccount,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -626,429 +635,33 @@ class AccountTemplate extends StatelessWidget {
     );
   }
 
-  void _openProfilePhotoSheet(BuildContext context) {
-    final hasCustomPhoto =
-        localPhotoPath != null && localPhotoPath!.trim().isNotEmpty;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+  void _openProfilePhoto(BuildContext context) {
+    final hasLocalPhoto = localPhotoPath?.trim().isNotEmpty ?? false;
+    SakuPage.open<void>(
+      context,
+      (_) => ProfilePhotoPage(
+        displayName: displayName,
+        localPhotoPath: localPhotoPath,
+        remotePhotoUrl: remotePhotoUrl,
+        onPickFromGallery: onPickPhotoFromGallery,
+        onPickFromCamera: onPickPhotoFromCamera,
+        onRemove: hasLocalPhoto ? onRemovePhoto : null,
       ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SheetHandle(),
-                const SizedBox(height: 6),
-                UserAvatar(
-                  displayName: displayName,
-                  localPhotoPath: localPhotoPath,
-                  remotePhotoUrl: remotePhotoUrl,
-                  size: 72,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Foto Profil',
-                  style: TextStyle(
-                    color: SakuColors.ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Pilih foto terbaikmu untuk tampilan profil & beranda',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: SakuColors.inkMuted,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  decoration: BoxDecoration(
-                    color: SakuColors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: SakuColors.border),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (onPickPhotoFromGallery != null)
-                        _PhotoActionRow(
-                          icon: Icons.photo_library_outlined,
-                          label: 'Pilih dari Galeri',
-                          onTap: () {
-                            Navigator.of(ctx).pop();
-                            onPickPhotoFromGallery!();
-                          },
-                        ),
-                      if (onPickPhotoFromGallery != null &&
-                          onPickPhotoFromCamera != null)
-                        const Divider(
-                          height: 1,
-                          indent: 52,
-                          color: SakuColors.border,
-                        ),
-                      if (onPickPhotoFromCamera != null)
-                        _PhotoActionRow(
-                          icon: Icons.photo_camera_outlined,
-                          label: 'Ambil Foto dengan Kamera',
-                          onTap: () {
-                            Navigator.of(ctx).pop();
-                            onPickPhotoFromCamera!();
-                          },
-                        ),
-                      if (hasCustomPhoto && onRemovePhoto != null) ...[
-                        const Divider(
-                          height: 1,
-                          indent: 52,
-                          color: SakuColors.border,
-                        ),
-                        _PhotoActionRow(
-                          icon: Icons.delete_outline_rounded,
-                          label: 'Hapus Foto Profil',
-                          isDestructive: true,
-                          onTap: () {
-                            Navigator.of(ctx).pop();
-                            onRemovePhoto!();
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
-  void _openEditProfileSheet(BuildContext context) {
-    final nameCtrl = TextEditingController(text: displayName);
-    final incomeCtrl = TextEditingController(
-      text: (profile?.monthlyIncomeTarget ?? 0) > 0
-          ? SakuFormatters.formatPlainNumber(profile!.monthlyIncomeTarget)
-          : '',
-    );
-    var cycleDay = profile?.allowanceCycleDay ?? 1;
-    String? nameError;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+  void _openEditProfile(BuildContext context) {
+    final canChangePhoto =
+        onPickPhotoFromGallery != null || onPickPhotoFromCamera != null;
+    SakuPage.open<void>(
+      context,
+      (_) => EditProfilePage(
+        initialName: displayName,
+        initialIncomeTarget: profile?.monthlyIncomeTarget ?? 0,
+        initialCycleDay: profile?.allowanceCycleDay ?? 1,
+        onSave: onUpdateProfile,
+        onChangePhoto: canChangePhoto ? () => _openProfilePhoto(context) : null,
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  12,
-                  20,
-                  20 + MediaQuery.of(ctx).viewInsets.bottom,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SheetHandle(),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Edit Profil',
-                              style: TextStyle(
-                                color: SakuColors.ink,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                          ),
-                          if (onPickPhotoFromGallery != null ||
-                              onPickPhotoFromCamera != null)
-                            TextButton.icon(
-                              onPressed: () {
-                                Navigator.of(ctx).pop();
-                                _openProfilePhotoSheet(context);
-                              },
-                              icon: const Icon(
-                                Icons.camera_alt_outlined,
-                                size: 16,
-                              ),
-                              label: const Text(
-                                'Ubah Foto',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      AppTextField(
-                        controller: nameCtrl,
-                        label: 'Nama Panggilan',
-                        prefixIcon: Icons.person_outline_rounded,
-                        errorText: nameError,
-                        onChanged: (_) {
-                          if (nameError != null) {
-                            setModalState(() => nameError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: incomeCtrl,
-                        label: 'Target Pemasukan Bulanan (opsional)',
-                        hint: '5.000.000',
-                        prefixIcon: Icons.trending_up_rounded,
-                        isCurrency: true,
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Tanggal gajian / kiriman',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: SakuColors.inkSecondary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            'Tiap tgl $cycleDay',
-                            style: const TextStyle(
-                              color: SakuColors.ink,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                      SliderTheme(
-                        data: SliderTheme.of(ctx).copyWith(
-                          trackHeight: 4,
-                          tickMarkShape: SliderTickMarkShape.noTickMark,
-                          thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 7.5,
-                            elevation: 1,
-                          ),
-                        ),
-                        child: Slider(
-                          value: cycleDay.toDouble(),
-                          min: 1,
-                          max: 28,
-                          activeColor: SakuColors.ink,
-                          inactiveColor: SakuColors.softSurface,
-                          onChanged: (v) {
-                            HapticFeedback.selectionClick();
-                            setModalState(() => cycleDay = v.round());
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      BouncyTap(
-                        scaleDown: 0.97,
-                        onTap: isLoading
-                            ? null
-                            : () async {
-                                if (nameCtrl.text.trim().isEmpty) {
-                                  setModalState(
-                                    () =>
-                                        nameError = 'Nama panggilan perlu diisi',
-                                  );
-                                  SakuToast.warning(
-                                    ctx,
-                                    title: 'Nama panggilan perlu diisi',
-                                    subtitle:
-                                        'Masukkan nama panggilanmu terlebih dahulu.',
-                                  );
-                                  return;
-                                }
-                                final ok = await onUpdateProfile(
-                                  fullName: nameCtrl.text,
-                                  monthlyIncomeTarget:
-                                      SakuFormatters.parseRupiahInput(
-                                    incomeCtrl.text,
-                                  ),
-                                  allowanceCycleDay: cycleDay,
-                                );
-                                if (ok && ctx.mounted) {
-                                  Navigator.of(ctx).pop();
-                                }
-                              },
-                        child: Container(
-                          width: double.infinity,
-                          height: 50,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: SakuColors.ink,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'Simpan',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _openChangePasswordSheet(BuildContext context) {
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    var obscure = true;
-    String? localErr;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  12,
-                  20,
-                  20 + MediaQuery.of(ctx).viewInsets.bottom,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SheetHandle(),
-                      const Text(
-                        'Ubah Kata Sandi',
-                        style: TextStyle(
-                          color: SakuColors.ink,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: currentCtrl,
-                        label: 'Kata Sandi Saat Ini',
-                        prefixIcon: Icons.lock_outline_rounded,
-                        obscureText: obscure,
-                        suffixIcon: IconButton(
-                          onPressed: () =>
-                              setModalState(() => obscure = !obscure),
-                          icon: Icon(
-                            obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 19,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: newCtrl,
-                        label: 'Kata Sandi Baru',
-                        hint: 'Min. 8 karakter (huruf & angka)',
-                        prefixIcon: Icons.lock_reset_rounded,
-                        obscureText: obscure,
-                        onChanged: (_) => setModalState(() => localErr = null),
-                      ),
-                      const SizedBox(height: 8),
-                      PasswordStrengthMeter(password: newCtrl.text),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: confirmCtrl,
-                        label: 'Ulangi Kata Sandi Baru',
-                        prefixIcon: Icons.verified_user_outlined,
-                        obscureText: obscure,
-                        errorText: localErr,
-                        onChanged: (_) => setModalState(() => localErr = null),
-                      ),
-                      const SizedBox(height: 16),
-                      PillButton(
-                        label: 'Perbarui Kata Sandi',
-                        icon: Icons.check_rounded,
-                        variant: PillButtonVariant.darkSolid,
-                        expand: true,
-                        isLoading: isLoading,
-                        onPressed: () async {
-                          final passErr = AuthValidators.validateSignUpPassword(
-                            newCtrl.text,
-                          );
-                          final confErr =
-                              AuthValidators.validateConfirmPassword(
-                            newCtrl.text,
-                            confirmCtrl.text,
-                          );
-                          if (currentCtrl.text.isEmpty ||
-                              passErr != null ||
-                              confErr != null) {
-                            final errMsg = currentCtrl.text.isEmpty
-                                ? 'Masukkan kata sandi saat ini.'
-                                : (passErr ?? confErr)!;
-                            setModalState(() => localErr = errMsg);
-                            SakuToast.warning(
-                              ctx,
-                              title: 'Periksa kata sandi',
-                              subtitle: errMsg,
-                            );
-                            return;
-                          }
-                          final ok = await onChangePassword(
-                            currentPassword: currentCtrl.text,
-                            newPassword: newCtrl.text,
-                            confirmPassword: confirmCtrl.text,
-                          );
-                          if (ok && ctx.mounted) Navigator.of(ctx).pop();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 
@@ -1080,118 +693,6 @@ class AccountTemplate extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  void _openDeleteAccountSheet(BuildContext context) {
-    final confirmTextCtrl = TextEditingController();
-    final passwordCtrl = TextEditingController();
-    String? localErr;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  12,
-                  20,
-                  20 + MediaQuery.of(ctx).viewInsets.bottom,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SheetHandle(),
-                      const Text(
-                        'Hapus Akun',
-                        style: TextStyle(
-                          color: SakuColors.danger,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Semua dompet, transaksi, tabungan, budget, dan tagihan di akun ini akan dihapus permanen dan tidak bisa dikembalikan.',
-                        style: TextStyle(
-                          color: SakuColors.inkMuted,
-                          fontSize: 12.5,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: confirmTextCtrl,
-                        label: 'Ketik HAPUS untuk konfirmasi',
-                        hint: 'HAPUS',
-                        prefixIcon: Icons.warning_amber_rounded,
-                        errorText: localErr,
-                        onChanged: (_) => setModalState(() => localErr = null),
-                      ),
-                      if (hasPasswordProvider) ...[
-                        const SizedBox(height: 12),
-                        AppTextField(
-                          controller: passwordCtrl,
-                          label: 'Kata Sandi Akun',
-                          prefixIcon: Icons.lock_outline_rounded,
-                          obscureText: true,
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      PillButton(
-                        label: 'Hapus Akun Permanen',
-                        icon: Icons.delete_outline_rounded,
-                        variant: PillButtonVariant.danger,
-                        expand: true,
-                        isLoading: isLoading,
-                        onPressed: () async {
-                          if (confirmTextCtrl.text.trim().toUpperCase() !=
-                              'HAPUS') {
-                            const errMsg = 'Ketik kata HAPUS dengan benar.';
-                            setModalState(() => localErr = errMsg);
-                            SakuToast.warning(
-                              ctx,
-                              title: 'Konfirmasi belum sesuai',
-                              subtitle: errMsg,
-                            );
-                            return;
-                          }
-                          if (hasPasswordProvider &&
-                              passwordCtrl.text.isEmpty) {
-                            const errMsg = 'Kata sandi akun perlu diisi.';
-                            setModalState(() => localErr = errMsg);
-                            SakuToast.warning(
-                              ctx,
-                              title: 'Kata sandi perlu diisi',
-                              subtitle:
-                                  'Masukkan kata sandi untuk melanjutkan.',
-                            );
-                            return;
-                          }
-                          final ok = await onDeleteAccount(
-                            currentPassword: passwordCtrl.text,
-                          );
-                          if (ok && ctx.mounted) Navigator.of(ctx).pop();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }
@@ -1362,53 +863,6 @@ class _ProfileRowTile extends StatelessWidget {
               Icons.chevron_right_rounded,
               size: 19,
               color: SakuColors.inkMuted,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PhotoActionRow extends StatelessWidget {
-  const _PhotoActionRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.isDestructive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool isDestructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = isDestructive ? SakuColors.danger : SakuColors.ink;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: fg),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: isDestructive ? SakuColors.danger : SakuColors.inkMuted,
             ),
           ],
         ),

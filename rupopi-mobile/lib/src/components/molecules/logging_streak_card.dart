@@ -22,7 +22,7 @@ class LoggingStreakCard extends StatelessWidget {
   final LoggingStreakSummary streak;
   final VoidCallback? onTap;
 
-  /// Optional override used inside `StreakDetailSheet` so users can interactively
+  /// Optional override used inside `StreakDetailPage` so users can interactively
   /// preview all 4 streak mood states while keeping their real status intact.
   final LoggingStreakStatus? previewStatusOverride;
 

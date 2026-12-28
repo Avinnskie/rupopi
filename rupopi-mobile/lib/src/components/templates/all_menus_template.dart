@@ -3,6 +3,7 @@ import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/rupopi_assets.dart';
 
 import '../atoms/index.dart';
+import '../molecules/index.dart';
 
 class AllMenuItem {
   const AllMenuItem({
@@ -42,90 +43,26 @@ class AllMenusTemplate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: SakuColors.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Minimalist Top App Bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Row(
-                children: [
-                  Tooltip(
-                    message: 'Kembali',
-                    child: Semantics(
-                      button: true,
-                      label: 'Kembali',
-                      child: BouncyTap(
-                        onTap: () => Navigator.of(context).maybePop(),
-                        scaleDown: 0.9,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: SakuColors.surface,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: SakuColors.border),
-                          ),
-                          child: const Icon(
-                            Icons.arrow_back_rounded,
-                            size: 20,
-                            color: SakuColors.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Text(
-                      'Semua Menu',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: SakuColors.ink,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ),
-                ],
+    return SakuPage(
+      title: 'Semua Menu',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, section) in sections.indexed) ...[
+            if (i > 0) const SizedBox(height: 32),
+            Text(
+              section.title,
+              style: const TextStyle(
+                color: SakuColors.ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.25,
               ),
             ),
-
-            // 3 Categorized 4-Column Feature IP Grids
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var s = 0; s < sections.length; s++) ...[
-                      Text(
-                        sections[s].title,
-                        style: const TextStyle(
-                          color: SakuColors.ink,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _MenuGrid4Col(items: sections[s].items),
-                      if (s < sections.length - 1) ...[
-                        const SizedBox(height: 20),
-                        const Divider(height: 1, color: SakuColors.border),
-                        const SizedBox(height: 20),
-                      ],
-                    ],
-                  ],
-                ),
-              ),
-            ),
+            const SizedBox(height: 16),
+            _MenuGrid4Col(items: section.items),
           ],
-        ),
+        ],
       ),
     );
   }

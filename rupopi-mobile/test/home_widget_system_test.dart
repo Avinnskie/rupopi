@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:sakuflow/src/components/organisms/home_widget_settings_sheet.dart';
+import 'package:sakuflow/src/components/organisms/home_widget_settings_page.dart';
 import 'package:sakuflow/src/components/providers/auth_provider.dart';
 import 'package:sakuflow/src/components/providers/finance_provider.dart';
 import 'package:sakuflow/src/data/bill_debt_model.dart';
@@ -207,7 +207,7 @@ void main() {
     );
   });
 
-  group('HomeWidgetSyncService & HomeWidgetSettingsSheet UI', () {
+  group('HomeWidgetSyncService & HomeWidgetSettingsPage UI', () {
     test(
       'syncs all 3 widgets to native bridge, deduplicates unchanged syncs, and streams deep-link clicks',
       () async {
@@ -267,7 +267,7 @@ void main() {
     );
 
     testWidgets(
-      'HomeWidgetSettingsSheet renders all 3 widget previews cleanly at 360x780 with zero overflow',
+      'HomeWidgetSettingsPage renders all 3 widget previews cleanly at 360x780 with zero overflow',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({});
         tester.view.physicalSize = const Size(1080, 2340);
@@ -292,7 +292,7 @@ void main() {
                 body: Builder(
                   builder: (ctx) => Center(
                     child: ElevatedButton(
-                      onPressed: () => HomeWidgetSettingsSheet.show(
+                      onPressed: () => HomeWidgetSettingsPage.open(
                         ctx,
                         syncService: service,
                       ),

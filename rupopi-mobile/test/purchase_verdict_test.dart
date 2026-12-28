@@ -3,8 +3,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/components/molecules/purchase_verdict_card.dart';
-import 'package:sakuflow/src/components/organisms/share_verdict_sheet.dart';
-import 'package:sakuflow/src/components/organisms/try_first_simulator_sheet.dart';
+import 'package:sakuflow/src/components/organisms/share_verdict_page.dart';
+import 'package:sakuflow/src/components/organisms/try_first_simulator_page.dart';
 import 'package:sakuflow/src/components/providers/finance_provider.dart';
 import 'package:sakuflow/src/data/wallet_model.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
@@ -138,12 +138,12 @@ void main() {
             home: Builder(
               builder: (context) => Scaffold(
                 body: TextButton(
-                  onPressed: () => showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => TryFirstSimulatorSheet(
-                      onContinueToScan: () {},
-                      readScreenshot: readScreenshot,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TryFirstSimulatorPage(
+                        onContinueToScan: () {},
+                        readScreenshot: readScreenshot,
+                      ),
                     ),
                   ),
                   child: const Text('Buka'),
@@ -224,7 +224,7 @@ void main() {
       await tester.ensureVisible(find.text('Bagikan kata Rupi'));
       await tester.tap(find.text('Bagikan kata Rupi'));
       await tester.pumpAndSettle();
-      expect(find.byType(ShareVerdictSheet), findsOneWidget);
+      expect(find.byType(ShareVerdictPage), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       final poster = find.byType(PurchaseVerdictPoster);

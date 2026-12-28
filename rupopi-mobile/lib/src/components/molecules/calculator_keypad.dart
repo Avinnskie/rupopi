@@ -2,63 +2,56 @@ import 'package:flutter/material.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/sound_feedback_service.dart';
 
-/// Clean, flat minimalist numeric + inline arithmetic keypad for fast
-/// transaction entry without heavy visual clutter.
+/// Papan angka 4 x 4 dengan tombol hitung di kolom kanan, seperti kalkulator
+/// di HP. Tahan tombol hapus untuk mengosongkan semuanya.
 class CalculatorKeypad extends StatelessWidget {
   const CalculatorKeypad({
     super.key,
     required this.onKeyTap,
     required this.onBackspace,
     required this.onClear,
+    this.keyHeight = 48,
   });
 
   final ValueChanged<String> onKeyTap;
   final VoidCallback onBackspace;
   final VoidCallback onClear;
+  final double keyHeight;
 
-  static const _operators = ['+', '−', '×', '÷'];
+  static const _backspace = '⌫';
+  static const _operators = {'+', '−', '×', '÷'};
   static const _rows = [
-    ['1', '2', '3'],
-    ['4', '5', '6'],
-    ['7', '8', '9'],
-    ['000', '0', '⌫'],
+    ['1', '2', '3', '÷'],
+    ['4', '5', '6', '×'],
+    ['7', '8', '9', '−'],
+    ['000', '0', _backspace, '+'],
   ];
 
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: _operators.map((op) {
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3.5),
-                child: _KeyButton(
-                  label: op,
-                  isOperator: true,
-                  onTap: () => onKeyTap(op),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 6),
         for (final row in _rows)
           Row(
-            children: row.map((key) {
-              final isBack = key == '⌫';
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(3.5),
-                  child: _KeyButton(
-                    label: key,
-                    isBackspace: isBack,
-                    onTap: isBack ? onBackspace : () => onKeyTap(key),
-                    onLongPress: isBack ? onClear : null,
+            children: [
+              for (final key in row)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: _KeyButton(
+                      label: key,
+                      height: keyHeight,
+                      isOperator: _operators.contains(key),
+                      isBackspace: key == _backspace,
+                      onTap: key == _backspace
+                          ? onBackspace
+                          : () => onKeyTap(key),
+                      onLongPress: key == _backspace ? onClear : null,
+                    ),
                   ),
                 ),
-              );
-            }).toList(),
+            ],
           ),
       ],
     );
@@ -68,6 +61,7 @@ class CalculatorKeypad extends StatelessWidget {
 class _KeyButton extends StatelessWidget {
   const _KeyButton({
     required this.label,
+    required this.height,
     required this.onTap,
     this.onLongPress,
     this.isOperator = false,
@@ -75,6 +69,7 @@ class _KeyButton extends StatelessWidget {
   });
 
   final String label;
+  final double height;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final bool isOperator;
@@ -82,7 +77,7 @@ class _KeyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(isOperator ? 12 : 14);
+    final radius = BorderRadius.circular(16);
     return Material(
       color: isOperator ? SakuColors.softSurface : SakuColors.subtleSurface,
       borderRadius: radius,
@@ -94,7 +89,7 @@ class _KeyButton extends StatelessWidget {
         onLongPress: onLongPress,
         borderRadius: radius,
         child: Container(
-          height: isOperator ? 34 : 46,
+          height: height,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: radius,
@@ -110,12 +105,13 @@ class _KeyButton extends StatelessWidget {
                   Icons.backspace_outlined,
                   size: 19,
                   color: SakuColors.inkSecondary,
+                  semanticLabel: 'Hapus satu angka',
                 )
               : Text(
                   label,
                   style: TextStyle(
                     color: isOperator ? SakuColors.inkSecondary : SakuColors.ink,
-                    fontSize: isOperator ? 17 : 19.5,
+                    fontSize: 20,
                     fontWeight: isOperator ? FontWeight.w700 : FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),

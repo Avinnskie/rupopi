@@ -156,7 +156,7 @@ class HomeTemplate extends StatelessWidget {
                   onDismissCheckIn: onDismissCheckIn,
                   onAdoptCheckIn: onAdoptCheckIn,
                 ),
-                TransactionsSheet(
+                TransactionsSection(
                   transactions: transactions,
                   walletsById: walletsById,
                   onDeleteTransaction: onDeleteTransaction,

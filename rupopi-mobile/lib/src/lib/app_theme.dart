@@ -83,7 +83,19 @@ class SakuTheme {
   SakuTheme._();
 
   static ThemeData buildTheme() {
-    final baseTextTheme = GoogleFonts.plusJakartaSansTextTheme();
+    // Jarak huruf bawaan Material terlalu renggang untuk Plus Jakarta Sans.
+    TextStyle? tight(TextStyle? style) => style?.copyWith(letterSpacing: 0);
+    final jakarta = GoogleFonts.plusJakartaSansTextTheme();
+    final baseTextTheme = jakarta.copyWith(
+      titleMedium: tight(jakarta.titleMedium),
+      titleSmall: tight(jakarta.titleSmall),
+      bodyLarge: tight(jakarta.bodyLarge),
+      bodyMedium: tight(jakarta.bodyMedium),
+      bodySmall: tight(jakarta.bodySmall),
+      labelLarge: tight(jakarta.labelLarge),
+      labelMedium: tight(jakarta.labelMedium),
+      labelSmall: tight(jakarta.labelSmall),
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -184,6 +196,19 @@ class SakuTheme {
         ),
       ),
       dividerColor: SakuColors.border,
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? SakuColors.ink
+              : SakuColors.surface,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? SakuColors.rupi
+              : const Color(0xFFDDD6DF),
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: SakuColors.ink,
         contentTextStyle: baseTextTheme.bodyMedium?.copyWith(

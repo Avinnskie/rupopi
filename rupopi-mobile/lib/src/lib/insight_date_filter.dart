@@ -123,6 +123,56 @@ class InsightDateFilter {
     return DateTime(now.year, now.month, 1);
   }
 
+  bool get isMonth =>
+      preset == InsightPeriodPreset.thisMonth ||
+      preset == InsightPeriodPreset.specificMonth;
+
+  /// Jumlah hari dalam rentang ini. Nol untuk "Semua Waktu".
+  int get lengthInDays => startDate == null || endDate == null
+      ? 0
+      : daysBetween(startDate!, endDate!) + 1;
+
+  static int daysBetween(DateTime from, DateTime to) =>
+      DateTime.utc(to.year, to.month, to.day)
+          .difference(DateTime.utc(from.year, from.month, from.day))
+          .inDays;
+
+  /// Periode sebelum ([steps] negatif) atau sesudahnya. Bulan bergeser per
+  /// bulan, rentang lain bergeser sepanjang rentangnya. "Semua Waktu" tidak
+  /// punya tetangga.
+  InsightDateFilter? shifted(int steps, [DateTime? now]) {
+    final start = startDate;
+    final end = endDate;
+    if (start == null || end == null || steps == 0) return null;
+    if (isMonth) {
+      final month = DateTime(start.year, start.month + steps);
+      return InsightDateFilter.forMonth(month.year, month.month, now);
+    }
+    final offset = lengthInDays * steps;
+    return InsightDateFilter.customRange(
+      DateTime(start.year, start.month, start.day + offset),
+      DateTime(end.year, end.month, end.day + offset),
+    );
+  }
+
+  /// Periode berikutnya masih punya hari yang sudah lewat.
+  bool canMoveForward([DateTime? now]) {
+    final end = endDate;
+    if (end == null) return false;
+    final ref = now ?? DateTime.now();
+    return end.isBefore(DateTime(ref.year, ref.month, ref.day));
+  }
+
+  /// Nama periode yang tampil di halaman Insight.
+  String get title => switch (preset) {
+        InsightPeriodPreset.thisMonth ||
+        InsightPeriodPreset.specificMonth =>
+          SakuFormatters.monthLongLabel(monthAnchor ?? DateTime.now()),
+        InsightPeriodPreset.customRange =>
+          '${SakuFormatters.dayMonth(startDate!)} - ${SakuFormatters.dayMonth(endDate!)}',
+        _ => periodHeading,
+      };
+
   /// Compact label displayed inside the top-right Insight filter chip.
   String get chipLabel {
     switch (preset) {

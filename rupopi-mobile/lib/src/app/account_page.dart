@@ -3,9 +3,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../components/atoms/index.dart';
-import '../components/organisms/app_lock_settings_sheet.dart';
-import '../components/organisms/home_widget_settings_sheet.dart';
-import '../components/organisms/notification_center_sheet.dart';
+import '../components/organisms/app_lock_settings_page.dart';
+import '../components/organisms/home_widget_settings_page.dart';
+import '../components/organisms/notification_center_page.dart';
 import '../components/providers/index.dart';
 import '../components/templates/index.dart';
 import 'app_lock_pin_page.dart';
@@ -49,11 +49,11 @@ class AccountPage extends StatelessWidget {
       errorMessage: auth.errorMessage,
       infoMessage: auth.infoMessage,
       notificationSummary: notifications.settingsSummary,
-      onOpenNotifications: () => NotificationCenterSheet.show(
+      onOpenNotifications: () => NotificationCenterPage.open(
         context,
         initialTab: NotificationCenterTab.settings,
       ),
-      onOpenWidgets: () => HomeWidgetSettingsSheet.show(context),
+      onOpenWidgets: () => HomeWidgetSettingsPage.open(context),
       appLockSummary: appLock.summary,
       onOpenAppLock: () => _openAppLock(context, appLock),
       onOpenOnboarding: () => OnboardingPage.open(context),
@@ -108,6 +108,8 @@ class AccountPage extends StatelessWidget {
               subtitle: 'Tanggal rutin tiap tanggal $allowanceCycleDay',
             );
           }
+        } else if (context.mounted) {
+          _showFailure(context, auth);
         }
         return ok;
       },
@@ -135,12 +137,15 @@ class AccountPage extends StatelessWidget {
         required String currentPassword,
         required String newPassword,
         required String confirmPassword,
-      }) =>
-          auth.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-        confirmPassword: confirmPassword,
-      ),
+      }) async {
+        final ok = await auth.changePassword(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+          confirmPassword: confirmPassword,
+        );
+        if (!ok && context.mounted) _showFailure(context, auth);
+        return ok;
+      },
       onLinkGoogle: () async {
         await auth.linkGoogleAccount();
       },
@@ -156,8 +161,12 @@ class AccountPage extends StatelessWidget {
           currentPassword: currentPassword,
           onDeleteCloudData: finance.deleteAllCloudDataForCurrentUser,
         );
-        if (ok && context.mounted) {
-          Navigator.of(context).popUntil((route) => route.isFirst);
+        if (context.mounted) {
+          if (ok) {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          } else {
+            _showFailure(context, auth);
+          }
         }
         return ok;
       },
@@ -178,9 +187,19 @@ class AccountPage extends StatelessWidget {
     );
   }
 
+  /// Isian akun dibuka di halaman sendiri, jadi pesan gagalnya harus muncul di
+  /// atasnya dan tidak hanya di halaman Profil.
+  static void _showFailure(BuildContext context, AuthProvider auth) {
+    SakuToast.warning(
+      context,
+      title: 'Belum berhasil',
+      subtitle: auth.errorMessage ?? 'Coba lagi sebentar lagi.',
+    );
+  }
+
   Future<void> _openAppLock(BuildContext context, AppLockProvider lock) async {
     if (lock.isEnabled) {
-      await AppLockSettingsSheet.show(
+      await AppLockSettingsPage.open(
         context,
         onChangePin: () => AppLockPinPage.change(context),
         onConfirmTurnOff: () => AppLockPinPage.verify(

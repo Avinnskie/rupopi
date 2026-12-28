@@ -96,11 +96,11 @@ class _PlanningPageState extends State<PlanningPage> {
         PlanningTab.entrusted: finance.entrustedAlertCount,
       },
       onPickAllowanceDate: () => _pickAllowanceDate(finance),
-      onTryFirstTap: () => TryFirstSimulatorSheet.show(
+      onTryFirstTap: () => TryFirstSimulatorPage.open(
         context,
         onContinueToScan: widget.onNavigateToScanner,
       ),
-      onReplanTap: () => ReplanRecoverySheet.show(context),
+      onReplanTap: () => ReplanRecoveryPage.open(context),
       onScanPlannedPurchase: (item) {
         finance.setScannerDraft(
           ScannerPrefillDraft(

@@ -1,6 +1,5 @@
 export 'account_template.dart';
 export 'all_menus_template.dart';
-export 'analytics_template.dart';
 export 'auth_template.dart';
 export 'home_template.dart';
 export 'insight_template.dart';

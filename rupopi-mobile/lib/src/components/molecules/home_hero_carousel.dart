@@ -9,7 +9,7 @@ import '../../data/budget_model.dart';
 import '../../data/savings_goal_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
-import 'wallet_picker_sheet.dart';
+import 'wallet_picker_page.dart';
 
 /// Swipeable hero container on Beranda combining 4 live cards:
 /// 1. Total Saldo Semua Dompet (with wallet filter, hide toggle & Titipan split)
@@ -259,7 +259,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => WalletPickerSheet.show(
+                onTap: () => WalletPickerPage.open(
                   context,
                   title: 'Tampilkan Saldo',
                   wallets: widget.wallets,

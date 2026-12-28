@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
+import 'package:sakuflow/src/lib/rupopi_assets.dart';
 
 import '../../data/notification_model.dart';
 import '../atoms/index.dart';
+import '../molecules/index.dart';
 import '../providers/notification_provider.dart';
 
 enum NotificationCenterTab { inbox, settings }
@@ -16,8 +18,8 @@ enum NotificationCenterTab { inbox, settings }
 ///    upcoming/overdue bills, savings deadlines, weekly check-in, custom alerts)
 /// 2. Granular notification settings (master switch, daily reminder time,
 ///    automatic category toggles, custom user reminders, and instant test push).
-class NotificationCenterSheet extends StatefulWidget {
-  const NotificationCenterSheet({
+class NotificationCenterPage extends StatefulWidget {
+  const NotificationCenterPage({
     super.key,
     this.initialTab = NotificationCenterTab.inbox,
     this.onAction,
@@ -26,38 +28,20 @@ class NotificationCenterSheet extends StatefulWidget {
   final NotificationCenterTab initialTab;
   final ValueChanged<RupopiNotificationAction>? onAction;
 
-  static Future<void> show(
+  static Future<void> open(
     BuildContext context, {
     NotificationCenterTab initialTab = NotificationCenterTab.inbox,
     ValueChanged<RupopiNotificationAction>? onAction,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => NotificationCenterSheet(
-        initialTab: initialTab,
-        onAction: onAction,
-      ),
-    );
-  }
+  }) => SakuPage.open<void>(
+    context,
+    (_) => NotificationCenterPage(initialTab: initialTab, onAction: onAction),
+  );
 
   @override
-  State<NotificationCenterSheet> createState() =>
-      _NotificationCenterSheetState();
+  State<NotificationCenterPage> createState() => _NotificationCenterPageState();
 }
 
-class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
-  static const List<(int, int)> _quickReminderHours = [
-    (19, 0),
-    (20, 0),
-    (21, 0),
-    (22, 0),
-  ];
-
+class _NotificationCenterPageState extends State<NotificationCenterPage> {
   late NotificationCenterTab _tab;
   bool _sendingTest = false;
 
@@ -81,211 +65,44 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
     widget.onAction?.call(item.action);
   }
 
-  Future<void> _openDailyTimePicker(
-    BuildContext context,
-    NotificationProvider provider,
-  ) async {
-    final prefs = provider.preferences;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SheetHandle(),
-              const Text(
-                'Jam Pengingat Harian',
-                style: TextStyle(
-                  color: SakuColors.ink,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Hanya dikirim bila kamu belum mencatat transaksi hari itu.',
-                style: TextStyle(
-                  color: SakuColors.inkMuted,
-                  fontSize: 12.5,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _quickReminderHours.map((slot) {
-                  final (h, m) = slot;
-                  final label =
-                      '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-                  final selected =
-                      prefs.dailyReminderHour == h &&
-                      prefs.dailyReminderMinute == m;
-                  return BouncyTap(
-                    scaleDown: 0.94,
-                    onTap: () async {
-                      await provider.updatePreferences(
-                        prefs.copyWith(
-                          dailyReminderHour: h,
-                          dailyReminderMinute: m,
-                        ),
-                      );
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected ? SakuColors.ink : SakuColors.softSurface,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: selected ? Colors.white : SakuColors.ink,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              PillButton(
-                label: 'Pilih Jam Lain',
-                variant: PillButtonVariant.light,
-                expand: true,
-                onPressed: () async {
-                  Navigator.of(ctx).pop();
-                  final picked = await showTimePicker(
-                    context: context,
-                    initialTime: TimeOfDay(
-                      hour: prefs.dailyReminderHour,
-                      minute: prefs.dailyReminderMinute,
-                    ),
-                  );
-                  if (picked == null || !mounted) return;
-                  await provider.updatePreferences(
-                    prefs.copyWith(
-                      dailyReminderHour: picked.hour,
-                      dailyReminderMinute: picked.minute,
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
+  Future<void> _createCustomReminder(NotificationProvider provider) async {
+    final title = await SakuPage.open<String>(
+      context,
+      (_) => _CustomReminderPage(provider: provider),
     );
-  }
-
-  Future<void> _openCreateCustomReminderSheet(
-    BuildContext context,
-    NotificationProvider provider,
-  ) async {
-    final createdTitle = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => _CreateCustomReminderSheet(provider: provider),
-    );
-    if (createdTitle != null && mounted) {
-      SakuToast.show(
-        context,
-        title: 'Pengingat dijadwalkan',
-        subtitle: createdTitle,
-      );
-    }
+    if (title == null || !mounted) return;
+    SakuToast.show(context, title: 'Pengingat dijadwalkan', subtitle: title);
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<NotificationProvider>();
-    final items = provider.items;
     final unread = provider.unreadCount;
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.84;
+    final isInbox = _tab == NotificationCenterTab.inbox;
 
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SheetHandle(),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Notifikasi',
-                      style: TextStyle(
-                        color: SakuColors.ink,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.45,
-                      ),
-                    ),
-                  ),
-                  if (_tab == NotificationCenterTab.inbox && unread > 0)
-                    TextButton(
-                      onPressed: provider.markAllAsRead,
-                      style: TextButton.styleFrom(
-                        foregroundColor: SakuColors.inkSecondary,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        minimumSize: const Size(0, 34),
-                      ),
-                      child: const Text(
-                        'Tandai dibaca',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              SegmentedPill<NotificationCenterTab>(
-                selected: _tab,
-                onChanged: (next) => setState(() => _tab = next),
-                items: const [
-                  (value: NotificationCenterTab.inbox, label: 'Notifikasi'),
-                  (value: NotificationCenterTab.settings, label: 'Pengingat'),
-                ],
-                badges: {
-                  if (unread > 0) NotificationCenterTab.inbox: unread,
-                },
-              ),
-              const SizedBox(height: 14),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: _tab == NotificationCenterTab.inbox
-                      ? _buildInboxTab(context, provider, items)
-                      : _buildSettingsTab(context, provider),
-                ),
-              ),
-            ],
-          ),
+    return SakuPage(
+      title: 'Notifikasi',
+      trailing: isInbox && unread > 0
+          ? HeaderTextButton(
+              label: 'Tandai dibaca',
+              onTap: provider.markAllAsRead,
+            )
+          : null,
+      header: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+        child: SegmentedPill<NotificationCenterTab>(
+          selected: _tab,
+          onChanged: (next) => setState(() => _tab = next),
+          items: const [
+            (value: NotificationCenterTab.inbox, label: 'Notifikasi'),
+            (value: NotificationCenterTab.settings, label: 'Pengingat'),
+          ],
+          badges: {if (unread > 0) NotificationCenterTab.inbox: unread},
         ),
       ),
+      child: isInbox
+          ? _buildInboxTab(context, provider, provider.items)
+          : _buildSettingsTab(context, provider),
     );
   }
 
@@ -346,8 +163,8 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                       !prefs.enabled || !prefs.dailyNoLogReminder
                           ? 'Pengingat harian sedang dimatikan'
                           : provider.hasLoggedToday
-                              ? 'Pengingat berikutnya besok pukul ${prefs.formattedDailyTime}'
-                              : 'Pengingat otomatis pukul ${prefs.formattedDailyTime}',
+                          ? 'Pengingat berikutnya besok pukul ${prefs.formattedDailyTime}'
+                          : 'Pengingat otomatis pukul ${prefs.formattedDailyTime}',
                       style: const TextStyle(
                         color: SakuColors.inkMuted,
                         fontSize: 11.5,
@@ -517,12 +334,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
         const SizedBox(height: 16),
 
         const Text(
-          'PENGINGAT OTOMATIS',
+          'Pengingat otomatis',
           style: TextStyle(
-            color: SakuColors.inkMuted,
-            fontSize: 11,
+            color: SakuColors.inkSecondary,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
           ),
         ),
         const SizedBox(height: 8),
@@ -547,7 +363,10 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                     trailingChip: prefs.dailyNoLogReminder
                         ? BouncyTap(
                             scaleDown: 0.94,
-                            onTap: () => _openDailyTimePicker(context, provider),
+                            onTap: () => SakuPage.open<void>(
+                              context,
+                              (_) => const _DailyReminderTimePage(),
+                            ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -572,7 +391,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                       prefs.copyWith(dailyNoLogReminder: v),
                     ),
                   ),
-                  const Divider(height: 1, indent: 16, color: SakuColors.border),
+                  const Divider(
+                    height: 1,
+                    indent: 16,
+                    color: SakuColors.border,
+                  ),
                   _ReminderToggleRow(
                     title: 'Jatuh Tempo Tagihan',
                     subtitle: 'Pengingat H-1 dan saat hari jatuh tempo',
@@ -581,7 +404,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                       prefs.copyWith(billReminders: v),
                     ),
                   ),
-                  const Divider(height: 1, indent: 16, color: SakuColors.border),
+                  const Divider(
+                    height: 1,
+                    indent: 16,
+                    color: SakuColors.border,
+                  ),
                   _ReminderToggleRow(
                     title: 'Peringatan Budget',
                     subtitle: 'Beri tahu saat budget mencapai 80% dan 100%',
@@ -590,7 +417,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                       prefs.copyWith(budgetAlerts: v),
                     ),
                   ),
-                  const Divider(height: 1, indent: 16, color: SakuColors.border),
+                  const Divider(
+                    height: 1,
+                    indent: 16,
+                    color: SakuColors.border,
+                  ),
                   _ReminderToggleRow(
                     title: 'Check-in Mingguan',
                     subtitle: 'Ringkasan belanja tiap Minggu pukul 19:00',
@@ -599,7 +430,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                       prefs.copyWith(weeklyCheckIn: v),
                     ),
                   ),
-                  const Divider(height: 1, indent: 16, color: SakuColors.border),
+                  const Divider(
+                    height: 1,
+                    indent: 16,
+                    color: SakuColors.border,
+                  ),
                   _ReminderToggleRow(
                     title: 'Gajian & Tabungan',
                     subtitle: 'Ingatkan sisihkan dana saat tanggal gajian',
@@ -620,18 +455,17 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
           children: [
             const Expanded(
               child: Text(
-                'PENGINGAT LAINNYA',
+                'Pengingat lainnya',
                 style: TextStyle(
-                  color: SakuColors.inkMuted,
-                  fontSize: 11,
+                  color: SakuColors.inkSecondary,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
                 ),
               ),
             ),
             BouncyTap(
               scaleDown: 0.94,
-              onTap: () => _openCreateCustomReminderSheet(context, provider),
+              onTap: () => _createCustomReminder(provider),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -691,10 +525,8 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                     ),
                   _CustomReminderRow(
                     reminder: customReminders[i],
-                    onToggle: (v) => provider.toggleCustomReminder(
-                      customReminders[i].id,
-                      v,
-                    ),
+                    onToggle: (v) =>
+                        provider.toggleCustomReminder(customReminders[i].id, v),
                     onDelete: () =>
                         provider.deleteCustomReminder(customReminders[i].id),
                   ),
@@ -884,9 +716,7 @@ class _PermissionActionBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: SakuColors.pastelLemon.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: SakuColors.warning.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: SakuColors.warning.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
@@ -1077,23 +907,148 @@ class _CustomReminderRow extends StatelessWidget {
   }
 }
 
-class _CreateCustomReminderSheet extends StatefulWidget {
-  const _CreateCustomReminderSheet({required this.provider});
+/// Mengatur jam pengingat harian. Dipilih langsung tersimpan.
+class _DailyReminderTimePage extends StatelessWidget {
+  const _DailyReminderTimePage();
+
+  static const _quickHours = [19, 20, 21, 22];
+
+  Future<void> _save(BuildContext context, int hour, int minute) async {
+    final provider = context.read<NotificationProvider>();
+    await provider.updatePreferences(
+      provider.preferences.copyWith(
+        dailyReminderHour: hour,
+        dailyReminderMinute: minute,
+      ),
+    );
+    if (context.mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _pickOther(BuildContext context) async {
+    final prefs = context.read<NotificationProvider>().preferences;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: prefs.dailyReminderHour,
+        minute: prefs.dailyReminderMinute,
+      ),
+    );
+    if (picked != null && context.mounted) {
+      await _save(context, picked.hour, picked.minute);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<NotificationProvider>().preferences;
+    final isCustom =
+        prefs.dailyReminderMinute != 0 ||
+        !_quickHours.contains(prefs.dailyReminderHour);
+
+    return SakuPage(
+      title: 'Jam Pengingat Harian',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Hanya dikirim bila kamu belum mencatat transaksi hari itu.',
+            style: TextStyle(
+              color: SakuColors.inkMuted,
+              fontSize: 14,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 20),
+          FormGroup(
+            indent: 16,
+            children: [
+              for (final hour in _quickHours)
+                _TimeRow(
+                  label: '$hour:00',
+                  selected: !isCustom && prefs.dailyReminderHour == hour,
+                  onTap: () => _save(context, hour, 0),
+                ),
+              _TimeRow(
+                label: 'Pilih Jam Lain',
+                value: isCustom ? prefs.formattedDailyTime : null,
+                selected: isCustom,
+                onTap: () => _pickOther(context),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimeRow extends StatelessWidget {
+  const _TimeRow({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.value,
+  });
+
+  final String label;
+  final String? value;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: SakuColors.ink,
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (value != null) ...[
+              Text(
+                value!,
+                style: const TextStyle(
+                  color: SakuColors.inkMuted,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            RadioMark(selected: selected),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Membuat pengingat sendiri. Mengembalikan judul dan jamnya setelah tersimpan.
+class _CustomReminderPage extends StatefulWidget {
+  const _CustomReminderPage({required this.provider});
 
   final NotificationProvider provider;
 
   @override
-  State<_CreateCustomReminderSheet> createState() =>
-      _CreateCustomReminderSheetState();
+  State<_CustomReminderPage> createState() => _CustomReminderPageState();
 }
 
-class _CreateCustomReminderSheetState
-    extends State<_CreateCustomReminderSheet> {
-  final TextEditingController _titleCtrl = TextEditingController();
-  final TextEditingController _noteCtrl = TextEditingController();
-  DateTime _selectedDate = DateTime.now().add(const Duration(hours: 2));
+class _CustomReminderPageState extends State<_CustomReminderPage> {
+  final _titleCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+  DateTime _scheduledAt = DateTime.now().add(const Duration(hours: 2));
   bool _repeatDaily = false;
-  String? _formError;
+  String? _titleError;
+  String? _timeError;
 
   @override
   void dispose() {
@@ -1102,223 +1057,152 @@ class _CreateCustomReminderSheetState
     super.dispose();
   }
 
+  String get _timeLabel =>
+      '${_scheduledAt.hour.toString().padLeft(2, '0')}:'
+      '${_scheduledAt.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _scheduledAt.isBefore(now) ? now : _scheduledAt,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _timeError = null;
+      _scheduledAt = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+        _scheduledAt.hour,
+        _scheduledAt.minute,
+      );
+    });
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_scheduledAt),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _timeError = null;
+      _scheduledAt = DateTime(
+        _scheduledAt.year,
+        _scheduledAt.month,
+        _scheduledAt.day,
+        picked.hour,
+        picked.minute,
+      );
+    });
+  }
+
+  Future<void> _submit() async {
+    final title = _titleCtrl.text.trim();
+    if (title.isEmpty) {
+      setState(
+        () => _titleError = 'Judul pengingat perlu diisi terlebih dahulu.',
+      );
+      SakuToast.warning(
+        context,
+        title: 'Judul pengingat perlu diisi',
+        subtitle: 'Tulis hal yang ingin diingatkan Rupopi.',
+      );
+      return;
+    }
+    if (!_repeatDaily && !_scheduledAt.isAfter(DateTime.now())) {
+      setState(() => _timeError = 'Pilih waktu yang belum lewat.');
+      SakuToast.warning(
+        context,
+        title: 'Waktu pengingat sudah lewat',
+        subtitle: 'Pilih jam minimal 1 menit ke depan.',
+      );
+      return;
+    }
+    await widget.provider.addCustomReminder(
+      title: title,
+      note: _noteCtrl.text.trim(),
+      scheduledAt: _scheduledAt,
+      repeatDaily: _repeatDaily,
+    );
+    if (mounted) Navigator.of(context).pop('$title ($_timeLabel)');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hh = _selectedDate.hour.toString().padLeft(2, '0');
-    final mm = _selectedDate.minute.toString().padLeft(2, '0');
-    final dateLabel = _repeatDaily
-        ? 'Setiap hari, $hh:$mm'
-        : '${SakuFormatters.shortDate(_selectedDate)}, $hh:$mm';
-
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          10,
-          20,
-          20 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SakuPage(
+      title: 'Pengingat Baru',
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FormValidationBanner(message: _timeError),
+          PillButton(
+            label: 'Simpan Pengingat',
+            expand: true,
+            onPressed: _submit,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Center(
+            child: PageIntro(
+              assetPath: RupopiAssets.featPengingat,
+              title: 'Mau diingatkan apa?',
+              subtitle: 'Arisan, transfer bulanan, atau sekadar cek saldo.',
+            ),
+          ),
+          const SizedBox(height: 26),
+          FormGroup(
             children: [
-              const SheetHandle(),
-              const Text(
-                'Pengingat Baru',
-                style: TextStyle(
-                  color: SakuColors.ink,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.35,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Buat pengingat keuangan apa pun seperti arisan, transfer bulanan, atau cek saldo.',
-                style: TextStyle(
-                  color: SakuColors.inkMuted,
-                  fontSize: 12.5,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 16),
-              AppTextField(
-                controller: _titleCtrl,
+              FormTextRow(
+                icon: Icons.title_rounded,
                 label: 'Judul Pengingat',
-                hint: 'Contoh: Bayar uang kas / Cek tagihan',
+                hint: 'Bayar uang kas',
+                controller: _titleCtrl,
+                errorText: _titleError,
+                onChanged: () => setState(() => _titleError = null),
               ),
-              const SizedBox(height: 12),
-              AppTextField(
+              FormTextRow(
+                icon: Icons.notes_rounded,
+                label: 'Catatan',
+                hint: 'Opsional',
                 controller: _noteCtrl,
-                label: 'Catatan (opsional)',
-                hint: 'Contoh: Transfer Rp 150rb ke bendahara',
-              ),
-              const SizedBox(height: 14),
-              Container(
-                decoration: BoxDecoration(
-                  color: SakuColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: SakuColors.border),
-                ),
-                child: Column(
-                  children: [
-                    InkWell(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(16),
-                      ),
-                      onTap: () async {
-                        if (!_repeatDaily) {
-                          final d = await showDatePicker(
-                            context: context,
-                            initialDate: _selectedDate,
-                            firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(
-                              const Duration(days: 365),
-                            ),
-                          );
-                          if (d != null && mounted) {
-                            setState(() {
-                              _selectedDate = DateTime(
-                                d.year,
-                                d.month,
-                                d.day,
-                                _selectedDate.hour,
-                                _selectedDate.minute,
-                              );
-                            });
-                          }
-                        }
-                        if (!context.mounted) return;
-                        final t = await showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay(
-                            hour: _selectedDate.hour,
-                            minute: _selectedDate.minute,
-                          ),
-                        );
-                        if (t != null && mounted) {
-                          setState(() {
-                            _selectedDate = DateTime(
-                              _selectedDate.year,
-                              _selectedDate.month,
-                              _selectedDate.day,
-                              t.hour,
-                              t.minute,
-                            );
-                          });
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 13,
-                        ),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Waktu Pengingat',
-                                style: TextStyle(
-                                  color: SakuColors.ink,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              dateLabel,
-                              style: const TextStyle(
-                                color: SakuColors.inkSecondary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: SakuColors.inkMuted,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1, color: SakuColors.border),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Ulangi setiap hari',
-                              style: TextStyle(
-                                color: SakuColors.ink,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Switch.adaptive(
-                            value: _repeatDaily,
-                            activeThumbColor: SakuColors.ink,
-                            activeTrackColor: SakuColors.lime,
-                            onChanged: (v) => setState(() => _repeatDaily = v),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              FormValidationBanner(message: _formError),
-              PillButton(
-                label: 'Simpan Pengingat',
-                variant: PillButtonVariant.darkSolid,
-                expand: true,
-                onPressed: () async {
-                  final title = _titleCtrl.text.trim();
-                  if (title.isEmpty) {
-                    setState(
-                      () => _formError =
-                          'Judul pengingat perlu diisi terlebih dahulu.',
-                    );
-                    SakuToast.warning(
-                      context,
-                      title: 'Judul pengingat perlu diisi',
-                      subtitle: 'Tulis hal yang ingin diingatkan Rupopi.',
-                    );
-                    return;
-                  }
-                  final target = _selectedDate;
-                  if (!_repeatDaily && !target.isAfter(DateTime.now())) {
-                    setState(
-                      () => _formError =
-                          'Pilih waktu pengingat yang masih di depan waktu sekarang.',
-                    );
-                    SakuToast.warning(
-                      context,
-                      title: 'Waktu pengingat sudah lewat',
-                      subtitle: 'Pilih jam minimal 1 menit ke depan.',
-                    );
-                    return;
-                  }
-                  await widget.provider.addCustomReminder(
-                    title: title,
-                    note: _noteCtrl.text.trim(),
-                    scheduledAt: target,
-                    repeatDaily: _repeatDaily,
-                  );
-                  if (!context.mounted) return;
-                  final hh = target.hour.toString().padLeft(2, '0');
-                  final mm = target.minute.toString().padLeft(2, '0');
-                  Navigator.of(context).pop('$title ($hh:$mm)');
-                },
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 14),
+          FormGroup(
+            children: [
+              if (!_repeatDaily)
+                FormValueRow(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Tanggal',
+                  value: SakuFormatters.shortDate(_scheduledAt),
+                  onTap: _pickDate,
+                ),
+              FormValueRow(
+                icon: Icons.schedule_rounded,
+                label: 'Jam',
+                value: _timeLabel,
+                onTap: _pickTime,
+              ),
+              FormSwitchRow(
+                icon: Icons.autorenew_rounded,
+                title: 'Ulangi setiap hari',
+                value: _repeatDaily,
+                onChanged: (value) => setState(() {
+                  _repeatDaily = value;
+                  _timeError = null;
+                }),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

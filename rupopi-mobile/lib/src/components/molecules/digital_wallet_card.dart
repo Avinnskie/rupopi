@@ -420,54 +420,59 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
                           // Bottom-left tactile actions (generous clearance for peeking Rupi)
                           Padding(
                             padding: const EdgeInsets.only(right: 112),
-                            child: Row(
-                              children: [
-                                _CardCircleAction(
-                                  icon: Icons.ac_unit_rounded,
-                                  tooltip: wallet.isFrozen
-                                      ? 'Aktifkan kembali'
-                                      : 'Bekukan dompet',
-                                  isActiveTint: wallet.isFrozen,
-                                  onTap: () {
-                                    HapticFeedback.lightImpact();
-                                    widget.onToggleFreeze();
-                                  },
-                                ),
-                                const SizedBox(width: 7),
-                                _CardCircleAction(
-                                  icon: Icons.swap_horiz_rounded,
-                                  tooltip: 'Transfer antar dompet',
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    widget.onTransferTap();
-                                  },
-                                ),
-                                const SizedBox(width: 7),
-                                _CardCircleAction(
-                                  icon: Icons.history_rounded,
-                                  tooltip: 'Riwayat & atur saldo',
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    widget.onDetailsTap();
-                                  },
-                                ),
-                                const SizedBox(width: 4),
-                                SizedBox(
-                                  height: 32,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Switch.adaptive(
-                                      value: wallet.isActive,
-                                      onChanged: (v) {
-                                        HapticFeedback.selectionClick();
-                                        widget.onToggleActive(v);
-                                      },
-                                      activeTrackColor: SakuColors.ink,
-                                      activeThumbColor: SakuColors.lime,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _CardCircleAction(
+                                    icon: Icons.ac_unit_rounded,
+                                    tooltip: wallet.isFrozen
+                                        ? 'Aktifkan kembali'
+                                        : 'Bekukan dompet',
+                                    isActiveTint: wallet.isFrozen,
+                                    onTap: () {
+                                      HapticFeedback.lightImpact();
+                                      widget.onToggleFreeze();
+                                    },
+                                  ),
+                                  const SizedBox(width: 7),
+                                  _CardCircleAction(
+                                    icon: Icons.swap_horiz_rounded,
+                                    tooltip: 'Transfer antar dompet',
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      widget.onTransferTap();
+                                    },
+                                  ),
+                                  const SizedBox(width: 7),
+                                  _CardCircleAction(
+                                    icon: Icons.history_rounded,
+                                    tooltip: 'Riwayat & atur saldo',
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      widget.onDetailsTap();
+                                    },
+                                  ),
+                                  const SizedBox(width: 4),
+                                  SizedBox(
+                                    height: 32,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Switch.adaptive(
+                                        value: wallet.isActive,
+                                        onChanged: (v) {
+                                          HapticFeedback.selectionClick();
+                                          widget.onToggleActive(v);
+                                        },
+                                        activeTrackColor: SakuColors.ink,
+                                        activeThumbColor: SakuColors.lime,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ],

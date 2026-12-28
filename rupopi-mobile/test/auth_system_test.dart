@@ -169,14 +169,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('Email wajib diisi.'), findsOneWidget);
 
-      // Open Forgot Password sheet
+      // Open Forgot Password page
       await tester.tap(find.text('Lupa Kata Sandi?'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
       expect(find.text('Reset Kata Sandi'), findsOneWidget);
       Navigator.of(tester.element(find.text('Reset Kata Sandi'))).pop();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
 
       // Switch to Daftar Baru and verify PasswordStrengthMeter appears
       await tester.tap(find.text('Daftar Baru'));
@@ -276,10 +276,11 @@ void main() {
       await tester.tap(find.text('Lainnya'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('Pilih Tanggal Rutin'), findsOneWidget);
       await tester.tap(find.text('20'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
       expect(find.text('Siklus tiap tgl 20'), findsOneWidget);
 
       await tester.tap(find.text('Mulai Pakai Rupopi'));
@@ -352,7 +353,7 @@ void main() {
       expect(find.textContaining('Sinkron'), findsNothing);
       expect(find.textContaining('Cloud'), findsNothing);
       expect(find.textContaining('Firestore'), findsNothing);
-      // Tap UserAvatar -> opens Foto Profil picker sheet & triggers gallery callback
+      // Tap UserAvatar -> opens the Foto Profil page & triggers gallery callback
       expect(find.byType(UserAvatar), findsOneWidget);
       await tester.tap(find.byTooltip('Ubah foto profil'));
       await tester.pumpAndSettle();

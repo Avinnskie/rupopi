@@ -56,8 +56,8 @@ class _AppLockLifecycleState extends State<AppLockLifecycle>
   @override
   Future<bool> didPopRoute() async {
     if (!_lock.isLocked || _auth.shouldShowAuthGate) return false;
-    final closedSheet = await _LockLayerState.active?.closeSheet();
-    if (closedSheet != true) await SystemNavigator.pop();
+    final closedPage = await _LockLayerState.active?.closeTopPage();
+    if (closedPage != true) await SystemNavigator.pop();
     return true;
   }
 
@@ -131,13 +131,13 @@ class _LockLayerState extends State<_LockLayer> {
     super.dispose();
   }
 
-  /// `true` kalau ada lembar yang ditutup.
-  Future<bool> closeSheet() async =>
+  /// `true` kalau ada halaman yang ditutup.
+  Future<bool> closeTopPage() async =>
       await _navigatorKey.currentState?.maybePop() ?? false;
 
   @override
   Widget build(BuildContext context) {
-    // Navigator sendiri, supaya lembar "Lupa PIN" muncul di atas kunci dan
+    // Navigator sendiri, supaya halaman "Lupa PIN" muncul di atas kunci dan
     // bukan di balik layar kunci.
     return HeroControllerScope.none(
       child: Navigator(

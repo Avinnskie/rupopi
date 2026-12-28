@@ -101,10 +101,30 @@ class SakuFormatters {
     return '$prefix${_compactId.format(absVal)}';
   }
 
+  /// Angka sumbu grafik, misalnya "1,5jt" atau "500rb".
+  static String axisRupiah(double amount) {
+    final value = amount.abs();
+    final (scaled, unit) = switch (value) {
+      >= 1000000000 => (value / 1000000000, 'M'),
+      >= 1000000 => (value / 1000000, 'jt'),
+      >= 1000 => (value / 1000, 'rb'),
+      _ => (value, ''),
+    };
+    final text = scaled
+        .toStringAsFixed(2)
+        .replaceFirst(RegExp(r'\.?0+$'), '')
+        .replaceFirst('.', ',');
+    return '${amount < 0 ? '-' : ''}$text$unit';
+  }
+
   static String shortDate(DateTime date) {
     final month = _monthsShort[(date.month - 1).clamp(0, 11)];
     return '${date.day} $month ${date.year}';
   }
+
+  static String clock(DateTime date) =>
+      '${date.hour.toString().padLeft(2, '0')}:'
+      '${date.minute.toString().padLeft(2, '0')}';
 
   static String relativeDay(DateTime date) {
     final now = DateTime.now();
@@ -142,6 +162,17 @@ class SakuFormatters {
   static String monthLabel(DateTime date) {
     return '${_monthsShort[(date.month - 1).clamp(0, 11)]} ${date.year}';
   }
+
+  static String monthLongName(int month) =>
+      _monthsLong[(month - 1).clamp(0, 11)];
+
+  /// Nama bulan lengkap, misalnya "Desember 2026".
+  static String monthLongLabel(DateTime date) =>
+      '${monthLongName(date.month)} ${date.year}';
+
+  /// Tanggal tanpa tahun, misalnya "14 Des".
+  static String dayMonth(DateTime date) =>
+      '${date.day} ${monthShortName(date.month)}';
 
   static String monthShortName(int month) {
     return _monthsShort[(month - 1).clamp(0, 11)];

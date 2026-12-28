@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../components/atoms/index.dart';
 import '../components/providers/index.dart';
 import '../components/templates/index.dart';
 
@@ -49,7 +50,17 @@ class AuthPage extends StatelessWidget {
           await finance.initialize();
         }
       },
-      onSendPasswordReset: (email) => auth.sendPasswordResetEmail(email),
+      onSendPasswordReset: (email) async {
+        final sent = await auth.sendPasswordResetEmail(email);
+        if (!sent && context.mounted) {
+          SakuToast.warning(
+            context,
+            title: 'Tautan belum terkirim',
+            subtitle: auth.errorMessage ?? 'Coba lagi sebentar lagi.',
+          );
+        }
+        return sent;
+      },
       onContinueAsGuest: () {
         auth.continueAsGuest();
         finance.initialize();

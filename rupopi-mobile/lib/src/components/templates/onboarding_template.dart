@@ -8,6 +8,7 @@ import 'package:sakuflow/src/lib/rupopi_assets.dart';
 
 import '../atoms/index.dart';
 import '../molecules/index.dart';
+import '../organisms/profile_pages.dart';
 
 /// Pure-white, ultra-clean 3-step interactive Rupopi onboarding inspired by
 /// Family Wallet's playful floating-character welcome choreography:
@@ -813,97 +814,14 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
     );
   }
 
-  void _openCustomDayPickerSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SheetHandle(),
-                const Text(
-                  'Pilih Tanggal Rutin',
-                  style: TextStyle(
-                    color: SakuColors.ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Sesuaikan dengan tanggal gajian atau kirimanmu setiap bulan.',
-                  style: TextStyle(
-                    color: SakuColors.inkMuted,
-                    fontSize: 12.5,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 7,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: 1.05,
-                  ),
-                  itemCount: 31,
-                  itemBuilder: (_, idx) {
-                    final day = idx + 1;
-                    final selected = day == _cycleDay;
-                    return BouncyTap(
-                      scaleDown: 0.9,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() {
-                          _cycleDay = day;
-                          _setupTouched = true;
-                        });
-                        _mascotCtrl.jump();
-                        Navigator.of(ctx).pop();
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 140),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? SakuColors.ink
-                              : SakuColors.softSurface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: selected
-                              ? null
-                              : Border.all(
-                                  color: SakuColors.border,
-                                  width: 0.8,
-                                ),
-                        ),
-                        child: Text(
-                          '$day',
-                          style: TextStyle(
-                            color: selected ? Colors.white : SakuColors.ink,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  Future<void> _pickCustomDay() async {
+    final day = await MonthDayPage.open(context, selected: _cycleDay);
+    if (day == null || !mounted) return;
+    setState(() {
+      _cycleDay = day;
+      _setupTouched = true;
+    });
+    _mascotCtrl.jump();
   }
 
   /// Step 2: Refined pure-white Rhythm Setup ("Atur Ritme Keuanganmu") with a
@@ -1457,7 +1375,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate>
                       }),
                       BouncyTap(
                         scaleDown: 0.94,
-                        onTap: _openCustomDayPickerSheet,
+                        onTap: _pickCustomDay,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
                           padding: const EdgeInsets.symmetric(

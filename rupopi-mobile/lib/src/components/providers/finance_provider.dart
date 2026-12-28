@@ -5,24 +5,6 @@ import 'package:uuid/uuid.dart';
 import '../../data/index.dart';
 import 'package:sakuflow/src/lib/index.dart';
 
-class MonthlyCashflowPoint {
-  const MonthlyCashflowPoint({
-    required this.year,
-    required this.month,
-    required this.label,
-    required this.income,
-    required this.expense,
-  });
-
-  final int year;
-  final int month;
-  final String label;
-  final double income;
-  final double expense;
-
-  double get net => income - expense;
-}
-
 class FinanceAlert {
   const FinanceAlert({
     required this.id,
@@ -239,33 +221,6 @@ class FinanceProvider extends ChangeNotifier {
   List<BudgetModel> get currentMonthBudgets {
     final key = currentMonthKey;
     return _budgets.where((b) => b.monthKey == key).toList();
-  }
-
-  List<MonthlyCashflowPoint> get cashflowLastMonths {
-    final now = DateTime.now();
-    final points = <MonthlyCashflowPoint>[];
-    for (var offset = 3; offset >= 0; offset--) {
-      final date = DateTime(now.year, now.month - offset, 1);
-      double income = 0;
-      double expense = 0;
-      for (final tx in _transactions) {
-        if (tx.isEntrusted) continue;
-        if (tx.occurredAt.year == date.year && tx.occurredAt.month == date.month) {
-          if (tx.type == TransactionType.income) income += tx.amount;
-          if (tx.isNetOutflow) expense += tx.amount;
-        }
-      }
-      points.add(
-        MonthlyCashflowPoint(
-          year: date.year,
-          month: date.month,
-          label: SakuFormatters.monthShortName(date.month),
-          income: income,
-          expense: expense,
-        ),
-      );
-    }
-    return points;
   }
 
   double get totalUnpaidBills => _billsDebts

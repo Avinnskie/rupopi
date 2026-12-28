@@ -15,32 +15,24 @@ import '../providers/index.dart';
 /// preview all 4 Rupopi home screen widgets (both 2x2 and 4x2 wide), toggle
 /// privacy and light/dark card previews, force-refresh data, or pin widgets
 /// directly on Android.
-class HomeWidgetSettingsSheet extends StatefulWidget {
-  const HomeWidgetSettingsSheet({super.key, this.syncService});
+class HomeWidgetSettingsPage extends StatefulWidget {
+  const HomeWidgetSettingsPage({super.key, this.syncService});
 
   final HomeWidgetSyncService? syncService;
 
-  static Future<void> show(
+  static Future<void> open(
     BuildContext context, {
     HomeWidgetSyncService? syncService,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => HomeWidgetSettingsSheet(syncService: syncService),
-    );
-  }
+  }) => SakuPage.open<void>(
+    context,
+    (_) => HomeWidgetSettingsPage(syncService: syncService),
+  );
 
   @override
-  State<HomeWidgetSettingsSheet> createState() =>
-      _HomeWidgetSettingsSheetState();
+  State<HomeWidgetSettingsPage> createState() => _HomeWidgetSettingsPageState();
 }
 
-class _HomeWidgetSettingsSheetState extends State<HomeWidgetSettingsSheet> {
+class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
   HomeWidgetSyncService get _service =>
       widget.syncService ?? HomeWidgetSyncService.instance;
 
@@ -83,11 +75,7 @@ class _HomeWidgetSettingsSheetState extends State<HomeWidgetSettingsSheet> {
   Future<void> _syncNow(FinanceProvider finance, String userName) async {
     setState(() => _syncing = true);
     try {
-      await _service.syncFromFinance(
-        finance,
-        userName: userName,
-        force: true,
-      );
+      await _service.syncFromFinance(finance, userName: userName, force: true);
       if (!mounted) return;
       SakuToast.show(
         context,
@@ -116,244 +104,191 @@ class _HomeWidgetSettingsSheetState extends State<HomeWidgetSettingsSheet> {
       currentMonthBudgets: finance.currentMonthBudgets,
       spendByCategory: finance.currentMonthSpendByCategory,
     );
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.88;
 
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SheetHandle(),
-              const Text(
-                'Widget Homescreen',
-                style: TextStyle(
-                  color: SakuColors.ink,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.45,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Tersedia ukuran 2x2 dan 4x2 panjang. Sentuh Rupi, ikon mata, tema, atau panah target langsung di widget untuk interaksi cepat.',
-                style: TextStyle(
-                  color: SakuColors.inkMuted,
-                  fontSize: 12.5,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              Flexible(
-                child: SingleChildScrollView(
+    return SakuPage(
+      title: 'Widget Homescreen',
+      footer: PillButton(
+        label: 'Perbarui Widget Sekarang',
+        expand: true,
+        isLoading: _syncing,
+        onPressed: () => _syncNow(finance, auth.displayName),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Tersedia ukuran 2x2 dan 4x2 panjang. Sentuh Rupi, ikon mata, tema, atau panah target langsung di widget untuk interaksi cepat.',
+            style: TextStyle(
+              color: SakuColors.inkMuted,
+              fontSize: 14,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 18),
+          // Privacy Toggle Card
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+            decoration: BoxDecoration(
+              color: SakuColors.subtleSurface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: SakuColors.border),
+            ),
+            child: Row(
+              children: [
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Privacy Toggle Card
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-                        decoration: BoxDecoration(
-                          color: SakuColors.subtleSurface,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: SakuColors.border),
-                        ),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Sembunyikan Saldo di Widget',
-                                    style: TextStyle(
-                                      color: SakuColors.ink,
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Jaga privasi nominal di layar utama HP',
-                                    style: TextStyle(
-                                      color: SakuColors.inkMuted,
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Switch.adaptive(
-                              value: _hideBalance,
-                              activeThumbColor: SakuColors.ink,
-                              activeTrackColor: SakuColors.lime,
-                              onChanged: (v) => _toggleHideBalance(
-                                v,
-                                finance,
-                                auth.displayName,
-                              ),
-                            ),
-                          ],
+                      Text(
+                        'Sembunyikan Saldo di Widget',
+                        style: TextStyle(
+                          color: SakuColors.ink,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 14),
-
-                      // Interactive mood preview selector for Streak widgets
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _MoodPreviewChip(
-                              label: 'Mood Asli',
-                              selected: _previewMoodOverride == null,
-                              onTap: () =>
-                                  setState(() => _previewMoodOverride = null),
-                            ),
-                            const SizedBox(width: 6),
-                            _MoodPreviewChip(
-                              label: 'Aktif',
-                              selected:
-                                  _previewMoodOverride ==
-                                  LoggingStreakStatus.onFire,
-                              onTap: () => setState(
-                                () => _previewMoodOverride =
-                                    LoggingStreakStatus.onFire,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _MoodPreviewChip(
-                              label: 'Rawan',
-                              selected:
-                                  _previewMoodOverride ==
-                                  LoggingStreakStatus.atRisk,
-                              onTap: () => setState(
-                                () => _previewMoodOverride =
-                                    LoggingStreakStatus.atRisk,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _MoodPreviewChip(
-                              label: 'Mulai',
-                              selected:
-                                  _previewMoodOverride ==
-                                  LoggingStreakStatus.freshStart,
-                              onTap: () => setState(
-                                () => _previewMoodOverride =
-                                    LoggingStreakStatus.freshStart,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _MoodPreviewChip(
-                              label: 'Kangen',
-                              selected:
-                                  _previewMoodOverride ==
-                                  LoggingStreakStatus.broken,
-                              onTap: () => setState(
-                                () => _previewMoodOverride =
-                                    LoggingStreakStatus.broken,
-                              ),
-                            ),
-                          ],
+                      SizedBox(height: 2),
+                      Text(
+                        'Jaga privasi nominal di layar utama HP',
+                        style: TextStyle(
+                          color: SakuColors.inkMuted,
+                          fontSize: 11.5,
                         ),
                       ),
-                      const SizedBox(height: 14),
-
-                      // Preview 1: Streak & Rupi Panjang (4x2)
-                      _WidgetPreviewHeader(
-                        title: 'Streak & Rupi Panjang (4x2)',
-                        canPin: _canPinAndroid,
-                        onPin: () => _service.requestPinAndroidWidget(
-                          HomeWidgetSnapshot.streakWideWidgetAndroidName,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      LoggingStreakCard(
-                        streak: finance.loggingStreak,
-                        previewStatusOverride: _previewMoodOverride,
-                        interactiveMascot: true,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Preview 2: Streak & Rupi (2x2)
-                      _WidgetPreviewHeader(
-                        title: 'Streak & Rupi (2x2)',
-                        canPin: _canPinAndroid,
-                        onPin: () => _service.requestPinAndroidWidget(
-                          HomeWidgetSnapshot.streakWidgetAndroidName,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      _StreakCompactPreviewCard(
-                        snapshot: snapshot,
-                        statusOverride: _previewMoodOverride,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Preview 3: Saldo & Pintasan Cepat (4x2)
-                      _WidgetPreviewHeader(
-                        title: 'Saldo & Pintasan Cepat (4x2)',
-                        canPin: _canPinAndroid,
-                        onPin: () => _service.requestPinAndroidWidget(
-                          HomeWidgetSnapshot.quickSummaryWidgetAndroidName,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      _QuickSummaryWidgetPreviewCard(
-                        snapshot: snapshot,
-                        isDark: _previewDark,
-                        onTogglePrivacy: () => _toggleHideBalance(
-                          !_hideBalance,
-                          finance,
-                          auth.displayName,
-                        ),
-                        onToggleTheme: () =>
-                            setState(() => _previewDark = !_previewDark),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Preview 4: Tabungan & Tagihan + Budget (4x2)
-                      _WidgetPreviewHeader(
-                        title: 'Tabungan & Tagihan (4x2)',
-                        canPin: _canPinAndroid,
-                        onPin: () => _service.requestPinAndroidWidget(
-                          HomeWidgetSnapshot.goalsBillsWidgetAndroidName,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      _GoalsBillsWidgetPreviewCard(
-                        snapshot: snapshot,
-                        isDark: _previewDark,
-                        goalIndex: _previewGoalIndex,
-                        onCycleGoal: snapshot.savingsGoals.length > 1
-                            ? () => setState(
-                                () => _previewGoalIndex =
-                                    (_previewGoalIndex + 1) %
-                                    snapshot.savingsGoals.length,
-                              )
-                            : null,
-                        onToggleTheme: () =>
-                            setState(() => _previewDark = !_previewDark),
-                      ),
-                      const SizedBox(height: 18),
-
-                      PillButton(
-                        label: 'Perbarui Widget Sekarang',
-                        variant: PillButtonVariant.darkSolid,
-                        expand: true,
-                        isLoading: _syncing,
-                        onPressed: () => _syncNow(finance, auth.displayName),
-                      ),
-                      const SizedBox(height: 4),
                     ],
                   ),
                 ),
-              ),
-            ],
+                Switch.adaptive(
+                  value: _hideBalance,
+                  activeThumbColor: SakuColors.ink,
+                  activeTrackColor: SakuColors.lime,
+                  onChanged: (v) =>
+                      _toggleHideBalance(v, finance, auth.displayName),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(height: 14),
+
+          // Interactive mood preview selector for Streak widgets
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _MoodPreviewChip(
+                  label: 'Mood Asli',
+                  selected: _previewMoodOverride == null,
+                  onTap: () => setState(() => _previewMoodOverride = null),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Aktif',
+                  selected: _previewMoodOverride == LoggingStreakStatus.onFire,
+                  onTap: () => setState(
+                    () => _previewMoodOverride = LoggingStreakStatus.onFire,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Rawan',
+                  selected: _previewMoodOverride == LoggingStreakStatus.atRisk,
+                  onTap: () => setState(
+                    () => _previewMoodOverride = LoggingStreakStatus.atRisk,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Mulai',
+                  selected:
+                      _previewMoodOverride == LoggingStreakStatus.freshStart,
+                  onTap: () => setState(
+                    () => _previewMoodOverride = LoggingStreakStatus.freshStart,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Kangen',
+                  selected: _previewMoodOverride == LoggingStreakStatus.broken,
+                  onTap: () => setState(
+                    () => _previewMoodOverride = LoggingStreakStatus.broken,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Preview 1: Streak & Rupi Panjang (4x2)
+          _WidgetPreviewHeader(
+            title: 'Streak & Rupi Panjang (4x2)',
+            canPin: _canPinAndroid,
+            onPin: () => _service.requestPinAndroidWidget(
+              HomeWidgetSnapshot.streakWideWidgetAndroidName,
+            ),
+          ),
+          const SizedBox(height: 8),
+          LoggingStreakCard(
+            streak: finance.loggingStreak,
+            previewStatusOverride: _previewMoodOverride,
+            interactiveMascot: true,
+          ),
+          const SizedBox(height: 16),
+
+          // Preview 2: Streak & Rupi (2x2)
+          _WidgetPreviewHeader(
+            title: 'Streak & Rupi (2x2)',
+            canPin: _canPinAndroid,
+            onPin: () => _service.requestPinAndroidWidget(
+              HomeWidgetSnapshot.streakWidgetAndroidName,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _StreakCompactPreviewCard(
+            snapshot: snapshot,
+            statusOverride: _previewMoodOverride,
+          ),
+          const SizedBox(height: 16),
+
+          // Preview 3: Saldo & Pintasan Cepat (4x2)
+          _WidgetPreviewHeader(
+            title: 'Saldo & Pintasan Cepat (4x2)',
+            canPin: _canPinAndroid,
+            onPin: () => _service.requestPinAndroidWidget(
+              HomeWidgetSnapshot.quickSummaryWidgetAndroidName,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _QuickSummaryWidgetPreviewCard(
+            snapshot: snapshot,
+            isDark: _previewDark,
+            onTogglePrivacy: () =>
+                _toggleHideBalance(!_hideBalance, finance, auth.displayName),
+            onToggleTheme: () => setState(() => _previewDark = !_previewDark),
+          ),
+          const SizedBox(height: 16),
+
+          // Preview 4: Tabungan & Tagihan + Budget (4x2)
+          _WidgetPreviewHeader(
+            title: 'Tabungan & Tagihan (4x2)',
+            canPin: _canPinAndroid,
+            onPin: () => _service.requestPinAndroidWidget(
+              HomeWidgetSnapshot.goalsBillsWidgetAndroidName,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _GoalsBillsWidgetPreviewCard(
+            snapshot: snapshot,
+            isDark: _previewDark,
+            goalIndex: _previewGoalIndex,
+            onCycleGoal: snapshot.savingsGoals.length > 1
+                ? () => setState(
+                    () => _previewGoalIndex =
+                        (_previewGoalIndex + 1) % snapshot.savingsGoals.length,
+                  )
+                : null,
+            onToggleTheme: () => setState(() => _previewDark = !_previewDark),
+          ),
+        ],
       ),
     );
   }
@@ -649,13 +584,13 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
     final badgeText = snapshot.hideBalance
         ? 'Saldo disembunyikan'
         : snapshot.voucherSavingsText.isNotEmpty
-            ? snapshot.voucherSavingsText
-            : snapshot.safeToSpendText;
+        ? snapshot.voucherSavingsText
+        : snapshot.safeToSpendText;
     final badgeIcon = snapshot.hideBalance
         ? Icons.lock_rounded
         : snapshot.voucherSavingsText.isNotEmpty
-            ? Icons.auto_awesome_rounded
-            : Icons.verified_user_outlined;
+        ? Icons.auto_awesome_rounded
+        : Icons.verified_user_outlined;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
@@ -666,8 +601,9 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
         border: Border.all(color: border),
         boxShadow: [
           BoxShadow(
-            color: (isDark ? Colors.black : const Color(0xFF8A5A00))
-                .withValues(alpha: isDark ? 0.28 : 0.07),
+            color: (isDark ? Colors.black : const Color(0xFF8A5A00)).withValues(
+              alpha: isDark ? 0.28 : 0.07,
+            ),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -708,14 +644,8 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
                     center: const Alignment(0.84, 0.92),
                     radius: 0.95,
                     colors: isDark
-                        ? const [
-                            Color(0x2AFFC546),
-                            Color(0x001D1721),
-                          ]
-                        : const [
-                            Color(0x99FFEBC2),
-                            Color(0x00FFFFFF),
-                          ],
+                        ? const [Color(0x2AFFC546), Color(0x001D1721)]
+                        : const [Color(0x99FFEBC2), Color(0x00FFFFFF)],
                   ),
                 ),
               ),
@@ -940,9 +870,7 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
                           iconBadgeBg: isDark
                               ? SakuColors.lime
                               : SakuColors.ink,
-                          iconColor: isDark
-                              ? SakuColors.ink
-                              : SakuColors.lime,
+                          iconColor: isDark ? SakuColors.ink : SakuColors.lime,
                           bg: isDark
                               ? const Color(0xFF3B2F1C)
                               : SakuColors.lime,
@@ -1098,8 +1026,8 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
     final activeTitle = goals.isEmpty
         ? snapshot.savingsTitle
         : goals.length > 1
-            ? '${goals[safeIdx].title} (${safeIdx + 1}/${goals.length})'
-            : goals[safeIdx].title;
+        ? '${goals[safeIdx].title} (${safeIdx + 1}/${goals.length})'
+        : goals[safeIdx].title;
     final activePct = goals.isEmpty
         ? snapshot.savingsProgressPct
         : goals[safeIdx].progressPct;
@@ -1122,8 +1050,9 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
         border: Border.all(color: border),
         boxShadow: [
           BoxShadow(
-            color: (isDark ? Colors.black : const Color(0xFF8A5A00))
-                .withValues(alpha: isDark ? 0.28 : 0.07),
+            color: (isDark ? Colors.black : const Color(0xFF8A5A00)).withValues(
+              alpha: isDark ? 0.28 : 0.07,
+            ),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -1142,14 +1071,8 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
                     center: const Alignment(-0.85, -0.85),
                     radius: 1.25,
                     colors: isDark
-                        ? const [
-                            Color(0x3DB07A12),
-                            Color(0x001D1721),
-                          ]
-                        : const [
-                            Color(0xFFFFEBC2),
-                            Color(0x00FFFFFF),
-                          ],
+                        ? const [Color(0x3DB07A12), Color(0x001D1721)]
+                        : const [Color(0xFFFFEBC2), Color(0x00FFFFFF)],
                   ),
                 ),
               ),
@@ -1161,14 +1084,8 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
                     center: const Alignment(0.95, -0.75),
                     radius: 0.9,
                     colors: isDark
-                        ? const [
-                            Color(0x1FFFC546),
-                            Color(0x001D1721),
-                          ]
-                        : const [
-                            Color(0xB8FFF3D1),
-                            Color(0x00FFFFFF),
-                          ],
+                        ? const [Color(0x1FFFC546), Color(0x001D1721)]
+                        : const [Color(0xB8FFF3D1), Color(0x00FFFFFF)],
                   ),
                 ),
               ),

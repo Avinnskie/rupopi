@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/main.dart';
 import 'package:sakuflow/src/components/providers/index.dart';
-import 'package:sakuflow/src/components/organisms/transaction_calculator_sheet.dart';
+import 'package:sakuflow/src/components/organisms/transaction_calculator_page.dart';
 import 'package:sakuflow/src/data/wallet_model.dart';
 import 'package:sakuflow/src/lib/biometric_service.dart';
 import 'package:sakuflow/src/lib/device_data_guard.dart';
@@ -463,13 +463,13 @@ void main() {
 
       await tester.tap(find.text('Catat').first);
       await _settle(tester);
-      expect(find.byType(TransactionCalculatorSheet), findsOneWidget);
+      expect(find.byType(TransactionCalculatorPage), findsOneWidget);
 
       _leave(lock);
       clock.pass(const Duration(minutes: 9));
       _return(lock);
       await _settle(tester);
-      expect(find.byType(TransactionCalculatorSheet), findsNothing);
+      expect(find.byType(TransactionCalculatorPage), findsNothing);
 
       calls.clear();
       await tester.binding.handlePopRoute();
@@ -489,7 +489,7 @@ void main() {
       await _typePin(tester, _pin);
       await _settle(tester);
       expect(
-        find.byType(TransactionCalculatorSheet),
+        find.byType(TransactionCalculatorPage),
         findsOneWidget,
         reason: 'isian yang sedang dibuka tidak hilang',
       );

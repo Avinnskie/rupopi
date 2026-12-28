@@ -61,20 +61,31 @@ class _HomePageState extends State<HomePage> {
     return false;
   }
 
+  /// Pindah tab selalu menutup halaman yang masih terbuka di atas Beranda.
+  void _goToTab(int index) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    widget.onNavigateTab(index);
+  }
+
+  void _goToPlanning(PlanningTab tab) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    widget.onOpenPlanningTab(tab);
+  }
+
   void _handleNotificationAction(RupopiNotificationAction action) {
     switch (action) {
       case RupopiNotificationAction.openQuickRecord:
-        TransactionCalculatorSheet.show(
+        TransactionCalculatorPage.open(
           context,
           initialType: TransactionType.expense,
           initialWalletId: _selectedWalletId,
         );
       case RupopiNotificationAction.openBills:
-        widget.onOpenPlanningTab(PlanningTab.bills);
+        _goToPlanning(PlanningTab.bills);
       case RupopiNotificationAction.openBudgets:
-        widget.onOpenPlanningTab(PlanningTab.budgets);
+        _goToPlanning(PlanningTab.budgets);
       case RupopiNotificationAction.openSavings:
-        widget.onOpenPlanningTab(PlanningTab.savings);
+        _goToPlanning(PlanningTab.savings);
       case RupopiNotificationAction.openInsight:
         InsightPage.open(context, initialTab: InsightTab.statistics);
       case RupopiNotificationAction.none:
@@ -108,7 +119,7 @@ class _HomePageState extends State<HomePage> {
       userName: auth.displayName,
       avatarLocalPath: auth.localAvatarPath,
       avatarPhotoUrl: auth.remotePhotoUrl,
-      onAvatarTap: () => widget.onNavigateTab(4),
+      onAvatarTap: () => _goToTab(4),
       isCloudSynced: auth.isSignedInCloud,
       totalBalance: finance.totalBalance,
       monthlyIncome: finance.currentMonthIncome,
@@ -135,55 +146,56 @@ class _HomePageState extends State<HomePage> {
           : finance.activeAlerts.length,
       onSelectWalletFilter: (id) => setState(() => _selectedWalletId = id),
       onToggleObscure: () => setState(() => _obscureBalance = !_obscureBalance),
-      onAlertsTap: () => NotificationCenterSheet.show(
+      onAlertsTap: () => NotificationCenterPage.open(
         context,
         onAction: _handleNotificationAction,
       ),
-      onAddIncomeTap: () => TransactionCalculatorSheet.show(
+      onAddIncomeTap: () => TransactionCalculatorPage.open(
         context,
         initialType: TransactionType.income,
         initialWalletId: _selectedWalletId,
       ),
-      onQuickExpenseTap: () => TransactionCalculatorSheet.show(
+      onQuickExpenseTap: () => TransactionCalculatorPage.open(
         context,
         initialType: TransactionType.expense,
         initialWalletId: _selectedWalletId,
       ),
-      onSavingsTap: () => widget.onOpenPlanningTab(PlanningTab.savings),
+      onSavingsTap: () => _goToPlanning(PlanningTab.savings),
       onMoreMenusTap: () => AllMenusPage.open(
         context,
-        onIsiSaldo: () => TransactionCalculatorSheet.show(
+        onIsiSaldo: () => TransactionCalculatorPage.open(
           context,
           initialType: TransactionType.income,
           initialWalletId: _selectedWalletId,
         ),
-        onCatat: () => TransactionCalculatorSheet.show(
+        onCatat: () => TransactionCalculatorPage.open(
           context,
           initialType: TransactionType.expense,
           initialWalletId: _selectedWalletId,
         ),
-        onTransfer: () => TransactionCalculatorSheet.show(
+        onTransfer: () => TransactionCalculatorPage.open(
           context,
           initialType: TransactionType.transfer,
           initialWalletId: _selectedWalletId,
         ),
-        onPindaiStruk: () => widget.onNavigateTab(2),
-        onCatatSuara: () => VoiceExpenseSheet.show(
+        onPindaiStruk: () => _goToTab(2),
+        onCatatSuara: () => VoiceExpensePage.open(
           context,
           initialWalletId: _selectedWalletId,
         ),
-        onOpenPlanningTab: widget.onOpenPlanningTab,
-        onCobaDulu: () => TryFirstSimulatorSheet.show(
+        onOpenPlanningTab: _goToPlanning,
+        onCobaDulu: () => TryFirstSimulatorPage.open(
           context,
-          onContinueToScan: () => widget.onNavigateTab(2),
+          onContinueToScan: () => _goToTab(2),
         ),
-        onSusunUlang: () => ReplanRecoverySheet.show(context),
-        onPengingat: () => NotificationCenterSheet.show(
+        onSusunUlang: () => ReplanRecoveryPage.open(context),
+        onTargetBaru: () => SavingsGoalFormPage.open(context),
+        onPengingat: () => NotificationCenterPage.open(
           context,
           initialTab: NotificationCenterTab.settings,
           onAction: _handleNotificationAction,
         ),
-        onDompet: () => widget.onNavigateTab(3),
+        onDompet: () => _goToTab(3),
         onRiwayat: () => InsightPage.open(
           context,
           initialTab: InsightTab.history,
@@ -192,9 +204,9 @@ class _HomePageState extends State<HomePage> {
           context,
           initialTab: InsightTab.statistics,
         ),
-        onProfil: () => widget.onNavigateTab(4),
+        onProfil: () => _goToTab(4),
       ),
-      onWalletsTap: () => widget.onNavigateTab(3),
+      onWalletsTap: () => _goToTab(3),
       onInsightTap: () => InsightPage.open(
         context,
         initialTab: InsightTab.statistics,
@@ -207,20 +219,20 @@ class _HomePageState extends State<HomePage> {
         context,
         initialTab: InsightTab.statistics,
       ),
-      onStreakTap: () => StreakDetailSheet.show(
+      onStreakTap: () => StreakDetailPage.open(
         context,
         streak: loggingStreak,
-        onLogNow: () => TransactionCalculatorSheet.show(
+        onLogNow: () => TransactionCalculatorPage.open(
           context,
           initialType: TransactionType.expense,
           initialWalletId: _selectedWalletId,
         ),
       ),
-      onTryFirstTap: () => TryFirstSimulatorSheet.show(
+      onTryFirstTap: () => TryFirstSimulatorPage.open(
         context,
-        onContinueToScan: () => widget.onNavigateTab(2),
+        onContinueToScan: () => _goToTab(2),
       ),
-      onReplanTap: () => ReplanRecoverySheet.show(context),
+      onReplanTap: () => ReplanRecoveryPage.open(context),
       onDismissCheckIn: () async {
         if (weeklyInsight == null) return;
         await finance.dismissWeeklyCheckIn(weeklyInsight.weekKey);

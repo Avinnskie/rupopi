@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:sakuflow/src/components/organisms/notification_center_sheet.dart';
+import 'package:sakuflow/src/components/organisms/notification_center_page.dart';
 import 'package:sakuflow/src/components/providers/finance_provider.dart';
 import 'package:sakuflow/src/components/providers/notification_provider.dart';
 import 'package:sakuflow/src/data/bill_debt_model.dart';
@@ -243,7 +243,7 @@ void main() {
     );
   });
 
-  group('NotificationProvider & NotificationCenterSheet UI', () {
+  group('NotificationProvider & NotificationCenterPage UI', () {
     test(
       'triggers instant budget threshold notification once and manages custom reminders',
       () async {
@@ -317,7 +317,7 @@ void main() {
     );
 
     testWidgets(
-      'NotificationCenterSheet renders Inbox & Pengingat tabs cleanly at 360x780 with zero overflow',
+      'NotificationCenterPage renders Inbox & Pengingat tabs cleanly at 360x780 with zero overflow',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({});
         tester.view.physicalSize = const Size(1080, 2340);
@@ -354,7 +354,7 @@ void main() {
                 body: Builder(
                   builder: (ctx) => Center(
                     child: ElevatedButton(
-                      onPressed: () => NotificationCenterSheet.show(ctx),
+                      onPressed: () => NotificationCenterPage.open(ctx),
                       child: const Text('Buka Notifikasi'),
                     ),
                   ),
@@ -376,9 +376,9 @@ void main() {
         expect(find.text('Aktifkan Notifikasi'), findsOneWidget);
         expect(find.text('Pengingat Catat Harian'), findsOneWidget);
         expect(find.text('20:00'), findsOneWidget);
-        expect(find.text('PENGINGAT LAINNYA'), findsOneWidget);
+        expect(find.text('Pengingat lainnya'), findsOneWidget);
 
-        // Open custom reminder creation sheet -> validate empty title alert -> save valid reminder
+        // Open the custom reminder page -> validate empty title alert -> save valid reminder
         await tester.ensureVisible(find.text('Tambah'));
         await tester.tap(find.text('Tambah'));
         await tester.pumpAndSettle();
@@ -397,7 +397,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           find.descendant(
-            of: find.byType(NotificationCenterSheet),
+            of: find.byType(NotificationCenterPage),
             matching: find.text('Bayar Arisan'),
           ),
           findsOneWidget,
@@ -458,7 +458,7 @@ void main() {
                 body: Builder(
                   builder: (ctx) => Center(
                     child: ElevatedButton(
-                      onPressed: () => NotificationCenterSheet.show(
+                      onPressed: () => NotificationCenterPage.open(
                         ctx,
                         initialTab: NotificationCenterTab.settings,
                       ),

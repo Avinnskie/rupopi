@@ -9,9 +9,9 @@ import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
 
 import '../components/molecules/rupi_loading_view.dart';
 import '../components/organisms/floating_nav_dock.dart';
-import '../components/organisms/streak_detail_sheet.dart';
-import '../components/organisms/transaction_calculator_sheet.dart';
-import '../components/organisms/voice_expense_sheet.dart';
+import '../components/organisms/streak_detail_page.dart';
+import '../components/organisms/transaction_calculator_page.dart';
+import '../components/organisms/voice_expense_page.dart';
 import '../components/providers/index.dart';
 import '../components/templates/index.dart';
 import '../data/home_widget_snapshot.dart';
@@ -140,23 +140,36 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void _dispatchHomeWidgetAction(HomeWidgetAction action) =>
       _runWhenUnlocked(() => _openHomeWidgetAction(action));
 
+  /// Menutup halaman yang masih terbuka supaya tab yang dituju kelihatan.
+  void _showShell() =>
+      Navigator.of(context).popUntil((route) => route.isFirst);
+
   void _openHomeWidgetAction(HomeWidgetAction action) {
     if (!mounted) return;
+    if (const {
+      HomeWidgetAction.scan,
+      HomeWidgetAction.tabungan,
+      HomeWidgetAction.tagihan,
+      HomeWidgetAction.budget,
+      HomeWidgetAction.home,
+    }.contains(action)) {
+      _showShell();
+    }
     switch (action) {
       case HomeWidgetAction.catat:
-        TransactionCalculatorSheet.show(
+        TransactionCalculatorPage.open(
           context,
           initialType: TransactionType.expense,
         );
       case HomeWidgetAction.isiSaldo:
-        TransactionCalculatorSheet.show(
+        TransactionCalculatorPage.open(
           context,
           initialType: TransactionType.income,
         );
       case HomeWidgetAction.scan:
         _setTab(2);
       case HomeWidgetAction.suara:
-        VoiceExpenseSheet.show(context);
+        VoiceExpensePage.open(context);
       case HomeWidgetAction.tabungan:
         _openPlanningTab(PlanningTab.savings);
       case HomeWidgetAction.tagihan:
@@ -166,10 +179,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       case HomeWidgetAction.streak:
         final finance = _financeRef;
         if (finance != null) {
-          StreakDetailSheet.show(
+          StreakDetailPage.open(
             context,
             streak: finance.loggingStreak,
-            onLogNow: () => TransactionCalculatorSheet.show(
+            onLogNow: () => TransactionCalculatorPage.open(
               context,
               initialType: TransactionType.expense,
             ),
@@ -189,9 +202,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _openNotificationAction(RupopiNotificationAction action) {
     if (!mounted) return;
+    if (const {
+      RupopiNotificationAction.openBills,
+      RupopiNotificationAction.openBudgets,
+      RupopiNotificationAction.openSavings,
+    }.contains(action)) {
+      _showShell();
+    }
     switch (action) {
       case RupopiNotificationAction.openQuickRecord:
-        TransactionCalculatorSheet.show(
+        TransactionCalculatorPage.open(
           context,
           initialType: TransactionType.expense,
         );
@@ -366,8 +386,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       child: FloatingNavDock(
                         currentIndex: _tabIndex,
                         onSelected: _setTab,
-                        onCenterLongPress: () => VoiceExpenseSheet.show(context),
-                        onVoiceTap: () => VoiceExpenseSheet.show(context),
+                        onCenterLongPress: () => VoiceExpensePage.open(context),
+                        onVoiceTap: () => VoiceExpensePage.open(context),
                       ),
                     ),
                 ],

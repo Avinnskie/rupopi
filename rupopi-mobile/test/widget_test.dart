@@ -10,13 +10,14 @@ import 'package:sakuflow/src/components/atoms/segmented_pill.dart';
 import 'package:sakuflow/src/components/atoms/slide_to_confirm_button.dart';
 import 'package:sakuflow/src/components/molecules/budget_progress_card.dart';
 import 'package:sakuflow/src/components/molecules/home_hero_carousel.dart';
+import 'package:sakuflow/src/components/molecules/insight_progress_chart.dart';
 import 'package:sakuflow/src/components/molecules/logging_streak_card.dart';
 import 'package:sakuflow/src/components/molecules/receipt_scan_analyzer_overlay.dart';
 import 'package:sakuflow/src/components/organisms/floating_nav_dock.dart';
 import 'package:sakuflow/src/components/organisms/receipt_review_view.dart';
 import 'package:sakuflow/src/components/organisms/success_confirmation_overlay.dart';
-import 'package:sakuflow/src/components/organisms/transaction_calculator_sheet.dart';
-import 'package:sakuflow/src/components/organisms/voice_expense_sheet.dart';
+import 'package:sakuflow/src/components/organisms/transaction_calculator_page.dart';
+import 'package:sakuflow/src/components/organisms/voice_expense_page.dart';
 import 'package:sakuflow/src/components/providers/finance_provider.dart';
 import 'package:sakuflow/src/components/templates/planning_template.dart';
 import 'package:sakuflow/src/data/budget_model.dart';
@@ -24,6 +25,7 @@ import 'package:sakuflow/src/data/receipt_scan_result.dart';
 import 'package:sakuflow/src/data/transaction_model.dart';
 import 'package:sakuflow/src/data/wallet_model.dart';
 import 'package:sakuflow/src/lib/finance_planner_engine.dart';
+import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
 import 'package:sakuflow/src/lib/rupopi_assets.dart';
 import 'package:sakuflow/src/lib/voice_speech_service.dart';
@@ -103,17 +105,42 @@ void main() {
       expect(find.byType(FloatingNavDock), findsNothing);
       expect(find.text('Statistik'), findsOneWidget);
       expect(find.text('Riwayat'), findsOneWidget);
-      expect(find.text('Total Hemat Voucher Bulan Ini'), findsOneWidget);
+      expect(find.byType(InsightProgressChart), findsOneWidget);
+      expect(find.text('Pengeluaran'), findsWidgets);
+      expect(find.text('Pemasukan'), findsWidgets);
+      expect(find.text('Sisa'), findsWidgets);
 
-      // Open interactive Date/Month Range Filter from top-right chip
-      await tester.tap(find.byTooltip('Filter rentang waktu'));
+      // Tap a figure -> the running line follows that figure
+      await tester.tap(find.text('Pemasukan').first);
       await tester.pumpAndSettle();
-      expect(find.text('Filter Rentang Waktu'), findsOneWidget);
-      expect(find.text('Pilih Rentang Tanggal Kustom'), findsOneWidget);
+      expect(find.byType(InsightProgressChart), findsOneWidget);
+      await tester.tap(find.text('Pengeluaran').first);
+      await tester.pumpAndSettle();
+
+      // Step one month back and forward without leaving the page
+      final thisMonth = SakuFormatters.monthLongLabel(DateTime.now());
+      expect(find.text(thisMonth), findsWidgets);
+      await tester.tap(find.byTooltip('Periode sebelumnya'));
+      await tester.pumpAndSettle();
+      final now = DateTime.now();
+      expect(
+        find.text(
+          SakuFormatters.monthLongLabel(DateTime(now.year, now.month - 1)),
+        ),
+        findsWidgets,
+      );
+      await tester.tap(find.byTooltip('Periode berikutnya'));
+      await tester.pumpAndSettle();
+
+      // Pick a period on its own page
+      await tester.tap(find.byTooltip('Pilih periode'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih Periode'), findsOneWidget);
+      expect(find.text('Dari tanggal sampai tanggal'), findsOneWidget);
       await tester.tap(find.text('7 Hari Terakhir'));
       await tester.pumpAndSettle();
-      expect(find.text('7 Hari'), findsOneWidget);
-      expect(find.text('Total Hemat Voucher 7 Hari Terakhir'), findsOneWidget);
+      expect(find.text('Pilih Periode'), findsNothing);
+      expect(find.byType(InsightProgressChart), findsOneWidget);
 
       // Switch to Riwayat and filter Pemasukan -> card MUST stay pinned at the top (never centered)
       await tester.tap(find.text('Riwayat'));
@@ -122,7 +149,7 @@ void main() {
       await tester.tap(find.text('Pengeluaran').first);
       await tester.pumpAndSettle();
       final riwayatCardTop = tester.getTopLeft(find.text('Transaksi')).dy;
-      expect(riwayatCardTop, lessThan(200));
+      expect(riwayatCardTop, lessThan(260));
 
       await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
@@ -546,10 +573,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.text('Tinjau Struk'), findsOneWidget);
-      expect(find.text('TOTAL BELANJA'), findsOneWidget);
+      expect(find.text('Total belanja'), findsOneWidget);
       expect(find.text('Hemat Rp 15.000 dari voucher'), findsOneWidget);
-      expect(find.text('KATEGORI'), findsOneWidget);
-      expect(find.text('BAYAR DARI'), findsOneWidget);
+      expect(find.text('Kategori'), findsOneWidget);
+      expect(find.text('Bayar dari'), findsOneWidget);
       expect(find.text('Geser untuk simpan'), findsOneWidget);
       expect(find.text('Lihat teks mentah OCR'), findsNothing);
       expect(find.text('Salah deteksi? Input manual'), findsNothing);
@@ -814,7 +841,7 @@ void main() {
   );
 
   testWidgets(
-    'Minimalist Isi Saldo, Catat, Nabung, Susun Ulang, and Coba Dulu sheets render cleanly at 360x780 with zero overflow',
+    'Minimalist Isi Saldo, Catat, Nabung, Susun Ulang, and Coba Dulu open as full pages at 360x780 with zero overflow',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1080, 2340);
@@ -825,36 +852,38 @@ void main() {
       await tester.pumpWidget(const RupopiApp());
       await tester.pumpAndSettle();
 
-      // 1. Open Catat (Pengeluaran) -> open WalletPickerSheet -> toggle Voucher -> switch Pemasukan & Transfer
+      // 1. Open Catat (Pengeluaran) -> open WalletPickerPage -> toggle Voucher -> switch Pemasukan & Transfer
       await tester.tap(find.text('Catat'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
       expect(find.text('Geser untuk catat'), findsOneWidget);
       expect(find.text('Voucher'), findsOneWidget);
-      // Verify category & submit buttons inside sheet contain no inline Material icons
+      // Verify category & submit buttons on the page contain no inline Material icons
       expect(
         find.descendant(
-          of: find.byType(TransactionCalculatorSheet),
+          of: find.byType(TransactionCalculatorPage),
           matching: find.byIcon(Icons.check_rounded),
         ),
         findsNothing,
       );
       expect(
         find.descendant(
-          of: find.byType(TransactionCalculatorSheet),
+          of: find.byType(TransactionCalculatorPage),
           matching: find.byIcon(Icons.local_offer_outlined),
         ),
         findsNothing,
       );
 
-      // Tap wallet selector pill -> opens clean bottom-sheet WalletPickerSheet
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
+      // Tap wallet row -> opens WalletPickerPage as a full page
+      await tester.ensureVisible(find.text('Dari dompet'));
+      await tester.tap(find.text('Dari dompet'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
       expect(find.text('Pilih Dompet'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
       await tester.tap(find.text('Dompet Tunai').last);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
       expect(find.text('Pilih Dompet'), findsNothing);
 
       await tester.tap(find.text('Voucher'));
@@ -874,15 +903,16 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // Open Tujuan Transfer -> source wallet ('Dompet Tunai') excluded, 'Orang Lain' available
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).last);
+      await tester.ensureVisible(find.text('Ke'));
+      await tester.tap(find.text('Ke'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
       expect(find.text('Tujuan Transfer'), findsOneWidget);
       expect(find.text('Orang Lain'), findsOneWidget);
       expect(find.text('Kirim ke rekening / e-wallet lain'), findsOneWidget);
       await tester.tap(find.text('Orang Lain'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
 
       // Verify inline recipient field renders cleanly without overflow at 360x780
       expect(find.text('Orang Lain'), findsOneWidget);
@@ -893,6 +923,8 @@ void main() {
       final sheetFields = find.byType(TextField);
       await tester.enterText(sheetFields.first, 'Budi');
       await tester.enterText(sheetFields.at(1), 'Patungan makan');
+      await tester.ensureVisible(find.text('Rp 100rb'));
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Rp 100rb'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
@@ -910,7 +942,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Transfer ke Budi'), findsOneWidget);
 
-      // 1b. Tap 'Transfer ke Budi' on Beranda -> opens minimalist Transaction Detail sheet
+      // 1b. Tap 'Transfer ke Budi' on Beranda -> opens the Transaction Detail page
       await tester.ensureVisible(find.text('Transfer ke Budi'));
       await tester.tap(find.text('Transfer ke Budi'));
       await tester.pumpAndSettle();
@@ -920,11 +952,18 @@ void main() {
       expect(find.text('Transfer ke Orang Lain'), findsOneWidget);
       expect(find.text('Patungan makan'), findsOneWidget);
       expect(find.text('Tipe'), findsOneWidget);
-      expect(find.text('Hapus'), findsOneWidget);
-      expect(find.text('Tutup'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Tutup'));
+
+      // Hapus asks first, and Batal keeps the transaction
+      await tester.tap(find.text('Hapus Transaksi'));
       await tester.pumpAndSettle();
+      expect(find.text('Hapus transaksi ini?'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Detail Transaksi'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+      expect(find.text('Transfer ke Budi'), findsOneWidget);
 
       // 2. Open Lainnya -> Coba Dulu -> type price & see live verdict
       await tester.ensureVisible(find.text('Lainnya'));
@@ -932,19 +971,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Coba Dulu'));
       await tester.pumpAndSettle();
-      expect(find.text('Cek aman sebelum belanja'), findsOneWidget);
-      expect(find.text('Harga Barang'), findsOneWidget);
+      expect(find.text('Harga barang'), findsOneWidget);
+      expect(find.text('Hitungan sisa aman'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, '120000');
       await tester.pumpAndSettle();
       expect(find.text('Scan Struk'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      // Back returns to Semua Menu, where the feature was opened from
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(find.text('Semua Menu'), findsOneWidget);
 
-      // 3. Open Lainnya -> Susun Ulang -> verify clean grouped layout
-      await tester.tap(find.text('Lainnya'));
-      await tester.pumpAndSettle();
+      // 3. Susun Ulang -> verify clean grouped layout
       await tester.tap(find.text('Susun Ulang'));
       await tester.pumpAndSettle();
       expect(find.text('Simulasi penyesuaian sebelum disimpan'), findsOneWidget);
@@ -957,8 +996,11 @@ void main() {
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Total saldo'), findsOneWidget);
 
-      // 4. Nabung -> open Setor sheet and Target Baru sheet
+      // 4. Nabung -> open the Setor page and the Target Baru page
       await tester.tap(find.text('Nabung'));
       await tester.pumpAndSettle();
       expect(find.text('Target Menabung'), findsOneWidget);
@@ -969,8 +1011,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Setor').first);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-      expect(find.text('NOMINAL SETORAN'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text('Nominal setoran'), findsOneWidget);
       expect(find.text('Geser untuk setor'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -980,7 +1022,7 @@ void main() {
       await tester.ensureVisible(find.text('Target Baru'));
       await tester.tap(find.text('Target Baru'));
       await tester.pumpAndSettle();
-      expect(find.text('NOMINAL TARGET'), findsOneWidget);
+      expect(find.text('Nominal target'), findsOneWidget);
       expect(find.text('Simpan Target'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
@@ -1163,10 +1205,10 @@ void main() {
       await tester.pumpWidget(const RupopiApp());
       await tester.pumpAndSettle();
 
-      // 1. Catat (TransactionCalculatorSheet) empty nominal -> slide triggers alert
+      // 1. Catat (TransactionCalculatorPage) empty nominal -> slide triggers alert
       await tester.tap(find.text('Catat'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
       await tester.drag(
         find.byType(SlideToConfirmButton),
         const Offset(320, 0),
@@ -1175,7 +1217,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('Nominal perlu diisi terlebih dahulu.'), findsOneWidget);
       expect(find.text('Nominal perlu diisi'), findsOneWidget);
-      // Dismiss sheet cleanly
+      // Leave the page cleanly
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
@@ -1207,7 +1249,7 @@ void main() {
       // 3. Setor Tabungan empty slide -> shows inline + toast alert
       await tester.tap(find.text('Setor').first);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 700));
       await tester.drag(
         find.byType(SlideToConfirmButton),
         const Offset(320, 0),
@@ -1256,7 +1298,7 @@ void main() {
       await tester.tap(find.byTooltip('Rencana'));
       await tester.pumpAndSettle();
 
-      // 1. Tap first savings goal card -> opens detail sheet with Edit, Hapus, Setor Tabungan
+      // 1. Tap first savings goal card -> opens its page with Edit, Hapus, Setor Tabungan
       await tester.tap(find.text('Dana Darurat 6 Bulan'));
       await tester.pumpAndSettle();
       expect(find.text('Edit'), findsOneWidget);
@@ -1280,6 +1322,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
+      await tester.pumpAndSettle();
+
+      // Saving returns to the goal page, already showing the new numbers
+      expect(find.text('Edit Target'), findsNothing);
+      expect(find.text('Dana Darurat Adjusted'), findsWidgets);
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
       expect(find.text('Dana Darurat Adjusted'), findsOneWidget);
       expect(find.text('50%'), findsOneWidget);
 
@@ -1414,7 +1463,7 @@ void main() {
   );
 
   testWidgets(
-    'LoggingStreakCard & StreakDetailSheet render all 4 expressive mood states cleanly at 360x780',
+    'LoggingStreakCard & StreakDetailPage render all 4 expressive mood states cleanly at 360x780',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1080, 2340);
@@ -1431,7 +1480,7 @@ void main() {
       await tester.ensureVisible(cardFinder);
       await tester.pumpAndSettle();
 
-      // Tap left side of the streak card -> opens StreakDetailSheet
+      // Tap left side of the streak card -> opens StreakDetailPage
       final cardLeft = tester.getTopLeft(cardFinder) + const Offset(48, 48);
       await tester.tapAt(cardLeft);
       await tester.pumpAndSettle();
@@ -1551,8 +1600,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
 
       // Top Up mode renders source -> destination wallet selectors, admin fee, and live impact summary
-      expect(find.text('NOMINAL TOP UP'), findsOneWidget);
-      expect(find.text('DARI DOMPET'), findsOneWidget);
+      expect(find.text('Nominal top up'), findsOneWidget);
+      expect(find.text('Dari dompet'), findsOneWidget);
       expect(find.text('KE DOMPET (TOP UP)'), findsOneWidget);
       expect(find.text('Biaya Admin'), findsOneWidget);
       expect(find.text('Geser untuk top up'), findsOneWidget);
@@ -1563,16 +1612,16 @@ void main() {
       await tester.tap(find.text('Isi Saldo'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('TOTAL MASUK'), findsOneWidget);
-      expect(find.text('MASUK KE'), findsOneWidget);
+      expect(find.text('Total masuk'), findsOneWidget);
+      expect(find.text('Masuk ke'), findsOneWidget);
       expect(find.text('Geser untuk isi saldo'), findsOneWidget);
 
       // Switch back to Pengeluaran mode
       await tester.tap(find.text('Pengeluaran'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('TOTAL BELANJA'), findsOneWidget);
-      expect(find.text('BAYAR DARI'), findsOneWidget);
+      expect(find.text('Total belanja'), findsOneWidget);
+      expect(find.text('Bayar dari'), findsOneWidget);
       expect(find.text('Geser untuk simpan'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
@@ -1580,7 +1629,7 @@ void main() {
   );
 
   testWidgets(
-    'VoiceExpenseSheet parses live Indonesian speech, saves transaction, and renders cleanly at 360x780',
+    'VoiceExpensePage parses live Indonesian speech, saves transaction, and renders cleanly at 360x780',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1080, 2340);
@@ -1601,7 +1650,7 @@ void main() {
               body: Builder(
                 builder: (ctx) => Center(
                   child: ElevatedButton(
-                    onPressed: () => VoiceExpenseSheet.show(
+                    onPressed: () => VoiceExpensePage.open(
                       ctx,
                       speechClient: fakeSpeech,
                       autoStart: true,

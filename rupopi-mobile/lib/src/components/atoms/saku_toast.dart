@@ -6,7 +6,7 @@ import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/sound_feedback_service.dart';
 
 /// Lively animated top-floating toast that always renders in the root Overlay
-/// (safely above modal bottom sheets) for confirmations and required-field
+/// (safely above every page) for confirmations and required-field
 /// validation alerts.
 class SakuToast {
   SakuToast._();
@@ -143,7 +143,8 @@ class _AnimatedToastOverlayState extends State<_AnimatedToastOverlay>
     final badgeIconColor = widget.isWarning ? Colors.white : SakuColors.ink;
 
     return Positioned(
-      top: MediaQuery.of(context).padding.top + 12,
+      // Di bawah kepala halaman, supaya tombol kembali tetap bisa ditekan.
+      top: MediaQuery.of(context).padding.top + 64,
       left: 20,
       right: 20,
       child: Material(

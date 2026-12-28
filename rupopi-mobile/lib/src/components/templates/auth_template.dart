@@ -6,6 +6,7 @@ import 'package:sakuflow/src/lib/auth_validators.dart';
 
 import '../atoms/index.dart';
 import '../molecules/index.dart';
+import '../organisms/profile_pages.dart';
 
 /// Unified pure-white Welcome Onboarding + SaaS Authentication experience for
 /// Rupopi:
@@ -231,91 +232,11 @@ class _AuthTemplateState extends State<AuthTemplate>
     }
   }
 
-  void _openForgotPasswordSheet() {
-    final resetCtrl = TextEditingController(text: _emailCtrl.text.trim());
-    String? localErr;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: SakuColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  14,
-                  20,
-                  20 + MediaQuery.of(ctx).viewInsets.bottom,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SheetHandle(),
-                    const Text(
-                      'Reset Kata Sandi',
-                      style: TextStyle(
-                        color: SakuColors.ink,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Masukkan email akun Rupopi Anda. Kami akan mengirimkan tautan aman untuk membuat kata sandi baru.',
-                      style: TextStyle(
-                        color: SakuColors.inkMuted,
-                        fontSize: 12.5,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      controller: resetCtrl,
-                      label: 'Email Terdaftar',
-                      hint: 'nama@email.com',
-                      prefixIcon: Icons.email_outlined,
-                      keyboardType: TextInputType.emailAddress,
-                      errorText: localErr,
-                      onChanged: (_) {
-                        if (localErr != null) {
-                          setModalState(() => localErr = null);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    PillButton(
-                      label: 'Kirim Tautan Reset',
-                      icon: Icons.mark_email_read_outlined,
-                      variant: PillButtonVariant.darkSolid,
-                      expand: true,
-                      isLoading: widget.isLoading,
-                      onPressed: () async {
-                        final err = AuthValidators.validateEmail(resetCtrl.text);
-                        if (err != null) {
-                          setModalState(() => localErr = err);
-                          return;
-                        }
-                        final ok =
-                            await widget.onSendPasswordReset(resetCtrl.text);
-                        if (ok && ctx.mounted) {
-                          Navigator.of(ctx).pop();
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+  void _openForgotPassword() {
+    ForgotPasswordPage.open(
+      context,
+      initialEmail: _emailCtrl.text.trim(),
+      onSend: widget.onSendPasswordReset,
     );
   }
 
@@ -851,7 +772,7 @@ class _AuthTemplateState extends State<AuthTemplate>
                                 child: TextButton(
                                   onPressed: widget.isLoading
                                       ? null
-                                      : _openForgotPasswordSheet,
+                                      : _openForgotPassword,
                                   style: TextButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 4,
