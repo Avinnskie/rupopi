@@ -1,0 +1,13 @@
+{
+  "name": "rupopi-firestore-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npx --yes firebase-tools@15 emulators:exec --config ../firebase.json --only firestore --project demo-rupopi \"node --test --test-concurrency=1\"",
+    "beban": "npx --yes firebase-tools@15 emulators:exec --config ../firebase.json --only firestore --project demo-rupopi \"node beban.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.5.1"
+  }
+}
