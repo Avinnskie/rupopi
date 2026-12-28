@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 
 import { RupopiProviders } from "@/components/providers";
 
-/** Hanya rute ini yang bisa dipasang sebagai PWA, landing page mengarah ke aplikasi HP. */
+/**
+ * Hanya rute ini yang bisa dipasang sebagai PWA, landing page mengarah ke aplikasi HP.
+ * Tidak masuk hasil pencarian, supaya yang muncul di Google hanya landing page.
+ */
 export const metadata: Metadata = {
+  title: { absolute: "Rupopi" },
+  robots: { index: false, follow: true },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
