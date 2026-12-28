@@ -71,6 +71,14 @@ class NotificationProvider extends ChangeNotifier {
   int get unreadCount => _inboxItems.where((i) => !i.isRead).length;
   RupopiNotificationAction? get pendingTapAction => _pendingTapAction;
 
+  /// Versi pendek untuk baris pengaturan di Profil.
+  String get settingsValue {
+    if (!_preferences.enabled) return 'Mati';
+    return _preferences.dailyNoLogReminder
+        ? 'Pukul ${_preferences.formattedDailyTime}'
+        : 'Aktif';
+  }
+
   String get settingsSummary {
     if (!_preferences.enabled) return 'Notifikasi dimatikan';
     final customActive = _customReminders.where((r) => r.isEnabled).length;
@@ -101,7 +109,7 @@ class NotificationProvider extends ChangeNotifier {
   }) async {
     final scopeChanged = scopeKey != _scopeKey;
     _scopeKey = scopeKey;
-    _allowanceCycleDay = allowanceCycleDay.clamp(1, 28);
+    _allowanceCycleDay = allowanceCycleDay.clamp(1, 31);
 
     if (!_initialized) {
       await _client.initialize(
@@ -230,7 +238,7 @@ class NotificationProvider extends ChangeNotifier {
   }) async {
     _lastFinance = finance;
     if (allowanceCycleDay != null) {
-      _allowanceCycleDay = allowanceCycleDay.clamp(1, 28);
+      _allowanceCycleDay = allowanceCycleDay.clamp(1, 31);
     }
     if (finance.isLoading) return;
 

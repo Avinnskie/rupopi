@@ -13,6 +13,7 @@ import 'package:sakuflow/firebase_options.dart';
 import 'package:sakuflow/src/data/user_profile_model.dart';
 import 'package:sakuflow/src/lib/auth_validators.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:sakuflow/src/lib/rupopi_avatar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
@@ -25,15 +26,23 @@ class AuthProvider extends ChangeNotifier {
     _bindFirebaseAuth();
     _loadLocalUsageGoals();
     _loadLocalAvatar();
+    _loadGuestProfile();
   }
+
+  static const guestName = 'Tamu Rupopi';
 
   static const _localGoalsPrefKey = 'rupopi_local_usage_goals_v1';
   static const _localGoalNotePrefKey = 'rupopi_local_custom_goal_note_v1';
   static const _localAvatarPrefPrefix = 'rupopi_local_avatar_path_v1_';
 
+  /// Berakhiran `_guest` supaya ikut terhapus bersama data mode tamu.
+  static const _guestProfilePrefKey = 'rupopi_profile_v1_guest';
+
   StreamSubscription<User?>? _authSub;
   User? _user;
   UserProfileModel? _profile;
+  UserProfileModel? _guestProfile;
+  bool _guestHasPayday = false;
   List<String> _localUsageGoals = const [];
   String? _localCustomGoalNote;
   String? _localAvatarPath;
@@ -46,7 +55,13 @@ class AuthProvider extends ChangeNotifier {
 
   bool get isFirebaseReady => FirebaseBootstrap.isInitialized;
   User? get user => _user;
-  UserProfileModel? get profile => _profile;
+  UserProfileModel? get profile => _user == null ? _guestProfile : _profile;
+
+  /// Tanggal gajian dari profil, kosong kalau tamu belum mengaturnya.
+  int? get allowanceCycleDay {
+    if (_user == null && !_guestHasPayday) return null;
+    return profile?.allowanceCycleDay;
+  }
   bool get isSignedInCloud => _user != null;
   bool get isGuestDemo => _user == null;
   bool get hasChosenGuestMode => _hasChosenGuestMode;
@@ -81,6 +96,7 @@ class AuthProvider extends ChangeNotifier {
 
   SubscriptionTier get planTier => _profile?.planTier ?? SubscriptionTier.free;
 
+  /// Foto dari HP, atau karakter Rupopi yang berawalan `asset:`.
   String? get localAvatarPath => _localAvatarPath;
 
   String? get remotePhotoUrl => _profile?.photoUrl ?? _user?.photoURL;
@@ -95,11 +111,12 @@ class AuthProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final savedPath = prefs.getString(_avatarScopeKey);
       if (savedPath != null && savedPath.isNotEmpty) {
-        if (kIsWeb || File(savedPath).existsSync()) {
-          _localAvatarPath = savedPath;
-        } else {
-          _localAvatarPath = null;
+        final path = await _locateAvatar(savedPath);
+        _localAvatarPath = path;
+        if (path == null) {
           await prefs.remove(_avatarScopeKey);
+        } else if (path != savedPath) {
+          await prefs.setString(_avatarScopeKey, path);
         }
       } else {
         _localAvatarPath = null;
@@ -107,6 +124,43 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     } catch (_) {
       // Non-fatal if local preferences are unavailable
+    }
+  }
+
+  /// iPhone memindahkan folder aplikasi setiap kali aplikasinya diperbarui,
+  /// jadi alamat lama tidak berlaku walau fotonya masih ada.
+  Future<String?> _locateAvatar(String savedPath) async {
+    if (kIsWeb || RupopiAvatar.isCharacter(savedPath)) return savedPath;
+    if (File(savedPath).existsSync()) return savedPath;
+    final documents = await getApplicationDocumentsDirectory();
+    final moved = RupopiAvatar.photoIn(documents.path, savedPath);
+    return File(moved).existsSync() ? moved : null;
+  }
+
+  /// Memakai salah satu karakter Rupopi sebagai foto profil.
+  Future<bool> useCharacterAvatar(String path) async {
+    if (!RupopiAvatar.isCharacter(path)) return false;
+    await _deleteAvatarFile();
+    _localAvatarPath = path;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_avatarScopeKey, path);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _deleteAvatarFile() async {
+    final path = _localAvatarPath;
+    if (kIsWeb || path == null || path.isEmpty) return;
+    if (RupopiAvatar.isCharacter(path)) return;
+    try {
+      final file = File(path);
+      if (file.existsSync()) await file.delete();
+    } catch (_) {
+      // Berkas lama yang tertinggal tidak mengganggu.
     }
   }
 
@@ -132,16 +186,7 @@ class AuthProvider extends ChangeNotifier {
         await sourceFile.copy(destFile.path);
         persistedPath = destFile.path;
 
-        // Clean up previous saved avatar file for this account
-        final prev = _localAvatarPath;
-        if (prev != null && prev != persistedPath) {
-          final prevFile = File(prev);
-          if (prevFile.existsSync()) {
-            try {
-              await prevFile.delete();
-            } catch (_) {}
-          }
-        }
+        await _deleteAvatarFile();
       }
 
       _localAvatarPath = persistedPath;
@@ -155,21 +200,14 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> removeProfilePhoto() async {
+    await _deleteAvatarFile();
+    _localAvatarPath = null;
+    notifyListeners();
     try {
-      final prev = _localAvatarPath;
-      if (!kIsWeb && prev != null && prev.isNotEmpty) {
-        final file = File(prev);
-        if (file.existsSync()) {
-          await file.delete();
-        }
-      }
-      _localAvatarPath = null;
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_avatarScopeKey);
-      notifyListeners();
     } catch (_) {
-      _localAvatarPath = null;
-      notifyListeners();
+      // Non-fatal if local preferences are unavailable
     }
   }
 
@@ -225,6 +263,65 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadGuestProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_guestProfilePrefKey);
+      if (raw == null) return;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      _guestHasPayday = map['cycleDay'] != null;
+      _guestProfile = UserProfileModel(
+        uid: 'guest',
+        fullName: map['name'] as String? ?? '',
+        monthlyIncomeTarget: (map['target'] as num?)?.toDouble() ?? 0,
+        allowanceCycleDay: ((map['cycleDay'] as num?)?.toInt() ?? 1).clamp(
+          1,
+          31,
+        ),
+      );
+      notifyListeners();
+    } catch (_) {
+      // Non-fatal if local preferences are unavailable
+    }
+  }
+
+  /// Mode tamu tetap punya nama, target, dan tanggal gajian di HP ini.
+  Future<void> _saveGuestProfile({
+    String? fullName,
+    double? monthlyIncomeTarget,
+    int? allowanceCycleDay,
+  }) async {
+    final name = fullName?.trim();
+    if (allowanceCycleDay != null) _guestHasPayday = true;
+    _guestProfile = (_guestProfile ??
+            const UserProfileModel(uid: 'guest', fullName: ''))
+        .copyWith(
+          fullName: name == guestName ? null : name,
+          monthlyIncomeTarget: monthlyIncomeTarget,
+          allowanceCycleDay: allowanceCycleDay?.clamp(1, 31),
+        );
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _guestProfilePrefKey,
+        jsonEncode({
+          'name': _guestProfile!.fullName,
+          'target': _guestProfile!.monthlyIncomeTarget,
+          if (_guestHasPayday) 'cycleDay': _guestProfile!.allowanceCycleDay,
+        }),
+      );
+    } catch (_) {
+      // Tetap berlaku selama aplikasi terbuka.
+    }
+  }
+
+  /// Nama yang benar-benar diisi, kosong kalau tamu belum memperkenalkan diri.
+  String get chosenName {
+    final name = displayName;
+    return name == guestName ? '' : name;
+  }
+
   String get displayName {
     if (_profile != null && _profile!.fullName.trim().isNotEmpty) {
       return _profile!.fullName.trim();
@@ -235,7 +332,8 @@ class AuthProvider extends ChangeNotifier {
       final email = _user!.email;
       if (email != null && email.contains('@')) return email.split('@').first;
     }
-    return 'Tamu Rupopi';
+    final guest = _guestProfile?.fullName.trim() ?? '';
+    return guest.isEmpty ? guestName : guest;
   }
 
   String get emailLabel => _user?.email ?? _profile?.email ?? 'Belum masuk akun';
@@ -312,7 +410,9 @@ class AuthProvider extends ChangeNotifier {
         ? user.displayName!.trim()
         : (fallbackName?.trim().isNotEmpty == true)
             ? fallbackName!.trim()
-            : (user.email?.split('@').first ?? 'Pengguna Rupopi');
+            : (_guestProfile?.fullName.trim().isNotEmpty == true)
+                ? _guestProfile!.fullName.trim()
+                : (user.email?.split('@').first ?? 'Pengguna Rupopi');
 
     try {
       final snap = await docRef.get();
@@ -349,8 +449,9 @@ class AuthProvider extends ChangeNotifier {
           email: user.email,
           photoUrl: user.photoURL,
           currency: 'IDR',
-          monthlyIncomeTarget: 0,
-          allowanceCycleDay: 1,
+          // Yang sudah diisi di mode tamu tidak perlu diketik ulang.
+          monthlyIncomeTarget: _guestProfile?.monthlyIncomeTarget ?? 0,
+          allowanceCycleDay: _guestProfile?.allowanceCycleDay ?? 1,
           authProvider: resolvedProvider,
           planTier: SubscriptionTier.free,
           onboardingCompleted: false,
@@ -693,7 +794,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       await current.sendEmailVerification();
       _infoMessage =
-          'Email verifikasi dikirim ke ${current.email ?? 'email Anda'}.';
+          'Email verifikasi dikirim ke ${current.email ?? 'emailmu'}.';
       return true;
     } on FirebaseAuthException catch (e) {
       _errorMessage = AuthValidators.mapFirebaseAuthError(
@@ -744,11 +845,6 @@ class AuthProvider extends ChangeNotifier {
       await _saveLocalUsageGoals(resolvedGoals, resolvedNote);
     }
 
-    if (user == null) {
-      notifyListeners();
-      return true;
-    }
-
     if (fullName != null) {
       final err = AuthValidators.validateName(fullName);
       if (err != null) {
@@ -756,6 +852,15 @@ class AuthProvider extends ChangeNotifier {
         notifyListeners();
         return false;
       }
+    }
+
+    if (user == null) {
+      await _saveGuestProfile(
+        fullName: fullName,
+        monthlyIncomeTarget: monthlyIncomeTarget,
+        allowanceCycleDay: allowanceCycleDay,
+      );
+      return true;
     }
 
     _isLoading = true;
@@ -986,10 +1091,13 @@ class AuthProvider extends ChangeNotifier {
     }
     _user = null;
     _profile = null;
+    _guestProfile = null;
+    _guestHasPayday = false;
     _hasChosenGuestMode = false;
     _errorMessage = null;
     _infoMessage = null;
     await _loadLocalAvatar();
+    await _loadGuestProfile();
     notifyListeners();
   }
 

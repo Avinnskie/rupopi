@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sakuflow/src/components/atoms/pill_button.dart';
 import 'package:sakuflow/src/components/atoms/rupi_rive_mascot.dart';
-import 'package:sakuflow/src/components/atoms/user_avatar.dart';
 import 'package:sakuflow/src/components/molecules/rupi_loading_view.dart';
 import 'package:sakuflow/src/components/templates/account_template.dart';
 import 'package:sakuflow/src/components/templates/auth_template.dart';
 import 'package:sakuflow/src/components/templates/onboarding_template.dart';
 import 'package:sakuflow/src/data/user_profile_model.dart';
 import 'package:sakuflow/src/lib/auth_validators.dart';
+import 'package:sakuflow/src/lib/rupopi_avatar.dart';
 
 void main() {
   group('AuthValidators & UserProfileModel SaaS guarantees', () {
@@ -294,15 +294,14 @@ void main() {
       expect(tester.takeException(), isNull);
 
       var galleryPicked = false;
+      (String, String?)? savedIdentity;
       await tester.pumpWidget(
         MaterialApp(
           home: AccountTemplate(
             isSignedInCloud: true,
             isLoading: false,
-            isSyncing: false,
             displayName: 'Avin Pratama',
             emailLabel: 'avin@rupopi.id',
-            syncStatusLabel: 'Sinkronisasi Cloud Firestore Aktif',
             isEmailVerified: false,
             hasPasswordProvider: true,
             hasGoogleProvider: false,
@@ -314,18 +313,21 @@ void main() {
               allowanceCycleDay: 25,
               monthlyIncomeTarget: 5000000,
             ),
-            onPickPhotoFromGallery: () async => galleryPicked = true,
-            onPickPhotoFromCamera: () async {},
-            onRemovePhoto: () async {},
+            paydayDay: 25,
+            onPickPhotoFromGallery: () async {
+              galleryPicked = true;
+              return null;
+            },
+            onPickPhotoFromCamera: () async => null,
             onSyncNow: () async {},
-            onUpdateProfile: ({
-              required fullName,
-              required monthlyIncomeTarget,
-              required allowanceCycleDay,
-            }) async =>
-                true,
-            onSendEmailVerification: () async {},
-            onRefreshVerification: () async {},
+            onSaveIdentity: ({required name, avatarPath}) async {
+              savedIdentity = (name, avatarPath);
+              return true;
+            },
+            onSavePayday: (_) async => true,
+            onSaveIncomeTarget: (_) async => true,
+            onSendEmailVerification: () async => true,
+            onCheckVerification: ({required isQuiet}) async {},
             onChangePassword: ({
               required currentPassword,
               required newPassword,
@@ -342,10 +344,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Akun'), findsOneWidget);
+      expect(find.text('Profil'), findsOneWidget);
       expect(find.text('Rupopi Free'), findsOneWidget);
       expect(find.text('Email belum diverifikasi'), findsOneWidget);
-      expect(find.text('Tanggal Gajian / Kiriman'), findsOneWidget);
+      expect(find.text('Gajian tiap tanggal 25'), findsOneWidget);
       expect(find.text('Ubah Kata Sandi'), findsOneWidget);
       expect(find.text('Hubungkan Google'), findsOneWidget);
       expect(find.text('Hapus Akun'), findsOneWidget);
@@ -353,16 +355,21 @@ void main() {
       expect(find.textContaining('Sinkron'), findsNothing);
       expect(find.textContaining('Cloud'), findsNothing);
       expect(find.textContaining('Firestore'), findsNothing);
-      // Tap UserAvatar -> opens the Foto Profil page & triggers gallery callback
-      expect(find.byType(UserAvatar), findsOneWidget);
-      await tester.tap(find.byTooltip('Ubah foto profil'));
+
+      // Foto dan nama diubah di satu halaman, baru berlaku setelah disimpan.
+      await tester.tap(find.byTooltip('Edit profil'));
       await tester.pumpAndSettle();
-      expect(find.text('Foto Profil'), findsOneWidget);
-      expect(find.text('Pilih dari Galeri'), findsOneWidget);
-      expect(find.text('Ambil Foto dengan Kamera'), findsOneWidget);
-      await tester.tap(find.text('Pilih dari Galeri'));
+      await tester.tap(find.text('Galeri'));
       await tester.pumpAndSettle();
       expect(galleryPicked, isTrue);
+      await tester.tap(find.bySemanticsLabel('Wisudawan'));
+      await tester.pumpAndSettle();
+      expect(savedIdentity, isNull);
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(savedIdentity?.$1, 'Avin Pratama');
+      expect(RupopiAvatar.isCharacter(savedIdentity?.$2), isTrue);
+      expect(find.text('Edit Profil'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

@@ -80,6 +80,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     AuthProvider auth,
   ) async {
     await finance.initialize();
+    final cycleDay = auth.allowanceCycleDay;
+    if (cycleDay != null) await finance.adoptAllowanceCycleDay(cycleDay);
     if (!mounted) return;
     await HomeWidgetSyncService.instance.initialize();
     await HomeWidgetSyncService.instance.syncFromFinance(

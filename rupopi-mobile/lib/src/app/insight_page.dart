@@ -9,17 +9,23 @@ class InsightPage extends StatefulWidget {
   const InsightPage({
     super.key,
     this.initialTab = InsightTab.statistics,
+    this.initialFilter,
   });
 
   final InsightTab initialTab;
 
+  /// Kosong berarti bulan ini.
+  final InsightDateFilter? initialFilter;
+
   static Future<void> open(
     BuildContext context, {
     InsightTab initialTab = InsightTab.statistics,
+    InsightDateFilter? initialFilter,
   }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => InsightPage(initialTab: initialTab),
+        builder: (_) =>
+            InsightPage(initialTab: initialTab, initialFilter: initialFilter),
       ),
     );
   }
@@ -36,7 +42,7 @@ class _InsightPageState extends State<InsightPage> {
   void initState() {
     super.initState();
     _activeTab = widget.initialTab;
-    _dateFilter = InsightDateFilter.thisMonth();
+    _dateFilter = widget.initialFilter ?? InsightDateFilter.thisMonth();
   }
 
   @override

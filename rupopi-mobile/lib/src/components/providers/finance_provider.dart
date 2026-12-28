@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../data/index.dart';
 import 'package:sakuflow/src/lib/index.dart';
+import 'package:sakuflow/src/lib/payday.dart';
 import 'package:sakuflow/src/lib/receipt_header_reader.dart';
 import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
 
@@ -49,6 +50,7 @@ class FinanceProvider extends ChangeNotifier {
   static const _hiddenWalletsPrefKey = 'sakuflow_hidden_wallet_ids_v1';
   static const _hideTotalWalletPrefKey = 'sakuflow_hide_total_wallet_balance_v1';
   static const _nextAllowancePrefKey = 'rupopi_next_allowance_date_v1';
+  static const _allowanceCycleDayPrefKey = 'rupopi_allowance_cycle_day_v1';
   static const _dismissedCheckInsPrefKey = 'rupopi_dismissed_checkins_v1';
 
   List<WalletModel> _wallets = [];
@@ -61,6 +63,10 @@ class FinanceProvider extends ChangeNotifier {
   Set<String> _hiddenWalletIds = <String>{};
   bool _hideTotalWalletBalance = false;
   DateTime _nextAllowanceDate = _defaultNextAllowanceDate();
+
+  /// Tanggal gajian rutin dari profil. Kosong kalau belum pernah diatur.
+  int? _allowanceCycleDay;
+  bool _hasSavedAllowanceDate = false;
   Set<String> _dismissedCheckInWeeks = <String>{};
   ScannerPrefillDraft? _pendingScannerDraft;
 
@@ -434,13 +440,18 @@ class FinanceProvider extends ChangeNotifier {
       _hiddenWalletIds = savedIds.toSet();
       _hideTotalWalletBalance =
           prefs.getBool(_hideTotalWalletPrefKey) ?? false;
-      final savedAllowance = prefs.getString(_nextAllowancePrefKey);
-      if (savedAllowance != null) {
-        final parsed = DateTime.tryParse(savedAllowance);
-        if (parsed != null &&
-            parsed.isAfter(DateTime.now().subtract(const Duration(days: 1)))) {
-          _nextAllowanceDate = parsed;
-        }
+      _allowanceCycleDay = prefs.getInt(_allowanceCycleDayPrefKey);
+      final now = DateTime.now();
+      final savedAllowance = DateTime.tryParse(
+        prefs.getString(_nextAllowancePrefKey) ?? '',
+      );
+      if (savedAllowance != null &&
+          savedAllowance.isAfter(now.subtract(const Duration(days: 1)))) {
+        _nextAllowanceDate = savedAllowance;
+        _hasSavedAllowanceDate = true;
+      } else if (_allowanceCycleDay != null) {
+        // Gajian yang lalu sudah lewat, jadi lanjut ke bulan berikutnya.
+        _nextAllowanceDate = Payday.nextAfter(now, _allowanceCycleDay!);
       }
       final savedDismissed =
           prefs.getStringList(_dismissedCheckInsPrefKey) ?? const [];
@@ -462,6 +473,9 @@ class FinanceProvider extends ChangeNotifier {
         _nextAllowancePrefKey,
         _nextAllowanceDate.toIso8601String(),
       );
+      if (_allowanceCycleDay != null) {
+        await prefs.setInt(_allowanceCycleDayPrefKey, _allowanceCycleDay!);
+      }
       await prefs.setStringList(
         _dismissedCheckInsPrefKey,
         _dismissedCheckInWeeks.toList(),
@@ -1189,14 +1203,24 @@ class FinanceProvider extends ChangeNotifier {
     clearSessionState();
   }
 
-  /// Helper to align `nextAllowanceDate` with a chosen monthly payday (1..31).
+  /// Memakai tanggal gajian rutin yang baru dipilih di profil.
   Future<void> syncAllowanceCycleDay(int dayOfMonth) async {
-    final now = DateTime.now();
-    final clampedDay = dayOfMonth.clamp(1, 28);
-    var candidate = DateTime(now.year, now.month, clampedDay);
-    if (!candidate.isAfter(DateTime(now.year, now.month, now.day))) {
-      candidate = DateTime(now.year, now.month + 1, clampedDay);
+    _allowanceCycleDay = dayOfMonth.clamp(1, 31);
+    await setNextAllowanceDate(
+      Payday.nextAfter(DateTime.now(), _allowanceCycleDay!),
+    );
+  }
+
+  /// Mengikuti tanggal gajian di profil saat aplikasi dibuka, misalnya setelah
+  /// diubah dari HP lain. Tanggal yang sengaja digeser sendiri di Rencana tidak
+  /// diutak-atik sampai tanggal itu lewat.
+  Future<void> adoptAllowanceCycleDay(int dayOfMonth) async {
+    final day = dayOfMonth.clamp(1, 31);
+    if (_allowanceCycleDay == day) return;
+    if (_allowanceCycleDay != null || !_hasSavedAllowanceDate) {
+      return syncAllowanceCycleDay(day);
     }
-    await setNextAllowanceDate(candidate);
+    _allowanceCycleDay = day;
+    await _savePrivacyPrefs();
   }
 }

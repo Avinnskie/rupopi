@@ -94,7 +94,7 @@ class AppLockProvider extends ChangeNotifier {
   }
 
   String get summary {
-    if (!isEnabled) return 'Lindungi catatanmu dengan PIN';
+    if (!isEnabled) return 'Mati';
     return canUseBiometric
         ? 'PIN, ${_biometricKind.inSentence}'
         : 'PIN aktif';

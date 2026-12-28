@@ -1,14 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:sakuflow/src/data/transaction_model.dart';
+import 'package:sakuflow/src/lib/formatters.dart';
+import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
+import 'package:sakuflow/src/lib/insight_date_filter.dart';
+import 'package:sakuflow/src/lib/payday.dart';
+import 'package:sakuflow/src/lib/rupopi_avatar.dart';
+import 'package:sakuflow/src/lib/voucher_insight.dart';
 
 import '../components/atoms/index.dart';
 import '../components/organisms/app_lock_settings_page.dart';
 import '../components/organisms/home_widget_settings_page.dart';
 import '../components/organisms/notification_center_page.dart';
+import '../components/organisms/streak_detail_page.dart';
+import '../components/organisms/transaction_calculator_page.dart';
+import '../components/organisms/voucher_insight_page.dart';
 import '../components/providers/index.dart';
 import '../components/templates/index.dart';
 import 'app_lock_pin_page.dart';
+import 'insight_page.dart';
 import 'onboarding_page.dart';
 
 class AccountPage extends StatelessWidget {
@@ -17,9 +30,9 @@ class AccountPage extends StatelessWidget {
   final bool embeddedInShell;
 
   static Future<void> open(BuildContext context) {
-    return Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const AccountPage()),
-    );
+    return Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute<void>(builder: (_) => const AccountPage()));
   }
 
   @override
@@ -28,50 +41,70 @@ class AccountPage extends StatelessWidget {
     final finance = context.watch<FinanceProvider>();
     final notifications = context.watch<NotificationProvider>();
     final appLock = context.watch<AppLockProvider>();
+    final streak = finance.loggingStreak;
 
     return AccountTemplate(
       embeddedInShell: embeddedInShell,
       isSignedInCloud: auth.isSignedInCloud,
       isLoading: auth.isLoading,
-      isSyncing: finance.isSyncing,
       displayName: auth.displayName,
+      chosenName: auth.chosenName,
       emailLabel: auth.emailLabel,
-      syncStatusLabel: auth.syncStatusLabel,
       isEmailVerified: auth.isEmailVerified,
       hasPasswordProvider: auth.hasPasswordProvider,
       hasGoogleProvider: auth.hasGoogleProvider,
       planTier: auth.planTier,
       profile: auth.profile,
-      localPhotoPath: auth.localAvatarPath,
+      avatarPath: auth.localAvatarPath,
       remotePhotoUrl: auth.remotePhotoUrl,
       usageGoals: auth.usageGoals,
       customGoalNote: auth.customGoalNote,
-      errorMessage: auth.errorMessage,
-      infoMessage: auth.infoMessage,
-      notificationSummary: notifications.settingsSummary,
+      activity: ProfileActivity(
+        streakDays: streak.currentStreakDays,
+        longestStreakDays: streak.longestStreakDays,
+        noteCount: finance.transactions.length,
+        voucherSaved: finance.transactions
+            .where(VoucherInsight.usesVoucher)
+            .fold(0.0, (sum, t) => sum + t.discountAmount),
+      ),
+      paydayDay: auth.allowanceCycleDay,
+      incomeThisMonth: finance.currentMonthIncome,
+      accountContents: [
+        ('Dompet', finance.wallets.length),
+        ('Catatan', finance.transactions.length),
+        ('Tabungan', finance.savingsGoals.length),
+        ('Budget', finance.budgets.length),
+        ('Tagihan & utang', finance.billsDebts.length),
+        ('Uang titipan', finance.entrustedFunds.length),
+      ],
+      notificationValue: notifications.settingsValue,
+      appLockValue: appLock.summary,
+      onOpenStreak: () => StreakDetailPage.open(
+        context,
+        streak: streak,
+        onLogNow: () => TransactionCalculatorPage.open(
+          context,
+          initialType: TransactionType.expense,
+        ),
+      ),
+      onOpenHistory: () => InsightPage.open(
+        context,
+        initialTab: InsightTab.history,
+        initialFilter: const InsightDateFilter.allTime(),
+      ),
+      onOpenVouchers: () => VoucherInsightPage.open(
+        context,
+        filter: const InsightDateFilter.allTime(),
+      ),
       onOpenNotifications: () => NotificationCenterPage.open(
         context,
         initialTab: NotificationCenterTab.settings,
       ),
       onOpenWidgets: () => HomeWidgetSettingsPage.open(context),
-      appLockSummary: appLock.summary,
       onOpenAppLock: () => _openAppLock(context, appLock),
       onOpenOnboarding: () => OnboardingPage.open(context),
-      onPickPhotoFromGallery: () =>
-          _pickProfilePhoto(context, auth, ImageSource.gallery),
-      onPickPhotoFromCamera: () =>
-          _pickProfilePhoto(context, auth, ImageSource.camera),
-      onRemovePhoto: () async {
-        await auth.removeProfilePhoto();
-        if (context.mounted) {
-          SakuToast.show(
-            context,
-            title: 'Foto profil dihapus',
-            subtitle: 'Kembali menggunakan inisial namamu',
-            icon: Icons.check_circle_outline_rounded,
-          );
-        }
-      },
+      onPickPhotoFromGallery: () => _pickPhoto(context, ImageSource.gallery),
+      onPickPhotoFromCamera: () => _pickPhoto(context, ImageSource.camera),
       onSyncNow: () async {
         await finance.syncNow();
         if (context.mounted) {
@@ -83,71 +116,96 @@ class AccountPage extends StatelessWidget {
           );
         }
       },
-      onUpdateProfile: ({
-        required String fullName,
-        required double monthlyIncomeTarget,
-        required int allowanceCycleDay,
-      }) async {
-        final ok = await auth.updateProfile(
-          fullName: fullName,
-          monthlyIncomeTarget: monthlyIncomeTarget,
-          allowanceCycleDay: allowanceCycleDay,
-        );
+      onSaveIdentity: ({required String name, String? avatarPath}) =>
+          _saveIdentity(context, name: name, avatarPath: avatarPath),
+      onSavePayday: (day) => _savePayday(context, day),
+      onSaveIncomeTarget: (target) async {
+        final ok = await auth.updateProfile(monthlyIncomeTarget: target);
+        if (!context.mounted) return ok;
         if (ok) {
-          await finance.syncAllowanceCycleDay(allowanceCycleDay);
-          await notifications.syncWithFinance(
-            finance,
-            allowanceCycleDay: allowanceCycleDay,
-            forceReschedule: true,
-            emitInstantBudgetAlerts: false,
+          SakuToast.show(
+            context,
+            title: target > 0 ? 'Target tersimpan' : 'Target dihapus',
+            subtitle: target > 0
+                ? '${SakuFormatters.rupiah(target)} tiap bulan'
+                : null,
+            icon: Icons.check_circle_outline_rounded,
           );
-          if (context.mounted) {
-            SakuToast.show(
-              context,
-              title: 'Profil diperbarui',
-              subtitle: 'Tanggal rutin tiap tanggal $allowanceCycleDay',
-            );
-          }
-        } else if (context.mounted) {
+        } else {
           _showFailure(context, auth);
         }
         return ok;
       },
       onSendEmailVerification: () async {
-        await auth.sendEmailVerification();
+        final sent = await auth.sendEmailVerification();
+        if (!sent && context.mounted) _showFailure(context, auth);
+        return sent;
       },
-      onRefreshVerification: () async {
+      onCheckVerification: ({required bool isQuiet}) async {
         final verified = await auth.refreshEmailVerificationStatus();
-        if (context.mounted) {
+        if (!context.mounted || !verified && isQuiet) return;
+        SakuToast.show(
+          context,
+          title: verified ? 'Email sudah terverifikasi' : 'Belum terverifikasi',
+          subtitle: verified
+              ? 'Terima kasih sudah memastikan emailmu'
+              : 'Buka tautan di kotak masuk emailmu lalu cek lagi',
+          icon: verified
+              ? Icons.verified_rounded
+              : Icons.mark_email_unread_outlined,
+        );
+      },
+      onChangePassword:
+          ({
+            required String currentPassword,
+            required String newPassword,
+            required String confirmPassword,
+          }) async {
+            final ok = await auth.changePassword(
+              currentPassword: currentPassword,
+              newPassword: newPassword,
+              confirmPassword: confirmPassword,
+            );
+            if (!context.mounted) return ok;
+            if (ok) {
+              SakuToast.show(
+                context,
+                title: 'Kata sandi sudah diganti',
+                icon: Icons.check_circle_outline_rounded,
+              );
+            } else {
+              _showFailure(context, auth);
+            }
+            return ok;
+          },
+      onForgotPassword: () async {
+        final sent = await auth.sendPasswordResetEmail(auth.emailLabel);
+        if (!context.mounted) return sent;
+        if (sent) {
           SakuToast.show(
             context,
-            title: verified
-                ? 'Email sudah terverifikasi'
-                : 'Email belum terverifikasi',
-            subtitle: verified
-                ? 'Akun Rupopi kamu sudah aktif sepenuhnya'
-                : 'Buka tautan di kotak masuk emailmu lalu cek lagi',
-            icon: verified
-                ? Icons.verified_rounded
-                : Icons.mark_email_unread_outlined,
+            title: 'Tautan sudah dikirim',
+            subtitle: 'Cek kotak masuk ${auth.emailLabel}',
+            icon: Icons.mark_email_unread_outlined,
           );
+        } else {
+          _showFailure(context, auth);
         }
-      },
-      onChangePassword: ({
-        required String currentPassword,
-        required String newPassword,
-        required String confirmPassword,
-      }) async {
-        final ok = await auth.changePassword(
-          currentPassword: currentPassword,
-          newPassword: newPassword,
-          confirmPassword: confirmPassword,
-        );
-        if (!ok && context.mounted) _showFailure(context, auth);
-        return ok;
+        return sent;
       },
       onLinkGoogle: () async {
-        await auth.linkGoogleAccount();
+        final linked = await auth.linkGoogleAccount();
+        if (!context.mounted) return;
+        if (linked) {
+          SakuToast.show(
+            context,
+            title: 'Google sudah terhubung',
+            subtitle: 'Kamu bisa masuk pakai akun Google',
+            icon: Icons.check_circle_outline_rounded,
+          );
+        } else {
+          _showFailure(context, auth);
+        }
       },
       onSignOut: () async {
         finance.clearSessionState();
@@ -197,6 +255,84 @@ class AccountPage extends StatelessWidget {
     );
   }
 
+  Future<bool> _saveIdentity(
+    BuildContext context, {
+    required String name,
+    String? avatarPath,
+  }) async {
+    final auth = context.read<AuthProvider>();
+    final finance = context.read<FinanceProvider>();
+
+    if (name.isNotEmpty && name != auth.chosenName) {
+      final saved = await auth.updateProfile(fullName: name);
+      if (!saved) {
+        if (context.mounted) _showFailure(context, auth);
+        return false;
+      }
+      // Widget layar utama ikut menyapa dengan nama baru.
+      unawaited(
+        HomeWidgetSyncService.instance.syncFromFinance(
+          finance,
+          userName: auth.displayName,
+          force: true,
+        ),
+      );
+    }
+
+    if (avatarPath != null) {
+      final saved = avatarPath.isEmpty
+          ? await auth.removeProfilePhoto().then((_) => true)
+          : RupopiAvatar.isCharacter(avatarPath)
+          ? await auth.useCharacterAvatar(avatarPath)
+          : await auth.updateProfilePhoto(avatarPath);
+      if (!saved) {
+        if (context.mounted) {
+          SakuToast.warning(
+            context,
+            title: 'Foto belum bisa disimpan',
+            subtitle: 'Coba pilih gambar lain ya.',
+          );
+        }
+        return false;
+      }
+    }
+
+    // Tanpa pesan: foto dan nama barunya langsung terlihat di atas halaman,
+    // dan pesannya justru akan menutupinya.
+    return true;
+  }
+
+  Future<bool> _savePayday(BuildContext context, int day) async {
+    final auth = context.read<AuthProvider>();
+    final finance = context.read<FinanceProvider>();
+    final notifications = context.read<NotificationProvider>();
+    if (!await auth.updateProfile(allowanceCycleDay: day)) {
+      if (context.mounted) _showFailure(context, auth);
+      return false;
+    }
+    await finance.syncAllowanceCycleDay(day);
+    await notifications.syncWithFinance(
+      finance,
+      allowanceCycleDay: day,
+      forceReschedule: true,
+      emitInstantBudgetAlerts: false,
+    );
+    if (context.mounted) {
+      final days = Payday.daysUntil(DateTime.now(), day);
+      SakuToast.show(
+        context,
+        title: 'Gajian tiap tanggal $day',
+        subtitle: switch (days) {
+          0 => 'Hari ini',
+          1 => 'Besok',
+          _ => '$days hari lagi',
+        },
+        icon: Icons.check_circle_outline_rounded,
+      );
+    }
+    return true;
+  }
+
   Future<void> _openAppLock(BuildContext context, AppLockProvider lock) async {
     if (lock.isEnabled) {
       await AppLockSettingsPage.open(
@@ -220,44 +356,26 @@ class AccountPage extends StatelessWidget {
     }
   }
 
-  Future<void> _pickProfilePhoto(
-    BuildContext context,
-    AuthProvider auth,
-    ImageSource source,
-  ) async {
+  /// Mengembalikan alamat foto yang dipilih. Fotonya baru dipakai setelah
+  /// profilnya disimpan.
+  Future<String?> _pickPhoto(BuildContext context, ImageSource source) async {
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
+      final picked = await ImagePicker().pickImage(
         source: source,
         maxWidth: 640,
         maxHeight: 640,
         imageQuality: 85,
       );
-      if (picked == null) return;
-      final saved = await auth.updateProfilePhoto(picked.path);
-      if (!context.mounted) return;
-      if (saved) {
-        SakuToast.show(
-          context,
-          title: 'Foto profil diperbarui',
-          subtitle: 'Tampilan profil dan berandamu sudah diperbarui',
-          icon: Icons.check_circle_outline_rounded,
-        );
-      } else {
-        SakuToast.warning(
-          context,
-          title: 'Foto belum bisa disimpan',
-          subtitle: 'Coba pilih gambar lain ya.',
-        );
-      }
+      return picked?.path;
     } catch (_) {
       if (context.mounted) {
         SakuToast.warning(
           context,
-          title: 'Akses foto tidak tersedia',
+          title: 'Foto belum bisa dibuka',
           subtitle: 'Pastikan izin kamera atau galeri sudah diaktifkan.',
         );
       }
+      return null;
     }
   }
 }

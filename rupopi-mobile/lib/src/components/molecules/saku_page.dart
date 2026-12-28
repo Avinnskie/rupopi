@@ -284,6 +284,22 @@ Future<bool> confirmDelete(
   BuildContext context, {
   required String title,
   required String message,
+  String actionLabel = 'Hapus',
+}) => confirmAction(
+  context,
+  title: title,
+  message: message,
+  actionLabel: actionLabel,
+  isDestructive: true,
+);
+
+/// Meminta kepastian untuk satu tindakan.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String actionLabel,
+  bool isDestructive = false,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -310,9 +326,13 @@ Future<bool> confirmDelete(
           child: const Text('Batal'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: SakuColors.danger),
+          style: FilledButton.styleFrom(
+            backgroundColor: isDestructive
+                ? SakuColors.danger
+                : SakuColors.ink,
+          ),
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text('Hapus'),
+          child: Text(actionLabel),
         ),
       ],
     ),

@@ -613,7 +613,7 @@ void main() {
       await _typePin(tester, _pin);
       await _settle(tester);
       expect(lock.isEnabled, isFalse);
-      expect(find.text('Lindungi catatanmu dengan PIN'), findsOneWidget);
+      expect(find.text('Mati'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       expect(tester.takeException(), isNull);
     });

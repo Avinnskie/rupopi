@@ -6,6 +6,7 @@ import '../data/savings_goal_model.dart';
 import '../data/transaction_model.dart';
 import 'finance_planner_engine.dart';
 import 'formatters.dart';
+import 'payday.dart';
 
 /// Pure deterministic planner that computes:
 /// 1. OS-level scheduled local notifications (smart no-log daily reminders,
@@ -179,10 +180,17 @@ class RupopiNotificationPlanner {
 
     // 4. Payday & Savings Allocation Reminder (monthly cycle day at 09:00)
     if (preferences.paydaySavingsReminder) {
-      final safeDay = allowanceCycleDay.clamp(1, 28);
-      var nextPayday = DateTime(now.year, now.month, safeDay, 9, 0);
+      var nextPayday = Payday.inMonth(
+        now.year,
+        now.month,
+        allowanceCycleDay,
+      ).add(const Duration(hours: 9));
       if (!nextPayday.isAfter(now)) {
-        nextPayday = DateTime(now.year, now.month + 1, safeDay, 9, 0);
+        nextPayday = Payday.inMonth(
+          now.year,
+          now.month + 1,
+          allowanceCycleDay,
+        ).add(const Duration(hours: 9));
       }
       plans.add(
         ScheduledNotificationPlan(

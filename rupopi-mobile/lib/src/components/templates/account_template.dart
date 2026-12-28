@@ -1,51 +1,73 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:sakuflow/src/data/user_profile_model.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
+import 'package:sakuflow/src/lib/payday.dart';
+import 'package:sakuflow/src/lib/rupopi_assets.dart';
 
 import '../atoms/index.dart';
 import '../molecules/index.dart';
+import '../organisms/email_verification_card.dart';
 import '../organisms/profile_pages.dart';
 
-/// Minimalist, human-friendly Profile & Account screen for Rupopi.
-/// Clean pure-white surface, hairline grouped settings, quiet pull-to-refresh,
-/// and natural everyday Indonesian language without technical/sync jargon.
+/// Kebiasaan mencatat yang diringkas di atas halaman Profil.
+class ProfileActivity {
+  const ProfileActivity({
+    this.streakDays = 0,
+    this.longestStreakDays = 0,
+    this.noteCount = 0,
+    this.voucherSaved = 0,
+  });
+
+  final int streakDays;
+  final int longestStreakDays;
+  final int noteCount;
+  final double voucherSaved;
+}
+
+/// Halaman Profil: siapa kamu, kebiasaan mencatatmu, lalu pengaturan yang
+/// dikelompokkan menurut kegunaannya. Yang menghapus data ada di paling bawah.
 class AccountTemplate extends StatelessWidget {
   const AccountTemplate({
     super.key,
     this.embeddedInShell = false,
     required this.isSignedInCloud,
     required this.isLoading,
-    required this.isSyncing,
     required this.displayName,
+    this.chosenName,
     required this.emailLabel,
-    required this.syncStatusLabel,
     required this.isEmailVerified,
     required this.hasPasswordProvider,
     required this.hasGoogleProvider,
     required this.planTier,
     this.profile,
-    this.localPhotoPath,
+    this.avatarPath,
     this.remotePhotoUrl,
     this.usageGoals = const [],
     this.customGoalNote,
-    this.errorMessage,
-    this.infoMessage,
-    this.notificationSummary,
+    this.activity = const ProfileActivity(),
+    this.paydayDay,
+    this.incomeThisMonth = 0,
+    this.accountContents = const [],
+    this.notificationValue,
+    this.appLockValue,
+    this.onOpenStreak,
+    this.onOpenHistory,
+    this.onOpenVouchers,
     this.onOpenNotifications,
     this.onOpenWidgets,
-    this.appLockSummary,
     this.onOpenAppLock,
     this.onOpenOnboarding,
     this.onPickPhotoFromGallery,
     this.onPickPhotoFromCamera,
-    this.onRemovePhoto,
     required this.onSyncNow,
-    required this.onUpdateProfile,
+    required this.onSaveIdentity,
+    required this.onSavePayday,
+    required this.onSaveIncomeTarget,
     required this.onSendEmailVerification,
-    required this.onRefreshVerification,
+    required this.onCheckVerification,
     required this.onChangePassword,
+    this.onForgotPassword,
     required this.onLinkGoogle,
     required this.onSignOut,
     required this.onDeleteAccount,
@@ -56,566 +78,114 @@ class AccountTemplate extends StatelessWidget {
   final bool embeddedInShell;
   final bool isSignedInCloud;
   final bool isLoading;
-  final bool isSyncing;
   final String displayName;
+
+  /// Nama yang diisi sendiri. Kosong untuk tamu yang belum mengisinya.
+  final String? chosenName;
   final String emailLabel;
-  final String syncStatusLabel;
   final bool isEmailVerified;
   final bool hasPasswordProvider;
   final bool hasGoogleProvider;
   final SubscriptionTier planTier;
   final UserProfileModel? profile;
-  final String? localPhotoPath;
+  final String? avatarPath;
   final String? remotePhotoUrl;
   final List<String> usageGoals;
   final String? customGoalNote;
-  final String? errorMessage;
-  final String? infoMessage;
-  final String? notificationSummary;
+  final ProfileActivity activity;
+
+  /// Tanggal gajian rutin, kosong kalau belum diatur.
+  final int? paydayDay;
+  final double incomeThisMonth;
+
+  /// Isi akun yang ikut hilang kalau akunnya dihapus.
+  final List<(String label, int count)> accountContents;
+  final String? notificationValue;
+  final String? appLockValue;
+
+  final VoidCallback? onOpenStreak;
+  final VoidCallback? onOpenHistory;
+  final VoidCallback? onOpenVouchers;
   final VoidCallback? onOpenNotifications;
   final VoidCallback? onOpenWidgets;
-  final String? appLockSummary;
   final VoidCallback? onOpenAppLock;
   final VoidCallback? onOpenOnboarding;
-  final Future<void> Function()? onPickPhotoFromGallery;
-  final Future<void> Function()? onPickPhotoFromCamera;
-  final Future<void> Function()? onRemovePhoto;
+  final Future<String?> Function()? onPickPhotoFromGallery;
+  final Future<String?> Function()? onPickPhotoFromCamera;
 
   final Future<void> Function() onSyncNow;
-  final Future<bool> Function({
-    required String fullName,
-    required double monthlyIncomeTarget,
-    required int allowanceCycleDay,
-  }) onUpdateProfile;
-  final Future<void> Function() onSendEmailVerification;
-  final Future<void> Function() onRefreshVerification;
-  final Future<bool> Function({
-    required String currentPassword,
-    required String newPassword,
-    required String confirmPassword,
-  }) onChangePassword;
+  final SaveIdentity onSaveIdentity;
+  final Future<bool> Function(int day) onSavePayday;
+  final Future<bool> Function(double target) onSaveIncomeTarget;
+  final Future<bool> Function() onSendEmailVerification;
+  final Future<void> Function({required bool isQuiet}) onCheckVerification;
+  final ChangePassword onChangePassword;
+  final Future<bool> Function()? onForgotPassword;
   final Future<void> Function() onLinkGoogle;
   final Future<void> Function() onSignOut;
   final Future<bool> Function({String? currentPassword}) onDeleteAccount;
   final VoidCallback onGoToSignIn;
   final Future<void> Function() onResetDemoData;
 
-  String _goalsSummary() {
-    if (usageGoals.isNotEmpty) {
-      final preview = usageGoals
-          .map(RupopiUsageGoalOption.labelForId)
-          .take(2)
-          .join(', ');
-      return usageGoals.length > 2
-          ? '$preview +${usageGoals.length - 2}'
-          : preview;
-    }
-    if (customGoalNote?.trim().isNotEmpty == true) {
-      return customGoalNote!.trim();
-    }
-    return 'Sesuaikan dengan kebutuhanmu';
-  }
-
-  String _paydaySummary() {
-    final day = profile?.allowanceCycleDay ?? 1;
-    final target = profile?.monthlyIncomeTarget ?? 0;
-    if (target > 0) {
-      return 'Tiap tgl $day, target ${SakuFormatters.compactRupiah(target)}';
-    }
-    return 'Tiap tanggal $day';
-  }
+  double get _incomeTarget => profile?.monthlyIncomeTarget ?? 0;
 
   @override
   Widget build(BuildContext context) {
-    final canEditPhoto =
-        onPickPhotoFromGallery != null || onPickPhotoFromCamera != null;
-
-    final scrollBody = SingleChildScrollView(
+    final content = SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         20,
-        12,
+        embeddedInShell ? 12 : 8,
         20,
-        embeddedInShell ? 118 : 32,
+        embeddedInShell ? 124 : 32,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Minimalist Top Header (no noisy status chips)
-          Row(
-            children: [
-              if (!embeddedInShell) ...[
-                BouncyTap(
-                  scaleDown: 0.9,
-                  onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: SakuColors.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: SakuColors.border),
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back_rounded,
-                      size: 19,
-                      color: SakuColors.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Text(
-                  embeddedInShell ? 'Profil' : 'Akun',
-                  style: const TextStyle(
-                    color: SakuColors.ink,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          if (errorMessage != null) ...[
-            _QuietMessageBanner(message: errorMessage!, isError: true),
-            const SizedBox(height: 14),
-          ],
-          if (infoMessage != null) ...[
-            _QuietMessageBanner(message: infoMessage!, isError: false),
-            const SizedBox(height: 14),
-          ],
-
-          // Open Minimalist Identity Header (directly on pure white canvas)
-          Row(
-            children: [
-              Tooltip(
-                message: 'Ubah foto profil',
-                child: BouncyTap(
-                  scaleDown: 0.92,
-                  onTap: canEditPhoto
-                      ? () => _openProfilePhoto(context)
-                      : null,
-                  child: UserAvatar(
-                    displayName: displayName,
-                    localPhotoPath: localPhotoPath,
-                    remotePhotoUrl: remotePhotoUrl,
-                    size: 56,
-                    showCameraBadge: canEditPhoto,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: SakuColors.ink,
-                        fontSize: 18.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.35,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isSignedInCloud ? emailLabel : 'Belum masuk akun',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: SakuColors.inkMuted,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (isSignedInCloud) ...[
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: 'Edit profil',
-                  child: BouncyTap(
-                    scaleDown: 0.92,
-                    onTap: () => _openEditProfile(context),
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: SakuColors.softSurface,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.edit_outlined,
-                        size: 18,
-                        color: SakuColors.ink,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-
-          // Quiet inline email verification nudge (only when unverified)
-          if (isSignedInCloud && !isEmailVerified) ...[
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-              decoration: BoxDecoration(
-                color: SakuColors.subtleSurface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: SakuColors.border),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: SakuColors.warning,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Email belum diverifikasi',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: SakuColors.ink,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: isLoading ? null : onSendEmailVerification,
-                    style: TextButton.styleFrom(
-                      foregroundColor: SakuColors.inkSecondary,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Kirim',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  TextButton(
-                    onPressed: isLoading ? null : onRefreshVerification,
-                    style: TextButton.styleFrom(
-                      foregroundColor: SakuColors.ink,
-                      backgroundColor: SakuColors.limeSoft,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: const Text(
-                      'Cek',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
+          if (embeddedInShell) ...[
+            const Text(
+              'Profil',
+              style: TextStyle(
+                color: SakuColors.ink,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
               ),
             ),
+            const SizedBox(height: 18),
           ],
-
-          const SizedBox(height: 20),
-
+          _identity(context),
+          if (activity.noteCount > 0) ...[
+            const SizedBox(height: 20),
+            ProfileHighlights(items: _highlights()),
+          ],
           if (!isSignedInCloud) ...[
-            // Calm Guest Sign-In Card (warm, human language)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: SakuColors.subtleSurface,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: SakuColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Simpan catatanmu lebih aman',
-                    style: TextStyle(
-                      color: SakuColors.ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Masuk dengan Google atau email supaya catatan, dompet, dan tabunganmu tetap ada meski ganti perangkat.',
-                    style: TextStyle(
-                      color: SakuColors.inkMuted,
-                      fontSize: 13,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  BouncyTap(
-                    scaleDown: 0.97,
-                    onTap: onGoToSignIn,
-                    child: Container(
-                      width: double.infinity,
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: SakuColors.ink,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: const Text(
-                        'Masuk atau Daftar',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-
-            // Minimalist Settings Group for Guest
-            const _SectionTitle('Pengaturan'),
-            const SizedBox(height: 8),
-            _HairlineGroupCard(
-              children: [
-                if (onOpenNotifications != null) ...[
-                  _ProfileRowTile(
-                    icon: Icons.notifications_none_rounded,
-                    title: 'Notifikasi & Pengingat',
-                    subtitle:
-                        notificationSummary ?? 'Atur pengingat harian & lainnya',
-                    onTap: onOpenNotifications!,
-                  ),
-                  const _RowDivider(),
-                ],
-                if (onOpenWidgets != null) ...[
-                  _ProfileRowTile(
-                    icon: Icons.widgets_outlined,
-                    title: 'Widget Homescreen',
-                    subtitle: 'Streak Rupi, pintasan cepat, & tabungan',
-                    onTap: onOpenWidgets!,
-                  ),
-                  const _RowDivider(),
-                ],
-                if (onOpenAppLock != null) ...[
-                  _ProfileRowTile(
-                    icon: Icons.fingerprint_rounded,
-                    title: 'Kunci Aplikasi',
-                    subtitle: appLockSummary ?? 'Lindungi catatanmu dengan PIN',
-                    onTap: onOpenAppLock!,
-                  ),
-                  const _RowDivider(),
-                ],
-                if (onOpenOnboarding != null) ...[
-                  _ProfileRowTile(
-                    icon: Icons.auto_awesome_outlined,
-                    title: 'Tujuan Pakai Rupopi',
-                    subtitle: _goalsSummary(),
-                    onTap: onOpenOnboarding!,
-                  ),
-                  const _RowDivider(),
-                ],
-                _ProfileRowTile(
-                  icon: Icons.refresh_rounded,
-                  title: 'Ulangi contoh data',
-                  subtitle: 'Kembali ke contoh awal Rupopi',
-                  onTap: onResetDemoData,
-                ),
-              ],
-            ),
-          ] else ...[
-            // Calm Minimalist Plan Strip
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: SakuColors.subtleSurface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: SakuColors.border),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          planTier.label,
-                          style: const TextStyle(
-                            color: SakuColors.ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          planTier.tagline,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: SakuColors.inkMuted,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: SakuColors.limeSoft,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      planTier == SubscriptionTier.pro ? 'Pro' : 'Aktif',
-                      style: const TextStyle(
-                        color: SakuColors.ink,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-
-            // Settings Group
-            const _SectionTitle('Pengaturan'),
-            const SizedBox(height: 8),
-            _HairlineGroupCard(
-              children: [
-                if (onOpenNotifications != null) ...[
-                  _ProfileRowTile(
-                    icon: Icons.notifications_none_rounded,
-                    title: 'Notifikasi & Pengingat',
-                    subtitle:
-                        notificationSummary ?? 'Atur pengingat harian & lainnya',
-                    onTap: onOpenNotifications!,
-                  ),
-                  const _RowDivider(),
-                ],
-                if (onOpenWidgets != null) ...[
-                  _ProfileRowTile(
-                    icon: Icons.widgets_outlined,
-                    title: 'Widget Homescreen',
-                    subtitle: 'Streak Rupi, pintasan cepat, & tabungan',
-                    onTap: onOpenWidgets!,
-                  ),
-                  const _RowDivider(),
-                ],
-                if (onOpenOnboarding != null) ...[
-                  _ProfileRowTile(
-                    icon: Icons.auto_awesome_outlined,
-                    title: 'Tujuan Pakai Rupopi',
-                    subtitle: _goalsSummary(),
-                    onTap: onOpenOnboarding!,
-                  ),
-                  const _RowDivider(),
-                ],
-                _ProfileRowTile(
-                  icon: Icons.calendar_today_outlined,
-                  title: 'Tanggal Gajian / Kiriman',
-                  subtitle: _paydaySummary(),
-                  onTap: () => _openEditProfile(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-
-            // Security & Account Group
-            const _SectionTitle('Akun & Keamanan'),
-            const SizedBox(height: 8),
-            _HairlineGroupCard(
-              children: [
-                if (onOpenAppLock != null) ...[
-                  _ProfileRowTile(
-                    icon: Icons.fingerprint_rounded,
-                    title: 'Kunci Aplikasi',
-                    subtitle: appLockSummary ?? 'Lindungi catatanmu dengan PIN',
-                    onTap: onOpenAppLock!,
-                  ),
-                  const _RowDivider(),
-                ],
-                if (hasPasswordProvider) ...[
-                  _ProfileRowTile(
-                    icon: Icons.lock_outline_rounded,
-                    title: 'Ubah Kata Sandi',
-                    subtitle: 'Ganti kata sandi masuk akunmu',
-                    onTap: () => SakuPage.open<void>(
-                      context,
-                      (_) => ChangePasswordPage(onSave: onChangePassword),
-                    ),
-                  ),
-                  const _RowDivider(),
-                ],
-                if (!hasGoogleProvider) ...[
-                  _ProfileRowTile(
-                    icon: Icons.g_mobiledata_rounded,
-                    title: 'Hubungkan Google',
-                    subtitle: 'Masuk lebih cepat pakai akun Google',
-                    onTap: onLinkGoogle,
-                  ),
-                  const _RowDivider(),
-                ],
-                _ProfileRowTile(
-                  icon: Icons.logout_rounded,
-                  title: 'Keluar',
-                  onTap: () => _confirmSignOut(context),
-                ),
-                const _RowDivider(),
-                _ProfileRowTile(
-                  icon: Icons.delete_outline_rounded,
-                  title: 'Hapus Akun',
-                  iconColor: SakuColors.danger,
-                  titleColor: SakuColors.danger,
-                  onTap: () => SakuPage.open<void>(
-                    context,
-                    (_) => DeleteAccountPage(
-                      needsPassword: hasPasswordProvider,
-                      onDelete: onDeleteAccount,
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 14),
+            _SignInCard(onTap: onGoToSignIn),
+          ] else if (!isEmailVerified) ...[
+            const SizedBox(height: 14),
+            EmailVerificationCard(
+              email: emailLabel,
+              onSend: onSendEmailVerification,
+              onCheck: onCheckVerification,
             ),
           ],
+          const SizedBox(height: 26),
+          const FieldLabel('Keuanganmu'),
+          FormGroup(children: _moneyRows(context)),
+          if (_appRows().isNotEmpty) ...[
+            const SizedBox(height: 26),
+            const FieldLabel('Aplikasi'),
+            FormGroup(children: _appRows()),
+          ],
+          if (isSignedInCloud) ...[
+            const SizedBox(height: 26),
+            const FieldLabel('Akun'),
+            FormGroup(children: _accountRows(context)),
+          ],
+          const SizedBox(height: 14),
+          _dangerAction(context),
+          if (isSignedInCloud) _membership(),
         ],
       ),
     );
@@ -624,248 +194,402 @@ class AccountTemplate extends StatelessWidget {
       backgroundColor: SakuColors.surface,
       body: SafeArea(
         bottom: !embeddedInShell,
-        child: isSignedInCloud
-            ? RefreshIndicator(
-                color: SakuColors.ink,
-                onRefresh: onSyncNow,
-                child: scrollBody,
-              )
-            : scrollBody,
-      ),
-    );
-  }
-
-  void _openProfilePhoto(BuildContext context) {
-    final hasLocalPhoto = localPhotoPath?.trim().isNotEmpty ?? false;
-    SakuPage.open<void>(
-      context,
-      (_) => ProfilePhotoPage(
-        displayName: displayName,
-        localPhotoPath: localPhotoPath,
-        remotePhotoUrl: remotePhotoUrl,
-        onPickFromGallery: onPickPhotoFromGallery,
-        onPickFromCamera: onPickPhotoFromCamera,
-        onRemove: hasLocalPhoto ? onRemovePhoto : null,
-      ),
-    );
-  }
-
-  void _openEditProfile(BuildContext context) {
-    final canChangePhoto =
-        onPickPhotoFromGallery != null || onPickPhotoFromCamera != null;
-    SakuPage.open<void>(
-      context,
-      (_) => EditProfilePage(
-        initialName: displayName,
-        initialIncomeTarget: profile?.monthlyIncomeTarget ?? 0,
-        initialCycleDay: profile?.allowanceCycleDay ?? 1,
-        onSave: onUpdateProfile,
-        onChangePhoto: canChangePhoto ? () => _openProfilePhoto(context) : null,
-      ),
-    );
-  }
-
-  void _confirmSignOut(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: SakuColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          'Keluar dari Rupopi?',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: const Text(
-          'Semua catatanmu tetap aman di akun ini dan akan muncul lagi saat kamu masuk kembali.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: SakuColors.ink),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              await onSignOut();
-            },
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: SakuColors.inkMuted,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _HairlineGroupCard extends StatelessWidget {
-  const _HairlineGroupCard({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: SakuColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: SakuColors.border),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: children,
-      ),
-    );
-  }
-}
-
-class _RowDivider extends StatelessWidget {
-  const _RowDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Divider(
-      height: 1,
-      indent: 48,
-      endIndent: 16,
-      color: SakuColors.border,
-    );
-  }
-}
-
-class _QuietMessageBanner extends StatelessWidget {
-  const _QuietMessageBanner({required this.message, required this.isError});
-
-  final String message;
-  final bool isError;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isError ? SakuColors.danger : SakuColors.positive;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            isError
-                ? Icons.error_outline_rounded
-                : Icons.check_circle_outline_rounded,
-            size: 17,
-            color: color,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                color: color,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProfileRowTile extends StatelessWidget {
-  const _ProfileRowTile({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    required this.onTap,
-    this.iconColor,
-    this.titleColor,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-  final Color? iconColor;
-  final Color? titleColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              icon,
-              size: 19,
-              color: iconColor ?? SakuColors.inkSecondary,
-            ),
-            const SizedBox(width: 14),
+            if (!embeddedInShell) const SakuPageHeader(title: 'Profil'),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: titleColor ?? SakuColors.ink,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (subtitle != null && subtitle!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: SakuColors.inkMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 19,
-              color: SakuColors.inkMuted,
+              child: isSignedInCloud
+                  ? RefreshIndicator(
+                      color: SakuColors.ink,
+                      onRefresh: onSyncNow,
+                      child: content,
+                    )
+                  : content,
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // --------------------------------------------------------------- Identitas
+
+  Widget _identity(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: 'Edit profil, $displayName',
+            excludeSemantics: true,
+            child: BouncyTap(
+              scaleDown: 0.98,
+              onTap: () => _openEditProfile(context),
+              child: Row(
+                children: [
+                  UserAvatar(
+                    displayName: displayName,
+                    localPhotoPath: avatarPath,
+                    remotePhotoUrl: remotePhotoUrl,
+                    size: 68,
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _name(),
+                        const SizedBox(height: 3),
+                        Text(
+                          isSignedInCloud
+                              ? emailLabel
+                              : 'Catatan tersimpan di HP ini',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: SakuColors.inkMuted,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        RoundIconButton(
+          icon: Icons.edit_outlined,
+          label: 'Edit profil',
+          onTap: () => _openEditProfile(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _name() {
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            displayName,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: SakuColors.ink,
+              fontSize: 20,
+              height: 1.2,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.45,
+            ),
+          ),
+        ),
+        if (planTier == SubscriptionTier.pro) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: SakuColors.rupi,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Text(
+              'Pro',
+              style: TextStyle(
+                color: SakuColors.ink,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<ProfileHighlight> _highlights() => [
+    (
+      value: '${activity.streakDays} hari',
+      label: 'beruntun',
+      onTap: onOpenStreak,
+    ),
+    (
+      value: SakuFormatters.formatPlainNumber(activity.noteCount.toDouble()),
+      label: 'catatan',
+      onTap: onOpenHistory,
+    ),
+    if (activity.voucherSaved > 0)
+      (
+        value: 'Rp ${SakuFormatters.axisRupiah(activity.voucherSaved)}',
+        label: 'hemat voucher',
+        onTap: onOpenVouchers,
+      )
+    else
+      (
+        value: '${activity.longestStreakDays} hari',
+        label: 'runtutan terlama',
+        onTap: onOpenStreak,
+      ),
+  ];
+
+  // -------------------------------------------------------------- Pengaturan
+
+  List<Widget> _moneyRows(BuildContext context) => [
+    SettingsRow(
+      icon: Icons.event_repeat_rounded,
+      title: paydayDay == null
+          ? 'Tanggal Gajian'
+          : 'Gajian tiap tanggal $paydayDay',
+      value: switch (paydayDay) {
+        null => 'Belum diatur',
+        final day => switch (Payday.daysUntil(DateTime.now(), day)) {
+          0 => 'Hari ini',
+          1 => 'Besok',
+          final days => '$days hari lagi',
+        },
+      },
+      onTap: () => _changePayday(context),
+    ),
+    SettingsRow(
+      icon: Icons.trending_up_rounded,
+      title: 'Target Pemasukan',
+      value: _incomeTarget > 0
+          ? '${SakuFormatters.axisRupiah(incomeThisMonth)} dari '
+                'Rp ${SakuFormatters.axisRupiah(_incomeTarget)}'
+          : 'Belum diatur',
+      onTap: () => SakuPage.open<void>(
+        context,
+        (_) => IncomeTargetPage(
+          initialTarget: _incomeTarget,
+          incomeThisMonth: incomeThisMonth,
+          onSave: onSaveIncomeTarget,
+        ),
+      ),
+    ),
+    if (onOpenOnboarding != null)
+      SettingsRow(
+        icon: Icons.flag_outlined,
+        title: 'Tujuan Pakai Rupopi',
+        value: _goalsSummary(),
+        onTap: onOpenOnboarding,
+      ),
+  ];
+
+  List<Widget> _appRows() => [
+    if (onOpenNotifications != null)
+      SettingsRow(
+        icon: Icons.notifications_none_rounded,
+        title: 'Notifikasi & Pengingat',
+        value: notificationValue,
+        onTap: onOpenNotifications,
+      ),
+    if (onOpenAppLock != null)
+      SettingsRow(
+        icon: Icons.fingerprint_rounded,
+        title: 'Kunci Aplikasi',
+        value: appLockValue,
+        onTap: onOpenAppLock,
+      ),
+    if (onOpenWidgets != null)
+      SettingsRow(
+        icon: Icons.widgets_outlined,
+        title: 'Widget Homescreen',
+        onTap: onOpenWidgets,
+      ),
+  ];
+
+  List<Widget> _accountRows(BuildContext context) => [
+    if (hasPasswordProvider)
+      SettingsRow(
+        icon: Icons.lock_outline_rounded,
+        title: 'Ubah Kata Sandi',
+        onTap: () => SakuPage.open<void>(
+          context,
+          (_) => ChangePasswordPage(
+            onSave: onChangePassword,
+            onForgot: onForgotPassword,
+          ),
+        ),
+      ),
+    SettingsRow(
+      icon: Icons.link_rounded,
+      title: hasGoogleProvider ? 'Akun Google' : 'Hubungkan Google',
+      value: hasGoogleProvider ? 'Terhubung' : null,
+      onTap: hasGoogleProvider || isLoading ? null : onLinkGoogle,
+    ),
+    SettingsRow(
+      icon: Icons.logout_rounded,
+      title: 'Keluar',
+      onTap: () => _confirmSignOut(context),
+    ),
+  ];
+
+  String _goalsSummary() {
+    final note = customGoalNote?.trim() ?? '';
+    final count = usageGoals.length + (note.isEmpty ? 0 : 1);
+    if (count == 0) return 'Belum dipilih';
+    if (count > 1) return '$count dipilih';
+    return usageGoals.isEmpty
+        ? note
+        : RupopiUsageGoalOption.labelForId(usageGoals.first);
+  }
+
+  /// Tindakan yang menghapus data, sengaja tidak semenonjol pengaturan.
+  Widget _dangerAction(BuildContext context) {
+    return Center(
+      child: TextButton(
+        onPressed: isSignedInCloud
+            ? () => _openDeleteAccount(context)
+            : () => _confirmResetDemo(context),
+        style: TextButton.styleFrom(
+          foregroundColor: SakuColors.danger,
+          minimumSize: const Size(44, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+        ),
+        child: Text(
+          isSignedInCloud ? 'Hapus Akun' : 'Ulangi Contoh Data',
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  Widget _membership() {
+    final since = profile?.createdAt;
+    return Text(
+      since == null
+          ? planTier.label
+          : '${planTier.label}, sejak ${SakuFormatters.monthLongLabel(since)}',
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: SakuColors.inkMuted,
+        fontSize: 12.5,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
+
+  // --------------------------------------------------------------- Tindakan
+
+  void _openEditProfile(BuildContext context) => SakuPage.open<void>(
+    context,
+    (_) => EditProfilePage(
+      initialName: chosenName ?? displayName,
+      initialAvatarPath: avatarPath,
+      remotePhotoUrl: remotePhotoUrl,
+      onPickFromGallery: onPickPhotoFromGallery,
+      onPickFromCamera: onPickPhotoFromCamera,
+      onSave: onSaveIdentity,
+    ),
+  );
+
+  Future<void> _changePayday(BuildContext context) async {
+    final day = await MonthDayPage.open(context, selected: paydayDay);
+    if (day != null && day != paydayDay) await onSavePayday(day);
+  }
+
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final leaves = await confirmAction(
+      context,
+      title: 'Keluar dari Rupopi?',
+      message:
+          'Catatanmu tetap aman di akun ini dan muncul lagi saat kamu masuk kembali.',
+      actionLabel: 'Keluar',
+    );
+    if (leaves) await onSignOut();
+  }
+
+  void _openDeleteAccount(BuildContext context) => SakuPage.open<void>(
+    context,
+    (_) => DeleteAccountPage(
+      needsPassword: hasPasswordProvider,
+      contents: accountContents,
+      onDelete: onDeleteAccount,
+    ),
+  );
+
+  Future<void> _confirmResetDemo(BuildContext context) async {
+    final resets = await confirmDelete(
+      context,
+      title: 'Ulangi contoh data?',
+      message:
+          'Semua dompet dan catatan di mode tamu dihapus, termasuk yang kamu buat sendiri, lalu diganti contoh awal Rupopi.',
+      actionLabel: 'Ulangi',
+    );
+    if (resets) await onResetDemoData();
+  }
+}
+
+/// Ajakan masuk untuk tamu, ditemani Rupi.
+class _SignInCard extends StatelessWidget {
+  const _SignInCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      decoration: BoxDecoration(
+        color: SakuColors.rupiSoft,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Simpan catatanmu lebih aman',
+                      style: TextStyle(
+                        color: SakuColors.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                        height: 1.25,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Catatan yang kamu buat di akun tetap ada walau ganti HP.',
+                      style: TextStyle(
+                        color: SakuColors.inkSecondary,
+                        fontSize: 13.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Gambarnya punya ruang kosong di sekeliling Rupi.
+              SizedBox.square(
+                dimension: 78,
+                child: Transform.scale(
+                  scale: 1.7,
+                  child: Image.asset(
+                    RupopiAssets.mascotSparkle,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          PillButton(
+            label: 'Masuk atau Daftar',
+            expand: true,
+            onPressed: onTap,
+          ),
+        ],
       ),
     );
   }

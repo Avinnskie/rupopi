@@ -4,6 +4,7 @@ export 'bills_debts_section.dart';
 export 'budget_form_page.dart';
 export 'budget_planner_section.dart';
 export 'category_insight_page.dart';
+export 'email_verification_card.dart';
 export 'entrusted_fund_pages.dart';
 export 'entrusted_funds_section.dart';
 export 'floating_nav_dock.dart';

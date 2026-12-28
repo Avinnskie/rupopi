@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
+import 'package:sakuflow/src/lib/rupopi_avatar.dart';
 
-/// Tokenized circular user avatar supporting a persisted local profile photo,
-/// a remote account photo URL (e.g. Google Sign-In), or a clean initial badge,
-/// with an optional camera edit badge for profile editing.
+/// Foto profil bulat: foto dari HP, karakter Rupopi, foto akun Google, atau
+/// inisial nama. Lencana kamera menandai fotonya bisa diganti.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
     super.key,
@@ -19,6 +19,8 @@ class UserAvatar extends StatelessWidget {
   });
 
   final String displayName;
+
+  /// Alamat foto di HP, atau karakter dari [RupopiAvatar].
   final String? localPhotoPath;
   final String? remotePhotoUrl;
   final double size;
@@ -34,7 +36,9 @@ class UserAvatar extends StatelessWidget {
   File? get _validLocalFile {
     if (kIsWeb) return null;
     final path = localPhotoPath?.trim();
-    if (path == null || path.isEmpty) return null;
+    if (path == null || path.isEmpty || RupopiAvatar.isCharacter(path)) {
+      return null;
+    }
     final file = File(path);
     return file.existsSync() ? file : null;
   }
@@ -67,12 +71,23 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final character = RupopiAvatar.assetOf(localPhotoPath);
     final localFile = _validLocalFile;
     final remoteUrl = _validRemoteUrl;
-    final hasPhoto = localFile != null || remoteUrl != null;
+    final hasPhoto =
+        character != null || localFile != null || remoteUrl != null;
 
     Widget content;
-    if (localFile != null) {
+    if (character != null) {
+      content = Image.asset(
+        character,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => _buildInitialFallback(),
+      );
+    } else if (localFile != null) {
       content = Image.file(
         localFile,
         width: size,
