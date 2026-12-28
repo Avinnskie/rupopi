@@ -336,7 +336,7 @@ export function Hero() {
           data-intro
           className="pointer-events-auto max-w-[300px] text-pretty text-[clamp(16px,1.2vw,18px)] font-medium leading-[1.5] intro:invisible max-desk:max-w-[330px]"
         >
-          Rupopi mencatat pengeluaranmu, mengingat tagihanmu, lalu memberi tahu
+          Aplikasi pencatat keuangan yang mengingat tagihanmu, lalu memberi tahu
           berapa yang aman dibelanjakan hari ini.
         </p>
         <div data-intro className="pointer-events-auto flex flex-wrap gap-2.5 intro:invisible">
