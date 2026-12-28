@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 
 import { LandingPage } from "@/components/landing/LandingPage";
+import { StructuredData } from "@/components/landing/StructuredData";
 
 const gabarito = localFont({
   src: "./fonts/Gabarito-Variable.woff2",
@@ -24,6 +25,7 @@ export const viewport: Viewport = {
 export default function Page() {
   return (
     <div className={gabarito.variable}>
+      <StructuredData />
       <LandingPage />
     </div>
   );
