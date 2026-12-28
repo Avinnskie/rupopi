@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sakuflow/src/data/transaction_model.dart';
 import 'package:sakuflow/src/data/wallet_model.dart';
 import 'package:sakuflow/src/lib/receipt_parser.dart';
+import 'package:sakuflow/src/lib/receipt_total_finder.dart';
 
 void main() {
   group('ReceiptParser', () {
@@ -488,6 +489,40 @@ TUNAI : Rp.52.000,-
         expect(result.suggestedSourceWalletType, WalletType.cash);
         expect(result.suggestedDestinationWalletType, WalletType.ewallet);
         expect(result.suggestedDestinationHint, 'GoPay');
+      },
+    );
+
+    test(
+      'reads CB MART receipt: "Ttl Belanja" is the total, not CASH plus CHANGE',
+      () {
+        const cbMart = '''
+CB MART
+DESA DURIAN
+KUBU RAYA
+Kasir : AINUN .  Tgl : 25-12-2026
+0038457 - OISHI PILLOW DURIAN 100GR
+1.000 x  10.900 =  10.900
+0031446 - MAKARONI BON CABE KEJU LV2 150
+1.000 x  9.500 =  9.500
+0030726 - MAYORA KALPA COKLAT KELAPA 24G
+1.000 x  2.000 =  2.000
+Ttl Belanja (3 Item)  22.400
+CASH..................... =  100.000
+CHANGE  77.600
+BARANG YANG SUDAH DIBELI
+TIDAK DAPAT DIKEMBALIKAN
+TERIMA KASIH
+''';
+        final result = ReceiptParser.parse(cbMart, now: DateTime(2026, 12, 26));
+        expect(result.totalAmount, 22400);
+        expect(result.totalCheck, ReceiptTotalCheck.matchesChange);
+        expect(result.merchant, 'CB Mart');
+        expect(result.categoryId, 'groceries');
+        expect(result.suggestedSourceWalletType, WalletType.cash);
+        expect(result.detectedDate.day, 25);
+        expect(result.items.map((i) => i.price), [10900, 9500, 2000]);
+        expect(result.items.every((i) => i.quantity == 1), isTrue);
+        expect(result.items.first.name, 'Oishi Pillow Durian 100gr');
       },
     );
   });

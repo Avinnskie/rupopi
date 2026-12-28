@@ -156,6 +156,7 @@ class _ReceiptScanAnalyzerOverlayState extends State<ReceiptScanAnalyzerOverlay>
                     child: Image.file(
                       File(widget.imagePath!),
                       fit: BoxFit.cover,
+                      cacheWidth: 720,
                     ),
                   ),
                 )
@@ -297,6 +298,7 @@ class _ReceiptScanAnalyzerOverlayState extends State<ReceiptScanAnalyzerOverlay>
                                             Image.file(
                                               File(widget.imagePath!),
                                               fit: BoxFit.cover,
+                                              cacheWidth: 1080,
                                             )
                                           else
                                             const _FallbackReceiptSkeleton(),

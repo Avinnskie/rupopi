@@ -198,14 +198,7 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
         orElse: () => cameras.first,
       );
 
-      final controller = CameraController(
-        backCamera,
-        ResolutionPreset.high,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
-
-      await controller.initialize();
+      final controller = await _openSharpestCamera(backCamera);
       if (!mounted || _scanResult != null) {
         await controller.dispose();
         return;
@@ -240,6 +233,43 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     } finally {
       _isInitializingCamera = false;
     }
+  }
+
+  /// Huruf struk kecil, jadi fotonya harus setajam mungkin. Kalau HP tidak
+  /// sanggup di resolusi tertinggi, turunkan satu tingkat dan coba lagi.
+  Future<CameraController> _openSharpestCamera(
+    CameraDescription camera,
+  ) async {
+    const presets = [
+      ResolutionPreset.ultraHigh,
+      ResolutionPreset.veryHigh,
+      ResolutionPreset.high,
+    ];
+    for (final preset in presets) {
+      final controller = CameraController(
+        camera,
+        preset,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
+      try {
+        await controller.initialize();
+        return controller;
+      } on CameraException catch (error) {
+        try {
+          await controller.dispose();
+        } catch (_) {
+          // Kamera yang gagal dibuka kadang tidak bisa ditutup.
+        }
+        final code = error.code.toLowerCase();
+        final isDenied =
+            code.contains('access') ||
+            code.contains('denied') ||
+            code.contains('permission');
+        if (isDenied || preset == presets.last) rethrow;
+      }
+    }
+    throw CameraException('cameraUnavailable', 'Kamera tidak bisa dibuka.');
   }
 
   Future<void> _toggleFlash() async {
@@ -347,7 +377,10 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     );
 
     try {
-      final result = await _ocrService.scanImagePath(imagePath);
+      final result = await _ocrService.scanImagePath(
+        imagePath,
+        known: context.read<FinanceProvider>().knownMerchants,
+      );
       await minSweepFuture;
       if (!mounted || _analyzingImagePath != imagePath) return;
 

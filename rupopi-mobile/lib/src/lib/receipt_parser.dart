@@ -2,6 +2,11 @@ import '../data/category_catalog.dart';
 import '../data/receipt_scan_result.dart';
 import '../data/transaction_model.dart';
 import '../data/wallet_model.dart';
+import 'receipt_header_reader.dart';
+import 'receipt_item_reader.dart';
+import 'receipt_layout.dart';
+import 'receipt_text_repair.dart';
+import 'receipt_total_finder.dart';
 
 class DemoReceiptTemplate {
   const DemoReceiptTemplate({
@@ -534,13 +539,212 @@ Pembayaran  ShopeePay
     String rawText, {
     String? imagePath,
     bool isSimulated = false,
+    List<KnownMerchant> known = const [],
+    DateTime? now,
+  }) => parseReadings(
+    [
+      [
+        for (final line in rawText.split('\n'))
+          ReceiptRow(text: line, height: 0),
+      ],
+    ],
+    imagePath: imagePath,
+    isSimulated: isSimulated,
+    known: known,
+    now: now,
+  );
+
+  /// Tampilan aplikasi: bukti bayar, transfer, dan pesanan antar. Susunannya
+  /// berbeda dari struk kasir, jadi dibaca dengan aturannya sendiri.
+  static final _appScreenPattern = RegExp(
+    r'(rincian (?:pesanan|pembayaran|transaksi)|detail (?:pesanan|transaksi)|'
+    r'kamu membayar|bayar ke\b|pembayaran ke\b|transfer ke\b|dikirim ke\b|'
+    r'penerima|m-transfer|bukti (?:pembayaran|transfer|transaksi)|'
+    r'(?:pembayaran|transfer|transaksi)(?: qris)? berhasil|no\. pesanan|'
+    r'sudah termasuk pajak|bi-?fast|merchant pan|biaya pengiriman)',
+  );
+
+  /// Menggabungkan beberapa hasil baca dari foto yang sama menjadi satu hasil.
+  /// Hasil pertama dianggap yang paling asli.
+  static ReceiptScanResult parseReadings(
+    List<List<ReceiptRow>> readings, {
+    String? imagePath,
+    bool isSimulated = false,
+    List<KnownMerchant> known = const [],
+    DateTime? now,
   }) {
-    final lines = rawText
-        .split('\n')
-        .map(_stripWatermarkNoise)
-        .map(_normalizeOcrNumbers)
-        .where((l) => l.isNotEmpty)
-        .toList();
+    final cleaned = [
+      for (final rows in readings) _Reading.from(rows),
+    ].where((r) => r.lines.isNotEmpty).toList();
+    if (cleaned.isEmpty) cleaned.add(_Reading.from(const []));
+
+    final first = cleaned.first;
+    final isAppScreen = cleaned.any((r) => _appScreenPattern.hasMatch(r.lower));
+    if (isAppScreen || cleaned.any((r) => _isTopUpReceipt(r.lower))) {
+      // Tampilan layar tajam sejak awal; hasil tambahan hanya dipakai kalau
+      // hasil pertamanya tidak menemukan nominal.
+      final results = [
+        for (final reading in cleaned)
+          _parseAppScreen(
+            reading,
+            imagePath: imagePath,
+            isSimulated: isSimulated,
+          ),
+      ];
+      return results.reduce(
+        (a, b) =>
+            b.totalAmount > 0 && b.confidence > a.confidence + 0.1 ? b : a,
+      );
+    }
+    return _parsePrintedReceipt(
+      cleaned,
+      first,
+      imagePath: imagePath,
+      isSimulated: isSimulated,
+      known: known,
+      now: now ?? DateTime.now(),
+    );
+  }
+
+  static ReceiptScanResult _parsePrintedReceipt(
+    List<_Reading> readings,
+    _Reading first, {
+    required String? imagePath,
+    required bool isSimulated,
+    required List<KnownMerchant> known,
+    required DateTime now,
+  }) {
+    final itemLists = [
+      for (final reading in readings) ReceiptItemReader.read(reading.lines),
+    ];
+    double sumOf(List<ReceiptLineItem> items) =>
+        items.fold(0, (sum, item) => sum + item.price);
+
+    final figures = [
+      for (final reading in readings)
+        ReceiptTotalFinder.figuresIn(reading.lines),
+    ];
+    final total = ReceiptTotalFinder.find(
+      figures,
+      itemSums: {
+        for (final items in itemLists)
+          if (items.isNotEmpty) (sum: sumOf(items), count: items.length),
+      }.toList(),
+    );
+
+    var amount = total?.amount ?? 0;
+    var check = total?.check ?? ReceiptTotalCheck.guessed;
+    final fullest = itemLists.reduce((a, b) => b.length > a.length ? b : a);
+    if (check == ReceiptTotalCheck.guessed && fullest.isNotEmpty) {
+      // Tanpa label total, jumlah barang lebih bisa dipercaya daripada angka
+      // terbesar. Kalau ada angka tercetak yang hampir sama, itulah totalnya.
+      final sum = sumOf(fullest);
+      amount = [amount, ...?total?.alternatives].firstWhere(
+        (value) =>
+            value != sum && value % 50 == 0 && (value - sum).abs() < sum * 0.01,
+        orElse: () => sum,
+      );
+    }
+
+    // Hasil baca yang barangnya pas dengan total paling bisa dipercaya.
+    var base = 0;
+    var bestFit = double.negativeInfinity;
+    for (var i = 0; i < readings.length; i++) {
+      final sum = sumOf(itemLists[i]);
+      final off = amount <= 0 ? 1.0 : ((sum - amount).abs() / amount);
+      final fit =
+          (off < 0.002
+              ? 10.0
+              : off < 0.25
+              ? 3.0
+              : 0.0) +
+          itemLists[i].length.clamp(0, 20) * 0.1 -
+          i * 0.05;
+      if (fit > bestFit) {
+        bestFit = fit;
+        base = i;
+      }
+    }
+    final items = itemLists[base];
+    final text = readings[base].text;
+
+    final names = [
+      for (final reading in readings)
+        ?ReceiptHeaderReader.merchant(reading.rows, known: known),
+    ];
+    ReceiptMerchant? merchant;
+    var bestCertainty = double.negativeInfinity;
+    for (final name in names) {
+      // Nama yang terbaca sama di lebih dari satu hasil lebih bisa dipercaya.
+      final echoes = names.where((n) => n.name == name.name).length - 1;
+      final certainty = name.certainty + echoes * 0.6;
+      if (certainty > bestCertainty + 0.2) {
+        merchant = name;
+        bestCertainty = certainty;
+      }
+    }
+    DateTime? date;
+    for (final reading in [readings[base], ...readings]) {
+      date ??= ReceiptHeaderReader.date(reading.lines, now);
+    }
+
+    var discount = 0.0;
+    for (final reading in [readings[base], ...readings]) {
+      discount = _extractDiscountSavings(reading.lines, amount);
+      if (discount > 0) break;
+    }
+    if (discount <= 0) {
+      // Potongan dengan label singkat, misalnya "Disc 10%   15.000".
+      discount = figures[base]
+          .where((f) => f.kind == ReceiptLineKind.discount)
+          .fold(0, (most, f) => f.amount > most ? f.amount : most);
+      if (discount > 0 && discount >= amount * 9) discount = 0;
+    }
+    WalletType? source;
+    for (final reading in readings) {
+      source ??= _detectSourceWalletType(reading.lines, reading.lower, false);
+    }
+
+    final name = merchant?.name ?? 'Struk Belanja';
+    final alternatives = [
+      for (final value in total?.alternatives ?? const <double>[])
+        if (value != amount) value,
+    ];
+    return ReceiptScanResult(
+      merchant: name,
+      totalAmount: amount,
+      discountAmount: discount,
+      categoryId:
+          merchant?.categoryId ??
+          CategoryCatalog.inferCategoryFromText(text, merchant: name),
+      detectedDate: date ?? now,
+      items: items,
+      rawText: text,
+      confidence:
+          ((check.isProven
+                      ? 0.8
+                      : check == ReceiptTotalCheck.labelled
+                      ? 0.65
+                      : 0.4) +
+                  (items.isNotEmpty ? 0.1 : 0) +
+                  (merchant != null ? 0.08 : 0))
+              .clamp(0.35, 0.99),
+      totalCheck: check,
+      alternativeTotals: alternatives,
+      isMerchantRecognized: (merchant?.certainty ?? 0) >= 9,
+      suggestedSourceWalletType: source,
+      imagePath: imagePath,
+      isSimulated: isSimulated,
+    );
+  }
+
+  static ReceiptScanResult _parseAppScreen(
+    _Reading reading, {
+    required String? imagePath,
+    required bool isSimulated,
+  }) {
+    final rawText = reading.text;
+    final lines = reading.lines;
 
     final lowerFull = rawText.toLowerCase();
     final isTopUp = _isTopUpReceipt(lowerFull);
@@ -602,6 +806,9 @@ Pembayaran  ShopeePay
       items: items,
       rawText: rawText,
       confidence: confidence.clamp(0.35, 0.99),
+      totalCheck: totalResult.fromKeyword || nominalAmount > 0
+          ? ReceiptTotalCheck.labelled
+          : ReceiptTotalCheck.guessed,
       detectedType:
           isTopUp ? TransactionType.transfer : TransactionType.expense,
       suggestedSourceWalletType: sourceWalletType,
@@ -609,6 +816,7 @@ Pembayaran  ShopeePay
       suggestedDestinationHint: destInfo?.hint,
       imagePath: imagePath,
       isSimulated: isSimulated,
+      isAppScreen: true,
     );
   }
 
@@ -821,25 +1029,6 @@ Pembayaran  ShopeePay
         .toList();
     if (chunks.isEmpty) return '';
     return chunks.join('  ');
-  }
-
-  /// Fixes common dot-matrix / slashed-zero OCR confusions inside formatted
-  /// numeric amounts (e.g. "Rp 125.O00" or "7.5Ø0" -> "Rp 125.000", "7.500")
-  /// while leaving pure letter words like "MR.D.I.Y." untouched.
-  static String _normalizeOcrNumbers(String line) {
-    if (!RegExp(r'[OoØ]').hasMatch(line)) return line;
-    return line.replaceAllMapped(
-      RegExp(
-        r'((?:^|(?<![A-Za-z0-9]))(?:Rp\.?\s*|IDR\s*)?)([0-9OoØ]{1,3}(?:[.,][0-9OoØ]{3})+(?:[.,][0-9OoØ]{2})?)(?![A-Za-z0-9])',
-        caseSensitive: false,
-      ),
-      (m) {
-        final prefix = m.group(1) ?? '';
-        final token = m.group(2)!;
-        if (!RegExp(r'\d').hasMatch(token)) return m.group(0)!;
-        return '$prefix${token.replaceAll(RegExp(r'[OoØ]'), '0')}';
-      },
-    );
   }
 
   static bool _isBankFieldLabel(String line) {
@@ -1739,4 +1928,25 @@ Pembayaran  ShopeePay
         .toList();
     return words.join(' ');
   }
+}
+
+/// Satu hasil baca yang sudah dirapikan.
+class _Reading {
+  _Reading._(this.rows, this.text)
+    : lines = [for (final row in rows) row.text],
+      lower = text.toLowerCase();
+
+  factory _Reading.from(List<ReceiptRow> rows) => _Reading._([
+    for (final row in rows)
+      if (ReceiptParser._stripWatermarkNoise(row.text) case final text
+          when text.isNotEmpty)
+        ReceiptRow(text: ReceiptTextRepair.line(text), height: row.height),
+  ], rows.map((row) => row.text).join('\n'));
+
+  final List<ReceiptRow> rows;
+  final List<String> lines;
+
+  /// Teks asli, untuk disimpan bersama transaksinya.
+  final String text;
+  final String lower;
 }

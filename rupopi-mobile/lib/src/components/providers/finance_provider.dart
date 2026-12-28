@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../data/index.dart';
 import 'package:sakuflow/src/lib/index.dart';
+import 'package:sakuflow/src/lib/receipt_header_reader.dart';
 
 class FinanceAlert {
   const FinanceAlert({
@@ -96,6 +97,42 @@ class FinanceProvider extends ChangeNotifier {
   List<WalletModel> get activeWallets =>
       _wallets.where((w) => w.isActive).toList(growable: false);
   List<TransactionModel> get transactions => List.unmodifiable(_transactions);
+
+  /// Toko yang pernah dicatat, paling sering lebih dulu lalu yang terbaru.
+  /// Nama yang baru saja kamu betulkan jadi menang atas salah baca lamanya.
+  List<KnownMerchant> get knownMerchants {
+    final counts = <String, int>{};
+    final latest = <String, TransactionModel>{};
+    for (final t in _transactions) {
+      final name = t.merchant?.trim() ?? '';
+      if (t.type != TransactionType.expense ||
+          name.length < 4 ||
+          name == 'Struk Belanja') {
+        continue;
+      }
+      final key = name.toLowerCase();
+      counts[key] = (counts[key] ?? 0) + 1;
+      final known = latest[key];
+      if (known == null || t.occurredAt.isAfter(known.occurredAt)) {
+        latest[key] = t;
+      }
+    }
+    final keys = latest.keys.toList()
+      ..sort((a, b) {
+        final byCount = counts[b]!.compareTo(counts[a]!);
+        return byCount != 0
+            ? byCount
+            : latest[b]!.occurredAt.compareTo(latest[a]!.occurredAt);
+      });
+    return [
+      for (final key in keys.take(200))
+        (
+          name: latest[key]!.merchant!.trim(),
+          categoryId: latest[key]!.categoryId,
+        ),
+    ];
+  }
+
   List<SavingsGoalModel> get savingsGoals => List.unmodifiable(_savingsGoals);
   List<BudgetModel> get budgets => List.unmodifiable(_budgets);
   List<BillDebtModel> get billsDebts => List.unmodifiable(_billsDebts);

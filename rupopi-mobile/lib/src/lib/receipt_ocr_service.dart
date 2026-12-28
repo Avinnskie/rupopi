@@ -7,11 +7,15 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/receipt_scan_result.dart';
 import 'price_screenshot_parser.dart';
+import 'receipt_header_reader.dart';
+import 'receipt_image_enhancer.dart';
+import 'receipt_layout.dart';
 import 'receipt_parser.dart';
+import 'receipt_total_finder.dart';
 
 class ReceiptOcrService {
   ReceiptOcrService({ImagePicker? imagePicker})
-      : _imagePicker = imagePicker ?? ImagePicker();
+    : _imagePicker = imagePicker ?? ImagePicker();
 
   final ImagePicker _imagePicker;
 
@@ -21,39 +25,120 @@ class ReceiptOcrService {
   Future<String?> pickImagePath(ImageSource source) async {
     final picked = await _imagePicker.pickImage(
       source: source,
-      imageQuality: 90,
-      maxWidth: 1800,
+      imageQuality: 92,
+      maxWidth: 3000,
+      maxHeight: 4000,
     );
     return picked?.path;
   }
 
-  Future<ReceiptScanResult?> pickAndScan(ImageSource source) async {
-    final path = await pickImagePath(source);
-    if (path == null) return null;
-    return scanImagePath(path);
-  }
+  /// Lebar gambar yang dicoba saat hasil baca pertama belum meyakinkan. Ukuran
+  /// yang berbeda membuat huruf yang tadinya salah sering terbaca benar.
+  static const _retryWidths = [1200, 800];
 
-  Future<ReceiptScanResult> scanImagePath(String imagePath) async {
+  /// Membaca struk dari foto. Foto aslinya dibaca lebih dulu. Kalau totalnya
+  /// belum terbukti, versi yang sudah dijernihkan ikut dibaca lalu semua
+  /// hasilnya digabung.
+  ///
+  /// [known] adalah toko yang pernah dicatat, untuk membetulkan nama toko yang
+  /// salah terbaca.
+  Future<ReceiptScanResult> scanImagePath(
+    String imagePath, {
+    List<KnownMerchant> known = const [],
+  }) async {
     if (!isNativeMlKitSupported) {
       throw UnsupportedError(
         'Google ML Kit OCR berjalan on-device di Android & iOS. Gunakan Mode Simulasi Struk untuk uji di desktop/emulator.',
       );
     }
 
-    final inputImage = InputImage.fromFilePath(imagePath);
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
-
+    Directory? workspace;
     try {
-      final recognized = await recognizer.processImage(inputImage);
-      final orderedText = _reconstructOrderedLines(recognized);
-      return ReceiptParser.parse(
-        orderedText.isEmpty ? recognized.text : orderedText,
+      final readings = [await _read(recognizer, imagePath)];
+      ReceiptScanResult combine() => ReceiptParser.parseReadings(
+        readings,
         imagePath: imagePath,
-        isSimulated: false,
+        known: known,
       );
+
+      var result = combine();
+      // Nama toko yang belum dikenal layak dibaca sekali lagi.
+      if (_isConvincing(result) &&
+          (result.isAppScreen ||
+              result.isTopUp ||
+              result.isMerchantRecognized)) {
+        return result;
+      }
+
+      try {
+        workspace = await Directory.systemTemp.createTemp('rupopi_struk');
+        final clearer = await ReceiptImageEnhancer.enhance(
+          imagePath,
+          widths: _retryWidths,
+          directory: workspace,
+        );
+        for (final path in clearer) {
+          readings.add(await _read(recognizer, path));
+          result = combine();
+          if (_isConvincing(result)) break;
+        }
+      } catch (error) {
+        // Foto yang tidak bisa diolah tetap punya hasil baca pertamanya.
+        debugPrint('Penjernihan struk dilewati: $error');
+      }
+      return result;
     } finally {
       await recognizer.close();
+      if (workspace != null) {
+        await workspace.delete(recursive: true).catchError((_) => workspace!);
+      }
     }
+  }
+
+  /// Totalnya terbukti oleh angka lain dan rincian barangnya ikut terbaca, atau
+  /// ini bukti bayar dari aplikasi yang tulisannya memang sudah tajam.
+  static bool _isConvincing(ReceiptScanResult result) =>
+      result.totalAmount > 0 &&
+      (result.isTopUp ||
+          (result.totalCheck.isProven && result.items.isNotEmpty) ||
+          (result.totalCheck == ReceiptTotalCheck.labelled &&
+              result.isAppScreen));
+
+  Future<List<ReceiptRow>> _read(
+    TextRecognizer recognizer,
+    String imagePath,
+  ) async {
+    final recognized = await recognizer.processImage(
+      InputImage.fromFilePath(imagePath),
+    );
+    final rows = ReceiptLayout.rows([
+      for (final block in recognized.blocks)
+        for (final line in block.lines)
+          if (!_isDiagonalBankWatermark(line))
+            OcrPiece(line.text, _cornersOf(line)),
+    ]);
+    if (rows.isNotEmpty) return rows;
+    return [
+      for (final line in recognized.text.split('\n'))
+        if (line.trim().isNotEmpty) ReceiptRow(text: line, height: 0),
+    ];
+  }
+
+  static List<math.Point<double>> _cornersOf(TextLine line) {
+    if (line.cornerPoints.length >= 4) {
+      return [
+        for (final p in line.cornerPoints.take(4))
+          math.Point(p.x.toDouble(), p.y.toDouble()),
+      ];
+    }
+    final box = line.boundingBox;
+    return [
+      math.Point(box.left, box.top),
+      math.Point(box.right, box.top),
+      math.Point(box.right, box.bottom),
+      math.Point(box.left, box.bottom),
+    ];
   }
 
   /// Membaca harga dari screenshot halaman produk atau keranjang, untuk
@@ -80,112 +165,7 @@ class ReceiptOcrService {
   }
 
   ReceiptScanResult scanDemoReceipt(DemoReceiptTemplate template) {
-    return ReceiptParser.parse(
-      template.rawText,
-      isSimulated: true,
-    );
-  }
-
-  /// Reconstructs receipt rows by sorting ML Kit text lines vertically and
-  /// joining elements on the same horizontal row (crucial for thermal receipts
-  /// where item name is on the left and price is aligned on the right).
-  /// Also filters out steeply rotated diagonal background watermarks (such as
-  /// "BCA" tiles across myBCA / BCA Mobile transfer proofs).
-  String _reconstructOrderedLines(RecognizedText recognized) {
-    final allLines = <TextLine>[];
-    for (final block in recognized.blocks) {
-      for (final line in block.lines) {
-        if (!_isDiagonalBankWatermark(line)) {
-          allLines.add(line);
-        }
-      }
-    }
-    if (allLines.isEmpty) return recognized.text;
-
-    final skewAngle = _estimateDocumentSkewAngle(allLines);
-    final cosA = math.cos(skewAngle);
-    final sinA = math.sin(skewAngle);
-
-    double deskewedCenterY(TextLine line) {
-      final c = line.boundingBox.center;
-      return c.dy * cosA - c.dx * sinA;
-    }
-
-    double deskewedLeftX(TextLine line) {
-      final box = line.boundingBox;
-      return box.left * cosA + box.center.dy * sinA;
-    }
-
-    double trueLineHeight(TextLine line) {
-      final pts = line.cornerPoints;
-      if (pts.length >= 4) {
-        final dx = (pts[3].x - pts[0].x).toDouble();
-        final dy = (pts[3].y - pts[0].y).toDouble();
-        final h = math.sqrt(dx * dx + dy * dy);
-        if (h > 0) return h;
-      }
-      return line.boundingBox.height;
-    }
-
-    allLines.sort((a, b) => deskewedCenterY(a).compareTo(deskewedCenterY(b)));
-
-    final rows = <List<TextLine>>[];
-    final rowAnchorY = <double>[];
-    for (final line in allLines) {
-      final lineY = deskewedCenterY(line);
-      if (rows.isEmpty) {
-        rows.add([line]);
-        rowAnchorY.add(lineY);
-        continue;
-      }
-      final currentRow = rows.last;
-      final refHeight = trueLineHeight(currentRow.first);
-      final rowTolerance = (refHeight * 0.65).clamp(8.0, 28.0);
-      final centerDiff = (lineY - rowAnchorY.last).abs();
-
-      if (centerDiff <= rowTolerance) {
-        currentRow.add(line);
-        final sumY = currentRow.fold<double>(
-          0,
-          (acc, item) => acc + deskewedCenterY(item),
-        );
-        rowAnchorY[rowAnchorY.length - 1] = sumY / currentRow.length;
-      } else {
-        rows.add([line]);
-        rowAnchorY.add(lineY);
-      }
-    }
-
-    final buffer = StringBuffer();
-    for (final row in rows) {
-      row.sort((a, b) => deskewedLeftX(a).compareTo(deskewedLeftX(b)));
-      buffer.writeln(row.map((e) => e.text.trim()).join('  '));
-    }
-    return buffer.toString().trim();
-  }
-
-  /// Estimates slight paper tilt (<= 12 degrees) from wide horizontal text
-  /// lines so left labels and right-aligned prices on slanted thermal receipts
-  /// still group onto the same logical row.
-  double _estimateDocumentSkewAngle(List<TextLine> lines) {
-    final angles = <double>[];
-    for (final line in lines) {
-      final pts = line.cornerPoints;
-      if (pts.length < 2) continue;
-      final dx = (pts[1].x - pts[0].x).toDouble();
-      final dy = (pts[1].y - pts[0].y).toDouble();
-      if (dx <= 0) continue;
-      final h = line.boundingBox.height;
-      if (dx < 40 || (h > 0 && dx < h * 2.2)) continue;
-      final angle = math.atan2(dy, dx);
-      final angleDeg = (angle * 180.0 / math.pi).abs();
-      if (angleDeg <= 12.0) {
-        angles.add(angle);
-      }
-    }
-    if (angles.length < 3) return 0.0;
-    angles.sort();
-    return angles[angles.length ~/ 2];
+    return ReceiptParser.parse(template.rawText, isSimulated: true);
   }
 
   /// Detects tiled diagonal background watermarks (e.g. rotated "BCA" logos)

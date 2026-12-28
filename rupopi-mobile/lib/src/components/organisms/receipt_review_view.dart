@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
+import 'package:sakuflow/src/lib/receipt_total_finder.dart';
 
 import '../../data/category_catalog.dart';
 import '../../data/receipt_scan_result.dart';
 import '../../data/transaction_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
+import '../molecules/form_fields.dart';
 
 /// Minimalist, editorial-style receipt review screen with a hero editable
 /// amount, compact zoomable receipt strip, hairline grouped details,
@@ -456,9 +458,8 @@ class ReceiptReviewView extends StatelessWidget {
                             heroLabel,
                             style: const TextStyle(
                               color: SakuColors.inkMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.1,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -566,6 +567,12 @@ class ReceiptReviewView extends StatelessWidget {
                               ),
                             ],
                           ),
+                          if (isExpense && !isManualMode && !detectionFailed)
+                            _TotalEvidence(
+                              result: result,
+                              controller: amountController,
+                              enabled: !isSaving,
+                            ),
                           if (isExpense && discountValue > 0) ...[
                             const SizedBox(height: 8),
                             Container(
@@ -666,6 +673,7 @@ class ReceiptReviewView extends StatelessWidget {
                                   child: Image.file(
                                     File(result.imagePath!),
                                     fit: BoxFit.cover,
+                                    cacheWidth: 240,
                                   ),
                                 ),
                               ),
@@ -1207,7 +1215,7 @@ class ReceiptReviewView extends StatelessWidget {
                     if (result.items.isNotEmpty) ...[
                       const SizedBox(height: 20),
                       _MinimalSectionLabel(
-                        'RINCIAN ITEM (${result.items.length})',
+                        'Rincian item (${result.items.length})',
                       ),
                       const SizedBox(height: 9),
                       Container(
@@ -1421,6 +1429,108 @@ class _MinimalFieldRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Bukti di balik totalnya. Kalau belum terbukti, angka lain dari struk
+/// ditawarkan supaya cukup diketuk, bukan diketik ulang.
+class _TotalEvidence extends StatelessWidget {
+  const _TotalEvidence({
+    required this.result,
+    required this.controller,
+    required this.enabled,
+  });
+
+  final ReceiptScanResult result;
+  final TextEditingController controller;
+  final bool enabled;
+
+  String get _proof => switch (result.totalCheck) {
+    ReceiptTotalCheck.matchesChange => 'Cocok dengan uang dan kembaliannya',
+    ReceiptTotalCheck.matchesItems =>
+      'Cocok dengan jumlah ${result.items.length} barang',
+    ReceiptTotalCheck.matchesBreakdown => 'Cocok dengan rincian di struk',
+    _ => 'Cocok dengan baris pembayarannya',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final current = SakuFormatters.parseRupiahInput(value.text);
+        if (result.totalCheck.isProven) {
+          if (current != result.totalAmount) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 16,
+                  color: SakuColors.positive,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    _proof,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: SakuColors.positive,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final read = [result.totalAmount, ...result.alternativeTotals];
+        // Nominal yang diketik sendiri tidak perlu disanggah.
+        if (!read.contains(current)) return const SizedBox.shrink();
+        final choices = read.where((v) => v != current).take(3).toList();
+        if (choices.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Column(
+            children: [
+              const Text(
+                'Bukan ini totalnya? Pilih dari struk:',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: SakuColors.inkSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final choice in choices)
+                    ChoicePill(
+                      label: SakuFormatters.rupiah(choice),
+                      selected: false,
+                      onTap: () {
+                        if (!enabled) return;
+                        HapticFeedback.selectionClick();
+                        controller.text = SakuFormatters.formatPlainNumber(
+                          choice,
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
