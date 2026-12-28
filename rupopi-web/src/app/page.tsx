@@ -10,10 +10,9 @@ const gabarito = localFont({
   display: "swap",
 });
 
+/** Judul dan deskripsinya ikut layout.tsx, isinya di src/lib/site.ts. */
 export const metadata: Metadata = {
-  title: "Rupopi, belanja tenang karena Rupi yang hitung",
-  description:
-    "Rupopi mencatat pengeluaran dari struk, menghitung uang yang aman dibelanjakan, dan mengingatkan tagihan. Download aplikasinya untuk HP-mu.",
+  alternates: { canonical: "/" },
 };
 
 export const viewport: Viewport = {

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 
+import { SITE } from "@/lib/site";
+
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -10,19 +12,27 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+/** Dipakai semua halaman. Gambar pratinjau tautannya diambil dari opengraph-image.png. */
 export const metadata: Metadata = {
-  title: "Rupopi - Keuangan, AI Scan Struk & Rencana",
-  description:
-    "Aplikasi web PWA manajemen keuangan pribadi Rupopi dengan AI Scan Struk, Sisa Aman, Coba Dulu, Susun Ulang, Uang Titipan, dan sinkronisasi Firebase Cloud.",
-  applicationName: "Rupopi",
+  metadataBase: new URL(SITE.url),
+  title: { default: SITE.title, template: `%s | ${SITE.name}` },
+  description: SITE.description,
+  applicationName: SITE.name,
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: SITE.name,
+    locale: "id_ID",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
+  verification: SITE.googleVerification ? { google: SITE.googleVerification } : undefined,
   formatDetection: {
     telephone: false,
   },
   icons: {
-    icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [
       {
         url: "/icons/apple-touch-icon.png",
