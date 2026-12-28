@@ -26,5 +26,6 @@ export 'transaction_detail_page.dart';
 export 'transactions_section.dart';
 export 'try_first_simulator_page.dart';
 export 'voice_expense_page.dart';
+export 'voucher_insight_page.dart';
 export 'wallet_cards_deck.dart';
 export 'wallet_pages.dart';

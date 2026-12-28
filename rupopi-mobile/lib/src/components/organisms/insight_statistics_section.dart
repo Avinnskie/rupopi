@@ -8,6 +8,7 @@ import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
 import 'package:sakuflow/src/lib/insight_summary.dart';
 import 'package:sakuflow/src/lib/report_exporter.dart';
+import 'package:sakuflow/src/lib/voucher_insight.dart';
 
 import '../../data/category_catalog.dart';
 import '../atoms/index.dart';
@@ -15,6 +16,7 @@ import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
 import 'category_insight_page.dart';
 import 'transaction_calculator_page.dart';
+import 'voucher_insight_page.dart';
 
 /// Isi tab Statistik di halaman Insight. Urutannya mengikuti pertanyaan
 /// pengguna: sudah berapa, lebih boros atau tidak, habis ke mana, dan
@@ -76,7 +78,11 @@ class _InsightStatisticsSectionState extends State<InsightStatisticsSection> {
             InsightProgressChart(summary: summary, metric: _metric),
             const SizedBox(height: 10),
             _ChartLegend(summary: summary, metric: _metric),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
+            if (_metric != InsightMetric.income && summary.expense > 0) ...[
+              _VoucherHighlight(summary: summary, provider: provider),
+              const SizedBox(height: 12),
+            ],
             _KeyFigures(summary: summary, metric: _metric),
             if (summary.spentShare != null) ...[
               const SizedBox(height: 12),
@@ -84,31 +90,21 @@ class _InsightStatisticsSectionState extends State<InsightStatisticsSection> {
             ],
             ..._categories(context, summary, provider),
           ],
-          if (provider.transactions.isNotEmpty) ...[
-            const SizedBox(height: 34),
-            _RecentMonths(
-              filter: widget.filter,
-              provider: provider,
-              onFilterChanged: widget.onFilterChanged,
-            ),
-          ],
-          if (summary.savedToGoals > 0 || summary.voucherSavings > 0) ...[
+          _RecentMonths(
+            filter: widget.filter,
+            provider: provider,
+            onFilterChanged: widget.onFilterChanged,
+          ),
+          if (summary.savedToGoals > 0) ...[
             const SizedBox(height: 34),
             const _SectionTitle('Yang berhasil kamu sisihkan'),
             FormGroup(
               indent: 16,
               children: [
-                if (summary.savedToGoals > 0)
-                  DetailRow(
-                    label: 'Disetor ke tabungan',
-                    value: SakuFormatters.rupiah(summary.savedToGoals),
-                  ),
-                if (summary.voucherSavings > 0)
-                  DetailRow(
-                    label: 'Hemat dari ${summary.voucherCount} voucher',
-                    value: SakuFormatters.rupiah(summary.voucherSavings),
-                    valueColor: SakuColors.positive,
-                  ),
+                DetailRow(
+                  label: 'Disetor ke tabungan',
+                  value: SakuFormatters.rupiah(summary.savedToGoals),
+                ),
               ],
             ),
           ],
@@ -482,6 +478,40 @@ class _LegendItem extends StatelessWidget {
   }
 }
 
+/// Sorotan voucher. Tanpa voucher, tempatnya diisi ajakan singkat selama
+/// periodenya masih berjalan.
+class _VoucherHighlight extends StatelessWidget {
+  const _VoucherHighlight({required this.summary, required this.provider});
+
+  final InsightSummary summary;
+  final FinanceProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final insight = VoucherInsight.from(
+      transactions: provider.transactions,
+      summary: summary,
+    );
+    if (!insight.isEmpty) {
+      return VoucherTicket(
+        insight: insight,
+        onTap: () => VoucherInsightPage.open(context, filter: summary.filter),
+      );
+    }
+    if (!summary.filter.matches(DateTime.now())) return const SizedBox.shrink();
+    return FormGroup(
+      children: [
+        FormValueRow(
+          icon: Icons.local_offer_outlined,
+          label: 'Belum ada voucher tercatat',
+          value: 'Isi potongannya saat mencatat',
+          onTap: () => TransactionCalculatorPage.open(context),
+        ),
+      ],
+    );
+  }
+}
+
 /// Dua angka pendukung di bawah grafik.
 class _KeyFigures extends StatelessWidget {
   const _KeyFigures({required this.summary, required this.metric});
@@ -849,16 +879,44 @@ class _RecentMonths extends StatelessWidget {
     final last = selected == null || !selected.isBefore(oldest)
         ? thisMonth
         : selected;
-    final points = MonthlyCashflowPoint.until(
+    final all = MonthlyCashflowPoint.until(
       last,
       provider.transactions,
       count: _monthCount,
     );
+    // Mulai dari bulan pertama yang tercatat. Deretan bulan kosong di depannya
+    // hanya membuat grafiknya terlihat rusak.
+    final first = all.indexWhere((p) => p.income > 0 || p.expense > 0);
+    if (first < 0) return const SizedBox.shrink();
+    final points = all.sublist(first);
+    if (points.length == 1 && points.single.month == thisMonth) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 34),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _SectionTitle('Bulan ke bulan'),
+            Text(
+              'Baru ${SakuFormatters.monthLongName(points.single.month.month)} '
+              'yang tercatat. Mulai bulan depan, perbandingannya muncul di '
+              'sini.',
+              style: const TextStyle(
+                color: SakuColors.inkMuted,
+                fontSize: 13.5,
+                height: 1.45,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final active = points.where((p) => p.month == selected).firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SizedBox(height: 34),
         const _SectionTitle('Bulan ke bulan'),
         Wrap(
           spacing: 18,

@@ -21,6 +21,7 @@ export 'saku_page.dart';
 export 'savings_goal_card.dart';
 export 'spending_summary_card.dart';
 export 'transaction_row.dart';
+export 'voucher_ticket.dart';
 export 'wallet_peek_stack.dart';
 export 'wallet_picker_page.dart';
 export 'weekly_check_in_card.dart';

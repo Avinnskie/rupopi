@@ -90,8 +90,16 @@ class InsightProgressChart extends StatelessWidget {
                   showTitles: true,
                   reservedSize: 40,
                   interval: step,
-                  getTitlesWidget: (value, _) =>
-                      Text(SakuFormatters.axisRupiah(value), style: _axisStyle),
+                  // Lebar sumbunya tetap, jadi "600rb" mengecil saat hurufnya
+                  // diperbesar, bukan patah menjadi dua baris.
+                  getTitlesWidget: (value, _) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      SakuFormatters.axisRupiah(value),
+                      style: _axisStyle,
+                    ),
+                  ),
                 ),
               ),
               bottomTitles: AxisTitles(
