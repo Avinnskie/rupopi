@@ -80,6 +80,28 @@ async function addSinta() {
   await assertSucceeds(join(sinta, "sinta"));
 }
 
+async function addBudi() {
+  await makeCode();
+  const budi = env.authenticatedContext("budi").firestore();
+  await assertSucceeds(join(budi, "budi"));
+}
+
+/// Dompet yang ramai: [active] anggota, [gone] mantan anggota, semua berfoto.
+const PHOTO = `https://lh3.googleusercontent.com/a/${"ACg8ocKx".repeat(12)}=s96-c`;
+async function fillHome(active, gone = 0) {
+  const past = Timestamp.fromMillis(Date.now() - 24 * 3600 * 1000);
+  const person = (more) => ({ name: "Nama", photoUrl: PHOTO, joinedAt: past, ...more });
+  const memberIds = ["avi", ...Array.from({ length: active - 1 }, (_, i) => `a${i}`)];
+  const members = Object.fromEntries(memberIds.map((uid) => [uid, person()]));
+  for (let i = 0; i < gone; i++) members[`g${i}`] = person({ leftAt: past });
+  await env.withSecurityRulesDisabled((context) =>
+    setDoc(
+      doc(context.firestore(), HOME),
+      sharedWallet("home", "avi", { memberIds, members }),
+    ),
+  );
+}
+
 describe("orang luar", () => {
   test("tidak bisa membaca, mencatat, atau menghapus", async () => {
     await assertSucceeds(record(avi, "avi", "e1"));
@@ -152,6 +174,42 @@ describe("kode undangan", () => {
     }
     await assertSucceeds(join(sinta, "sinta"));
   });
+
+  test("tidak bisa dipakai sambil mengeluarkan anggota lain", async () => {
+    await addBudi();
+    await makeCode();
+    await assertFails(
+      join(sinta, "sinta", { extra: { memberIds: ["avi", "sinta"] } }),
+    );
+  });
+
+  test("buatan pemilik lama tidak berlaku lagi", async () => {
+    await addBudi();
+    await makeCode();
+    await assertSucceeds(
+      updateDoc(doc(avi, HOME), {
+        memberIds: arrayRemove("avi"),
+        "members.avi.leftAt": serverTimestamp(),
+        ownerId: "budi",
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(join(sinta, "sinta"));
+  });
+
+  test("dompet ramai menerima orang ke-8, tidak ke-9", async () => {
+    // Foto dan mantan anggota ikut diisi, karena Firestore juga membatasi
+    // panjang pemeriksaan untuk setiap permintaan.
+    await fillHome(7, 30);
+    await makeCode();
+    await assertSucceeds(
+      join(sinta, "sinta", {
+        extra: { "members.sinta": { ...member("Sinta"), photoUrl: PHOTO } },
+      }),
+    );
+    await makeCode();
+    await assertFails(join(eve, "eve"));
+  });
 });
 
 describe("anggota", () => {
@@ -197,6 +255,37 @@ describe("anggota", () => {
     );
     await assertFails(remove(sinta, "avi"));
     await assertFails(deleteDoc(doc(avi, HOME)));
+    await addBudi();
+    await assertFails(remove(sinta, "budi"));
+  });
+
+  test("hanya pemilik yang bisa mengganti nama dompet", async () => {
+    await addSinta();
+    const rename = (db) =>
+      updateDoc(doc(db, HOME), {
+        name: "Dapur",
+        themeKey: "mint",
+        updatedAt: serverTimestamp(),
+      });
+    await assertFails(rename(sinta));
+    await assertSucceeds(rename(avi));
+  });
+
+  test("hanya bisa mengubah nama dan foto sendiri", async () => {
+    await addSinta();
+    const edit = (uid) =>
+      updateDoc(doc(sinta, HOME), {
+        [`members.${uid}.name`]: "Baru",
+        [`members.${uid}.photoUrl`]: PHOTO,
+        updatedAt: serverTimestamp(),
+      });
+    await assertFails(edit("avi"));
+    await assertSucceeds(edit("sinta"));
+  });
+
+  test("dompet ramai tetap bisa mengeluarkan orang", async () => {
+    await fillHome(8, 30);
+    await assertSucceeds(remove(avi, "a3"));
   });
 
   test("yang dikeluarkan langsung kehilangan akses", async () => {
