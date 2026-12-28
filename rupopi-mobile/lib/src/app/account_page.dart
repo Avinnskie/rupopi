@@ -21,6 +21,7 @@ import '../components/organisms/voucher_insight_page.dart';
 import '../components/providers/index.dart';
 import '../components/templates/index.dart';
 import 'app_lock_pin_page.dart';
+import 'guest_notes_prompt.dart';
 import 'insight_page.dart';
 import 'onboarding_page.dart';
 import 'sign_out.dart';
@@ -235,6 +236,8 @@ class AccountPage extends StatelessWidget {
         }
         return ok;
       },
+      guestNotesValue: finance.guestNotes?.summary,
+      onMoveGuestNotes: () => GuestNotesPrompt.open(context),
       onGoToSignIn: () {
         auth.exitGuestToAuth();
         Navigator.of(context).popUntil((route) => route.isFirst);

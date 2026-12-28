@@ -73,6 +73,8 @@ class AccountTemplate extends StatelessWidget {
     required this.onDeleteAccount,
     required this.onGoToSignIn,
     required this.onResetDemoData,
+    this.guestNotesValue,
+    this.onMoveGuestNotes,
   });
 
   final bool embeddedInShell;
@@ -126,6 +128,10 @@ class AccountTemplate extends StatelessWidget {
   final Future<bool> Function({String? currentPassword}) onDeleteAccount;
   final VoidCallback onGoToSignIn;
   final Future<void> Function() onResetDemoData;
+
+  /// Catatan mode tamu yang belum dipindahkan, misalnya "12 catatan".
+  final String? guestNotesValue;
+  final VoidCallback? onMoveGuestNotes;
 
   double get _incomeTarget => profile?.monthlyIncomeTarget ?? 0;
 
@@ -403,6 +409,13 @@ class AccountTemplate extends StatelessWidget {
   ];
 
   List<Widget> _accountRows(BuildContext context) => [
+    if (guestNotesValue != null)
+      SettingsRow(
+        icon: Icons.move_down_rounded,
+        title: 'Pindahkan Catatan Tamu',
+        value: guestNotesValue,
+        onTap: onMoveGuestNotes,
+      ),
     if (hasPasswordProvider)
       SettingsRow(
         icon: Icons.lock_outline_rounded,
@@ -559,7 +572,7 @@ class _SignInCard extends StatelessWidget {
                     ),
                     SizedBox(height: 5),
                     Text(
-                      'Catatan yang kamu buat di akun tetap ada walau ganti HP.',
+                      'Catatan di akun tetap ada walau ganti HP, dan yang sudah kamu buat di sini bisa ikut dipindahkan.',
                       style: TextStyle(
                         color: SakuColors.inkSecondary,
                         fontSize: 13.5,

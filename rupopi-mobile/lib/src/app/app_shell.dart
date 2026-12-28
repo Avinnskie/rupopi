@@ -20,6 +20,7 @@ import '../data/notification_model.dart';
 import '../data/transaction_model.dart';
 import 'account_page.dart';
 import 'app_lock_pin_page.dart';
+import 'guest_notes_prompt.dart';
 import 'home_page.dart';
 import 'insight_page.dart';
 import 'planning_page.dart';
@@ -113,7 +114,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         await HomeWidgetSyncService.instance.getInitialLaunchAction();
     if (initialWidgetAction != null && mounted) {
       _dispatchHomeWidgetAction(initialWidgetAction);
+      return;
     }
+    final uid = auth.user?.uid;
+    if (uid == null || !mounted) return;
+    _runWhenUnlocked(() {
+      if (mounted) unawaited(GuestNotesPrompt.askOnce(context, uid));
+    });
   }
 
   void _handleProfileChanged() {

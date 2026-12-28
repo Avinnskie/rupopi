@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,6 +11,7 @@ import 'budget_model.dart';
 import 'cloud_sender.dart';
 import 'demo_seed_data.dart';
 import 'entrusted_fund_model.dart';
+import 'guest_notes.dart';
 import 'planned_purchase_model.dart';
 import 'savings_goal_model.dart';
 import 'transaction_model.dart';
@@ -23,6 +25,7 @@ class FinanceRepository {
 
   static const _legacyLocalKey = 'sakuflow_local_snapshot_v2';
   static const _guestLocalKey = 'rupopi_local_snapshot_guest_v3';
+  static const _starterPrefix = 'starter-';
 
   final FirebaseFirestore? _firestore;
   final FirebaseAuth? _auth;
@@ -169,11 +172,117 @@ class FinanceRepository {
     ];
   }
 
-  Future<FinanceSnapshot?> _loadLocalSnapshot() async {
+  // ---------------------------------------------------------------------------
+  // Catatan mode tamu
+  // ---------------------------------------------------------------------------
+
+  /// Catatan buatan sendiri yang tertinggal di mode tamu. Null kalau tidak ada,
+  /// atau kalau sekarang memang sedang di mode tamu.
+  Future<GuestNotes?> loadGuestNotes() async {
+    if (!isCloudSyncActive) return null;
+    final guest = await _loadLocalSnapshot(ofGuest: true);
+    return guest == null ? null : GuestNotes.pick(guest);
+  }
+
+  /// Memindahkan [notes] ke akun yang sekarang berisi [into]. Yang sudah ada di
+  /// akun tidak pernah ditimpa.
+  ///
+  /// Setiap kiriman ditunggu sampai diterima server. Catatan tamunya baru
+  /// dihapus dari HP setelah semuanya sampai.
+  Future<void> moveGuestNotes(
+    GuestNotes notes, {
+    required FinanceSnapshot into,
+  }) async {
+    final moved = notes.forAccount(_activeUserId!);
+    bool isNew(String id, Iterable<String> existing) => !existing.contains(id);
+
+    final steps = <void Function(CloudChanges)>[
+      for (final t in moved.transactions)
+        if (isNew(t.id, into.transactions.map((e) => e.id)))
+          (cloud) => cloud.saveTransaction(t),
+      for (final b in moved.budgets)
+        // Satu kategori hanya punya satu budget per bulan.
+        if (!into.budgets.any(
+          (e) => e.categoryId == b.categoryId && e.monthKey == b.monthKey,
+        ))
+          (cloud) => cloud.saveBudget(b),
+      for (final b in moved.billsDebts)
+        if (isNew(b.id, into.billsDebts.map((e) => e.id)))
+          (cloud) => cloud.saveBillDebt(b),
+      for (final f in moved.entrustedFunds)
+        if (isNew(f.id, into.entrustedFunds.map((e) => e.id)))
+          (cloud) => cloud.saveEntrustedFund(f),
+      for (final p in moved.plannedPurchases)
+        if (isNew(p.id, into.plannedPurchases.map((e) => e.id)))
+          (cloud) => cloud.savePlannedPurchase(p),
+    ];
+    for (var i = 0; i < steps.length; i += 200) {
+      await _commitConfirmed((cloud) {
+        for (final step in steps.skip(i).take(200)) {
+          step(cloud);
+        }
+      });
+    }
+
+    for (final goal in moved.savingsGoals) {
+      if (!isNew(goal.id, into.savingsGoals.map((e) => e.id))) continue;
+      await _commitConfirmed((cloud) {
+        cloud.saveSavingsGoal(goal);
+        goal.contributions.take(400).forEach(cloud.saveContribution);
+      });
+    }
+
+    // Dompet dikirim terakhir. Kalau pemindahannya terputus dan diulang, saldo
+    // yang sudah dipakai mencatat lagi tidak ikut tertimpa.
+    final wallets = [
+      for (final w in moved.wallets)
+        if (isNew(w.id, into.wallets.map((e) => e.id))) w,
+    ];
+    if (wallets.isNotEmpty) {
+      final usedIds = {
+        for (final t in into.transactions) ...[
+          t.walletId,
+          ?t.destinationWalletId,
+        ],
+        for (final f in into.entrustedFunds) f.walletId,
+      };
+      await _commitConfirmed((cloud) {
+        for (final (i, w) in wallets.indexed) {
+          cloud.saveWallet(w.copyWith(sortOrder: into.wallets.length + i));
+        }
+        // Dompet awal yang masih kosong tidak dibutuhkan lagi.
+        for (final w in into.wallets) {
+          if (w.id.startsWith(_starterPrefix) &&
+              w.balance == 0 &&
+              !usedIds.contains(w.id)) {
+            cloud.removeWallet(w.id);
+          }
+        }
+      });
+    }
+
     final prefs = await SharedPreferences.getInstance();
-    var raw = prefs.getString(_scopedLocalKey);
+    await prefs.remove(_guestLocalKey);
+    await prefs.remove(_legacyLocalKey);
+  }
+
+  Future<void> _commitConfirmed(
+    void Function(CloudChanges changes) build,
+  ) async {
+    final batch = _firestore!.batch();
+    build(CloudChanges._(_userDoc(_activeUserId!), batch));
+    try {
+      await batch.commit().timeout(const Duration(seconds: 20));
+    } catch (error) {
+      throw error is TimeoutException ? SaveFailure.offline : _readable(error);
+    }
+  }
+
+  Future<FinanceSnapshot?> _loadLocalSnapshot({bool ofGuest = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    var raw = prefs.getString(ofGuest ? _guestLocalKey : _scopedLocalKey);
     // One-time migration for guest mode from legacy local key
-    if ((raw == null || raw.isEmpty) && _activeUserId == null) {
+    if ((raw == null || raw.isEmpty) && (ofGuest || _activeUserId == null)) {
       raw = prefs.getString(_legacyLocalKey);
     }
     if (raw == null || raw.isEmpty) return null;
@@ -390,6 +499,8 @@ class CloudChanges {
   void saveWallet(WalletModel wallet) =>
       _save('wallets', wallet.id, wallet.toFirestore());
 
+  void removeWallet(String id) => _batch.delete(_doc('wallets', id));
+
   /// Mengubah sebagian isi dompet saja, supaya HP yang datanya belum terbaru
   /// tidak ikut menimpa saldo.
   void updateWallet(String id, Map<String, Object> fields) =>
@@ -412,17 +523,21 @@ class CloudChanges {
       _save('savings_goals', goal.id, goal.toFirestore());
 
   void addContribution(SavingsContribution contribution) {
-    final goal = _doc('savings_goals', contribution.goalId);
-    _batch
-      ..update(goal, {
-        'currentAmount': FieldValue.increment(contribution.amount),
-        'updatedAt': FieldValue.serverTimestamp(),
-      })
-      ..set(
-        goal.collection('contributions').doc(contribution.id),
-        contribution.toFirestore(),
-      );
+    _batch.update(_doc('savings_goals', contribution.goalId), {
+      'currentAmount': FieldValue.increment(contribution.amount),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    saveContribution(contribution);
   }
+
+  /// Hanya riwayatnya, tanpa menambah jumlah yang terkumpul.
+  void saveContribution(SavingsContribution contribution) => _batch.set(
+    _doc(
+      'savings_goals',
+      contribution.goalId,
+    ).collection('contributions').doc(contribution.id),
+    contribution.toFirestore(),
+  );
 
   /// Menarik kembali satu setoran. [taken] bisa lebih kecil dari setorannya
   /// kalau jumlah terkumpulnya pernah diubah sendiri.

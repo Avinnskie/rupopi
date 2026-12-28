@@ -6,6 +6,7 @@ export 'cloud_sender.dart';
 export 'demo_seed_data.dart';
 export 'entrusted_fund_model.dart';
 export 'finance_repository.dart';
+export 'guest_notes.dart';
 export 'planned_purchase_model.dart';
 export 'receipt_scan_result.dart';
 export 'savings_goal_model.dart';

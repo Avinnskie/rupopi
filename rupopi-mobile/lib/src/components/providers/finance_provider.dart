@@ -457,9 +457,12 @@ class FinanceProvider extends ChangeNotifier {
     return alerts;
   }
 
-  Future<void> initialize() async {
-    _isLoading = true;
-    notifyListeners();
+  /// Kalau [isQuiet], layar yang sedang tampil tidak diganti layar memuat.
+  Future<void> initialize({bool isQuiet = false}) async {
+    if (!isQuiet) {
+      _isLoading = true;
+      notifyListeners();
+    }
     try {
       final snapshot = await _repository.loadSnapshot();
       _wallets = [...snapshot.wallets]
@@ -475,6 +478,7 @@ class FinanceProvider extends ChangeNotifier {
       _plannedPurchases = [...snapshot.plannedPurchases]
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       await _loadPrivacyPrefs();
+      _guestNotes = await _repository.loadGuestNotes();
       _lastError = _repository.staleReason?.message;
       _loadFailed = false;
     } catch (e) {
@@ -485,6 +489,22 @@ class FinanceProvider extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  GuestNotes? _guestNotes;
+
+  /// Catatan dari mode tamu yang belum dipindahkan ke akun ini.
+  GuestNotes? get guestNotes => _guestNotes;
+
+  Future<void> moveGuestNotes() async {
+    final notes = _guestNotes;
+    if (notes == null) return;
+    try {
+      await _repository.moveGuestNotes(notes, into: _current);
+    } finally {
+      // Kalau terputus di tengah jalan, sebagian isinya mungkin sudah sampai.
+      await initialize(isQuiet: true);
     }
   }
 
@@ -1426,6 +1446,7 @@ class FinanceProvider extends ChangeNotifier {
     _entrustedFunds = [];
     _plannedPurchases = [];
     _pendingScannerDraft = null;
+    _guestNotes = null;
     _isLoading = true;
     notifyListeners();
   }
