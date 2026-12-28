@@ -36,7 +36,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Rupopi memakai Face ID untuk membuka kunci aplikasi, supaya catatan keuanganmu tetap pribadi.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Rupopi membutuhkan akses galeri foto untuk memilih gambar struk belanja atau foto profil.</string>
+	<string>Rupopi membutuhkan akses galeri foto untuk memilih gambar struk belanja, screenshot saldo, atau foto profil.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Rupopi membutuhkan izin menyimpan gambar agar kamu bisa menyimpan bukti atau ringkasan catatan ke galeri.</string>
 	<key>NSMicrophoneUsageDescription</key>

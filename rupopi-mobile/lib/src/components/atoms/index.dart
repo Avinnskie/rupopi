@@ -18,3 +18,4 @@ export 'status_badge.dart';
 export 'try_saving.dart';
 export 'user_avatar.dart';
 export 'voice_wave_halo.dart';
+export 'wallet_buddy.dart';
