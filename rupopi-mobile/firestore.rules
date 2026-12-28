@@ -8,8 +8,9 @@ service cloud.firestore {
     // =========================================================================
     //
     // Security posture: Strictly single-user ownership under /users/{userId}.
-    // All collections outside /users/{userId} are denied by default.
-    // No PII or financial data is readable by any user other than its owner.
+    // The only data readable by other people is /shared_wallets, and only by
+    // the people listed in that wallet's memberIds (see 10 and 11 below).
+    // All other collections outside /users/{userId} are denied by default.
     //
     // 1. Collection: /users/{userId}
     //    Document ID: Firebase Auth UID (must equal request.auth.uid)
@@ -143,6 +144,24 @@ service cloud.firestore {
     //      - note: string | null (optional/nullable, <= 400 chars)
     //      - createdAt: timestamp (required, immutable on update)
     //      - updatedAt: timestamp (required)
+    //
+    // 10. Collection: /shared_wallets/{walletId}
+    //     A wallet recorded together. Its balance and entries never mix with
+    //     anyone's /users data.
+    //     Fields:
+    //      - id, name, themeKey, balance
+    //      - ownerId: string (must be in memberIds)
+    //      - memberIds: list<string> (1..8, people who have access right now)
+    //      - members: map<uid, {name, photoUrl?, joinedAt, leftAt?}>
+    //        (everyone who ever joined, so old entries still have a name)
+    //      - joinCode: string (last invite used to join)
+    //      - createdAt, updatedAt
+    //     Subcollection /entries/{entryId}: a transaction plus createdBy.
+    //     Entries cannot be edited, only deleted by the person who wrote them.
+    //
+    // 11. Collection: /wallet_invites/{code}
+    //     Single-use code for one person. Cannot be listed, only fetched by
+    //     someone who already knows it. Deleted in the same batch as joining.
     //
     // =========================================================================
 
@@ -814,6 +833,279 @@ service cloud.firestore {
           isValidPlannedPurchase(request.resource.data, itemId);
         allow delete: if isOwner(userId);
       }
+    }
+
+    // =========================================================================
+    // Shared wallets
+    // =========================================================================
+    function sharedWalletPath(walletId) {
+      return /databases/$(database)/documents/shared_wallets/$(walletId);
+    }
+
+    function invitePath(code) {
+      return /databases/$(database)/documents/wallet_invites/$(code);
+    }
+
+    function isSharedMember(walletId) {
+      return isAuthenticated() &&
+        request.auth.uid in get(sharedWalletPath(walletId)).data.memberIds;
+    }
+
+    function isValidSharedMember(member) {
+      return member is map &&
+        member.keys().hasOnly(['name', 'photoUrl', 'joinedAt', 'leftAt']) &&
+        member.keys().hasAll(['name', 'joinedAt']) &&
+        validString(member.name, 1, 120) &&
+        isValidNullableUrl(member, 'photoUrl', 1024) &&
+        member.joinedAt is timestamp &&
+        isValidOptionalTimestamp(member, 'leftAt');
+    }
+
+    function isValidSharedWallet(data, walletId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'name',
+          'themeKey',
+          'balance',
+          'ownerId',
+          'memberIds',
+          'members',
+          'joinCode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'name',
+          'themeKey',
+          'balance',
+          'ownerId',
+          'memberIds',
+          'members',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidDocId(data.id, walletId) &&
+        validString(data.name, 1, 80) &&
+        data.themeKey in ['yellow', 'mint', 'blue', 'violet', 'coral'] &&
+        isValidNumberRange(data.balance, -1000000000000000, 1000000000000000) &&
+        data.memberIds is list &&
+        data.memberIds.size() >= 1 &&
+        data.memberIds.size() <= 8 &&
+        data.ownerId in data.memberIds &&
+        data.members is map &&
+        data.members.size() <= 40 &&
+        data.members.keys().hasAll(data.memberIds) &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // Everything that changed in this update.
+    function sharedChanges() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Whose entry in the members map changed.
+    function changedMembers() {
+      return request.resource.data.members.diff(resource.data.members).affectedKeys();
+    }
+
+    // Any member moves the balance, always together with an entry.
+    function isBalanceUpdate(uid) {
+      return uid in resource.data.memberIds &&
+        sharedChanges().hasOnly(['balance', 'updatedAt']);
+    }
+
+    // The owner renames or recolors the wallet.
+    function isOwnerEdit(uid) {
+      return uid == resource.data.ownerId &&
+        sharedChanges().hasOnly(['name', 'themeKey', 'updatedAt']);
+    }
+
+    // A member refreshes their own name and photo.
+    function isOwnProfileUpdate(uid) {
+      return uid in resource.data.memberIds &&
+        sharedChanges().hasOnly(['members', 'updatedAt']) &&
+        changedMembers().hasOnly([uid]) &&
+        isValidSharedMember(request.resource.data.members[uid]) &&
+        !('leftAt' in request.resource.data.members[uid]) &&
+        request.resource.data.members[uid].joinedAt == resource.data.members[uid].joinedAt;
+    }
+
+    // Someone new joins with a code made by the current owner. The code must
+    // be gone once this batch is done, so it works exactly once.
+    function isJoining(uid) {
+      let code = request.resource.data.joinCode;
+      let invite = get(invitePath(code)).data;
+      return !(uid in resource.data.memberIds) &&
+        sharedChanges().hasOnly(['memberIds', 'members', 'joinCode', 'updatedAt']) &&
+        request.resource.data.memberIds == resource.data.memberIds.concat([uid]) &&
+        changedMembers().hasOnly([uid]) &&
+        isValidSharedMember(request.resource.data.members[uid]) &&
+        !('leftAt' in request.resource.data.members[uid]) &&
+        invite.walletId == resource.data.id &&
+        invite.createdBy == resource.data.ownerId &&
+        invite.expiresAt > request.time &&
+        !existsAfter(invitePath(code));
+    }
+
+    // One person, and only that person, is gone from memberIds.
+    function isWithout(uid) {
+      return uid in resource.data.memberIds &&
+        !(uid in request.resource.data.memberIds) &&
+        request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1 &&
+        resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
+        changedMembers().hasOnly([uid]) &&
+        isValidSharedMember(request.resource.data.members[uid]) &&
+        'leftAt' in request.resource.data.members[uid];
+    }
+
+    // A member leaves. An owner who leaves hands the wallet to someone still in
+    // it (isValidSharedWallet keeps ownerId inside memberIds).
+    function isLeaving(uid) {
+      return isWithout(uid) &&
+        sharedChanges().hasOnly(['memberIds', 'members', 'ownerId', 'updatedAt']) &&
+        (uid == resource.data.ownerId ||
+          request.resource.data.ownerId == resource.data.ownerId);
+    }
+
+    // The owner removes somebody else, without touching their name.
+    function isRemoving(uid) {
+      let gone = resource.data.memberIds.removeAll(request.resource.data.memberIds);
+      return uid == resource.data.ownerId &&
+        gone.size() == 1 &&
+        gone[0] != uid &&
+        sharedChanges().hasOnly(['memberIds', 'members', 'updatedAt']) &&
+        isWithout(gone[0]) &&
+        request.resource.data.members[gone[0]].name == resource.data.members[gone[0]].name;
+    }
+
+    function isValidSharedEntry(data, walletId, entryId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'walletId',
+          'destinationWalletId',
+          'title',
+          'merchant',
+          'categoryId',
+          'type',
+          'amount',
+          'discountAmount',
+          'isEntrusted',
+          'note',
+          'occurredAt',
+          'isFromReceipt',
+          'receiptItems',
+          'receiptRawText',
+          'createdAt',
+          'createdBy'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'walletId',
+          'title',
+          'categoryId',
+          'type',
+          'amount',
+          'occurredAt',
+          'isFromReceipt',
+          'receiptItems',
+          'createdAt',
+          'createdBy'
+        ]) &&
+        isValidDocId(data.id, entryId) &&
+        data.walletId == walletId &&
+        data.createdBy == request.auth.uid &&
+        isValidNullableString(data, 'destinationWalletId', 0, 64) &&
+        validString(data.title, 1, 120) &&
+        isValidNullableString(data, 'merchant', 0, 120) &&
+        validString(data.categoryId, 1, 40) &&
+        data.type in ['expense', 'income', 'transfer'] &&
+        isValidNonNegativeAmount(data.amount) &&
+        isValidOptionalNonNegativeAmount(data, 'discountAmount') &&
+        isValidOptionalBool(data, 'isEntrusted') &&
+        isValidNullableString(data, 'note', 0, 500) &&
+        data.occurredAt is timestamp &&
+        data.isFromReceipt is bool &&
+        data.receiptItems is list &&
+        data.receiptItems.size() <= 100 &&
+        // Raw receipt text can hold card or phone numbers, so it is never shared.
+        (!('receiptRawText' in data) || data.receiptRawText == null) &&
+        data.createdAt == request.time;
+    }
+
+    match /shared_wallets/{walletId} {
+      allow read: if isAuthenticated() &&
+        request.auth.uid in resource.data.memberIds;
+      allow create: if isAuthenticated() &&
+        isValidSharedWallet(request.resource.data, walletId) &&
+        !('joinCode' in request.resource.data) &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.memberIds == [request.auth.uid] &&
+        request.resource.data.members.keys().hasOnly([request.auth.uid]) &&
+        isValidSharedMember(request.resource.data.members[request.auth.uid]);
+      allow update: if isAuthenticated() &&
+        isValidSharedWallet(request.resource.data, walletId) &&
+        (isBalanceUpdate(request.auth.uid) ||
+          isOwnerEdit(request.auth.uid) ||
+          isOwnProfileUpdate(request.auth.uid) ||
+          isLeaving(request.auth.uid) ||
+          isRemoving(request.auth.uid) ||
+          isJoining(request.auth.uid));
+      // Nobody can delete a wallet that other people still use.
+      allow delete: if isAuthenticated() &&
+        request.auth.uid == resource.data.ownerId &&
+        resource.data.memberIds.size() == 1;
+
+      match /entries/{entryId} {
+        allow read: if isSharedMember(walletId);
+        allow create: if isSharedMember(walletId) &&
+          isValidSharedEntry(request.resource.data, walletId, entryId);
+        allow update: if false;
+        // Your own entries, or, for the owner, entries of people who left.
+        allow delete: if isSharedMember(walletId) &&
+          (resource.data.createdBy == request.auth.uid ||
+            (get(sharedWalletPath(walletId)).data.ownerId == request.auth.uid &&
+              !(resource.data.createdBy in get(sharedWalletPath(walletId)).data.memberIds)));
+      }
+    }
+
+    match /wallet_invites/{code} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+        code.matches('^[A-HJKMNP-Z2-9]{8}$') &&
+        hasOnlyAllowedFields([
+          'walletId',
+          'walletName',
+          'ownerName',
+          'createdBy',
+          'createdAt',
+          'expiresAt'
+        ]) &&
+        hasRequiredFields([
+          'walletId',
+          'walletName',
+          'ownerName',
+          'createdBy',
+          'createdAt',
+          'expiresAt'
+        ]) &&
+        validString(request.resource.data.walletName, 1, 80) &&
+        validString(request.resource.data.ownerName, 1, 120) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.expiresAt is timestamp &&
+        request.resource.data.expiresAt > request.time &&
+        // 24 hours, with room for phones whose clock is off.
+        request.resource.data.expiresAt < request.time + duration.value(48, 'h') &&
+        get(sharedWalletPath(request.resource.data.walletId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      // Deleted by its maker, or by the person using it to join.
+      allow delete: if isAuthenticated() &&
+        (resource.data.createdBy == request.auth.uid ||
+          (getAfter(sharedWalletPath(resource.data.walletId)).data.joinCode == code &&
+            request.auth.uid in getAfter(sharedWalletPath(resource.data.walletId)).data.memberIds));
     }
 
     // =========================================================================

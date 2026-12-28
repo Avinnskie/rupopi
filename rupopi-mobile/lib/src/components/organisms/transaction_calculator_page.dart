@@ -5,6 +5,7 @@ import 'package:sakuflow/src/lib/calculator_math.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 
 import '../../data/category_catalog.dart';
+import '../../data/shared_wallet_store.dart';
 import '../../data/transaction_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
@@ -22,20 +23,24 @@ class TransactionCalculatorPage extends StatefulWidget {
     super.key,
     this.initialType = TransactionType.expense,
     this.initialWalletId,
+    this.initialDestinationWalletId,
   });
 
   final TransactionType initialType;
   final String? initialWalletId;
+  final String? initialDestinationWalletId;
 
   static Future<void> open(
     BuildContext context, {
     TransactionType initialType = TransactionType.expense,
     String? initialWalletId,
+    String? initialDestinationWalletId,
   }) => SakuPage.open<void>(
     context,
     (_) => TransactionCalculatorPage(
       initialType: initialType,
       initialWalletId: initialWalletId,
+      initialDestinationWalletId: initialDestinationWalletId,
     ),
   );
 
@@ -77,6 +82,7 @@ class _TransactionCalculatorPageState extends State<TransactionCalculatorPage> {
     if (_walletId == null && wallets.isNotEmpty) {
       _walletId = widget.initialWalletId ?? wallets.first.id;
     }
+    _destWalletId ??= widget.initialDestinationWalletId;
     if (_destWalletId == null && wallets.isNotEmpty) {
       _destWalletId = wallets.length > 1
           ? wallets
@@ -259,6 +265,14 @@ class _TransactionCalculatorPageState extends State<TransactionCalculatorPage> {
         subtitle: _type == TransactionType.transfer
             ? '${wallet?.name ?? ''} → $destinationLabel'
             : '$resolvedTitle - ${wallet?.name ?? ''}$discountSuffix',
+      );
+    } on SharedWalletFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _formError = failure.message);
+      SakuToast.warning(
+        context,
+        title: 'Belum tersimpan',
+        subtitle: failure.message,
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -456,7 +470,7 @@ class _TransactionCalculatorPageState extends State<TransactionCalculatorPage> {
   }
 
   Widget _buildDetails(FinanceProvider provider) {
-    final wallets = provider.wallets;
+    final wallets = provider.recordWallets;
     final source = provider.walletsById[_walletId];
     final destination = provider.walletsById[_destWalletId];
     final isTransfer = _type == TransactionType.transfer;

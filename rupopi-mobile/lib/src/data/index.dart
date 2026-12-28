@@ -7,6 +7,8 @@ export 'finance_repository.dart';
 export 'planned_purchase_model.dart';
 export 'receipt_scan_result.dart';
 export 'savings_goal_model.dart';
+export 'shared_wallet_model.dart';
+export 'shared_wallet_store.dart';
 export 'transaction_model.dart';
 export 'user_profile_model.dart';
 export 'wallet_model.dart';

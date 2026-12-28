@@ -1054,16 +1054,24 @@ class ReceiptReviewView extends StatelessWidget {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: isSel
-                                            ? SakuColors.lime
-                                            : w.theme.accentColor,
-                                        shape: BoxShape.circle,
+                                    if (w.isShared)
+                                      Icon(
+                                        Icons.groups_rounded,
+                                        size: 15,
+                                        color: isSel ? SakuColors.lime : SakuColors.ink,
+                                        semanticLabel: 'Dompet bersama',
+                                      )
+                                    else
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: isSel
+                                              ? SakuColors.lime
+                                              : w.theme.accentColor,
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
-                                    ),
                                     const SizedBox(width: 7),
                                     Text(
                                       w.name,
@@ -1126,16 +1134,24 @@ class ReceiptReviewView extends StatelessWidget {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Container(
-                                          width: 8,
-                                          height: 8,
-                                          decoration: BoxDecoration(
-                                            color: isSel
-                                                ? SakuColors.lime
-                                                : w.theme.accentColor,
-                                            shape: BoxShape.circle,
+                                        if (w.isShared)
+                                          Icon(
+                                            Icons.groups_rounded,
+                                            size: 15,
+                                            color: isSel ? SakuColors.lime : SakuColors.ink,
+                                            semanticLabel: 'Dompet bersama',
+                                          )
+                                        else
+                                          Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              color: isSel
+                                                  ? SakuColors.lime
+                                                  : w.theme.accentColor,
+                                              shape: BoxShape.circle,
+                                            ),
                                           ),
-                                        ),
                                         const SizedBox(width: 7),
                                         Text(
                                           w.name,

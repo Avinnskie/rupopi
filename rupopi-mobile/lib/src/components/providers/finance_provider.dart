@@ -8,6 +8,8 @@ import 'package:sakuflow/src/lib/payday.dart';
 import 'package:sakuflow/src/lib/receipt_header_reader.dart';
 import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
 
+import 'shared_wallet_provider.dart';
+
 class FinanceAlert {
   const FinanceAlert({
     required this.id,
@@ -37,14 +39,28 @@ class ScannerPrefillDraft {
 }
 
 class FinanceProvider extends ChangeNotifier {
-  FinanceProvider({FinanceRepository? repository})
-      : _repository = repository ??
+  FinanceProvider({FinanceRepository? repository, SharedWalletProvider? shared})
+      : _shared = shared,
+        _repository = repository ??
             FinanceRepository(
               firestore: FirebaseBootstrap.firestoreOrNull,
               auth: FirebaseBootstrap.authOrNull,
-            );
+            ) {
+    shared?.addListener(notifyListeners);
+  }
 
   final FinanceRepository _repository;
+
+  /// Dompet bersama. Ikut muncul di pilihan dompet, tetapi saldo dan
+  /// catatannya tidak pernah masuk hitungan pribadi.
+  final SharedWalletProvider? _shared;
+
+  @override
+  void dispose() {
+    _shared?.removeListener(notifyListeners);
+    super.dispose();
+  }
+
   final Uuid _uuid = const Uuid();
 
   static const _hiddenWalletsPrefKey = 'sakuflow_hidden_wallet_ids_v1';
@@ -101,6 +117,13 @@ class FinanceProvider extends ChangeNotifier {
       _hideTotalWalletBalance || areAllWalletBalancesHidden;
 
   List<WalletModel> get wallets => List.unmodifiable(_wallets);
+
+  /// Dompet yang bisa dipilih saat mencatat: milik sendiri, lalu yang bersama.
+  List<WalletModel> get recordWallets => List.unmodifiable([
+        ..._wallets,
+        ...?_shared?.wallets.map((w) => w.toWallet()),
+      ]);
+
   List<WalletModel> get activeWallets =>
       _wallets.where((w) => w.isActive).toList(growable: false);
   List<TransactionModel> get transactions => List.unmodifiable(_transactions);
@@ -177,7 +200,7 @@ class FinanceProvider extends ChangeNotifier {
       .toList(growable: false);
 
   Map<String, WalletModel> get walletsById => {
-        for (final w in _wallets) w.id: w,
+        for (final w in recordWallets) w.id: w,
       };
 
   double get totalBalance =>
@@ -528,6 +551,7 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   Future<void> syncNow() async {
+    _shared?.reconnect();
     _isSyncing = true;
     notifyListeners();
     await initialize();
@@ -589,6 +613,8 @@ class FinanceProvider extends ChangeNotifier {
       receiptRawText: receiptRawText,
     );
 
+    if (await _recordShared(tx)) return tx;
+
     _transactions = [tx, ..._transactions]
       ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
@@ -616,6 +642,55 @@ class FinanceProvider extends ChangeNotifier {
     await _repository.insertTransaction(tx);
     notifyListeners();
     return tx;
+  }
+
+  /// Mencatat ke dompet bersama kalau salah satu ujungnya dompet bersama.
+  /// Hasilnya true kalau tidak ada dompet pribadi yang ikut berubah.
+  ///
+  /// Setoran dan tarikan dicatat di kedua sisi dengan ID yang sama. Di sisi
+  /// pribadi bentuknya tetap transfer, jadi tidak terhitung sebagai belanja
+  /// atau pemasukan.
+  Future<bool> _recordShared(TransactionModel tx) async {
+    final shared = _shared;
+    if (shared == null) return false;
+    final from = shared.owns(tx.walletId);
+    final to = shared.owns(tx.destinationWalletId);
+    if (!from && !to) return false;
+
+    if (to) {
+      await shared.record(
+        tx.destinationWalletId!,
+        TransactionModel(
+          id: tx.id,
+          walletId: tx.destinationWalletId!,
+          title: 'Setoran',
+          categoryId: 'other_income',
+          type: TransactionType.income,
+          amount: tx.amount,
+          note: tx.note,
+          occurredAt: tx.occurredAt,
+        ),
+      );
+    }
+    if (!from) return false;
+    final toPersonal = tx.destinationWalletId != null && !to;
+    await shared.record(
+      tx.walletId,
+      toPersonal
+          ? tx.copyWith(destinationWalletId: SharedEntry.personalWalletId)
+          : tx,
+    );
+    return !toPersonal;
+  }
+
+  /// Menghapus catatan di dompet bersama, beserta sisi pribadinya kalau
+  /// catatan itu setoran atau tarikan dari dompet sendiri.
+  Future<void> deleteSharedEntry(String walletId, String entryId) async {
+    if (_transactions.any((t) => t.id == entryId)) {
+      await deleteTransaction(entryId);
+    } else {
+      await _shared?.removeEntry(walletId, entryId);
+    }
   }
 
   Future<void> deleteTransaction(String txId) async {
@@ -647,6 +722,9 @@ class FinanceProvider extends ChangeNotifier {
 
     await _persistLocal();
     await _repository.deleteTransaction(txId);
+    for (final side in [tx.walletId, ?tx.destinationWalletId]) {
+      if (_shared?.owns(side) ?? false) await _shared!.removeEntry(side, txId);
+    }
     notifyListeners();
   }
 
@@ -1199,6 +1277,7 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   Future<void> deleteAllCloudDataForCurrentUser() async {
+    await _shared?.leaveAllForAccountDeletion();
     await _repository.deleteAllCloudDataForCurrentUser();
     clearSessionState();
   }

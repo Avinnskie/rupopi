@@ -105,9 +105,13 @@ class WalletPickerPage extends StatelessWidget {
           for (final wallet in visibleWallets)
             _WalletOptionRow(
               name: wallet.name,
-              subtitle: SakuFormatters.rupiah(wallet.balance),
+              subtitle: wallet.isShared
+                  ? 'Bersama, ${SakuFormatters.rupiah(wallet.balance)}'
+                  : SakuFormatters.rupiah(wallet.balance),
               accentColor: wallet.theme.accentColor,
-              icon: _walletTypeIcon(wallet.type),
+              icon: wallet.isShared
+                  ? Icons.groups_outlined
+                  : _walletTypeIcon(wallet.type),
               isSelected: wallet.id == selectedId,
               isFrozen: wallet.isFrozen,
               onTap: () => choose(wallet.id),

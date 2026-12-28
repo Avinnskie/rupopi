@@ -16,23 +16,31 @@ class TransactionDetailPage extends StatelessWidget {
     required this.transaction,
     required this.walletsById,
     required this.onDelete,
+    this.recordedBy,
   });
 
   final TransactionModel transaction;
   final Map<String, WalletModel> walletsById;
-  final ValueChanged<String> onDelete;
+
+  /// Kosong kalau catatannya punya orang lain, jadi hanya bisa dilihat.
+  final ValueChanged<String>? onDelete;
+
+  /// Nama pencatat, hanya untuk dompet bersama.
+  final String? recordedBy;
 
   static Future<void> open(
     BuildContext context, {
     required TransactionModel transaction,
     required Map<String, WalletModel> walletsById,
-    required ValueChanged<String> onDelete,
+    required ValueChanged<String>? onDelete,
+    String? recordedBy,
   }) => SakuPage.open<void>(
     context,
     (_) => TransactionDetailPage(
       transaction: transaction,
       walletsById: walletsById,
       onDelete: onDelete,
+      recordedBy: recordedBy,
     ),
   );
 
@@ -51,9 +59,10 @@ class TransactionDetailPage extends StatelessWidget {
         ? 'Transfer Antar Dompet'
         : tx.type.label;
 
+    final onDelete = this.onDelete;
     return SakuPage(
       title: 'Detail Transaksi',
-      footer: OutlinedButton.icon(
+      footer: onDelete == null ? null : OutlinedButton.icon(
         onPressed: () async {
           final confirmed = await confirmDelete(
             context,
@@ -142,6 +151,8 @@ class TransactionDetailPage extends StatelessWidget {
                   label: 'Penerima',
                   value: merchant.isEmpty ? 'Orang Lain' : merchant,
                 ),
+              if (recordedBy != null)
+                DetailRow(label: 'Dicatat oleh', value: recordedBy!),
               if (!isTransfer)
                 DetailRow(label: 'Kategori', value: category.label),
               DetailRow(label: 'Tipe', value: typeLabel),

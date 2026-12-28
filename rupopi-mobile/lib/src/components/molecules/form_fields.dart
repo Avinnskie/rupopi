@@ -727,14 +727,22 @@ class _WalletChoice extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: wallet.theme.accentColor,
-                      shape: BoxShape.circle,
+                  if (wallet.isShared)
+                    const Icon(
+                      Icons.groups_rounded,
+                      size: 16,
+                      color: SakuColors.ink,
+                      semanticLabel: 'Dompet bersama',
+                    )
+                  else
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: wallet.theme.accentColor,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
                   const SizedBox(width: 8),
                   Text(
                     wallet.name,

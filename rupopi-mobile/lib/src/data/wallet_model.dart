@@ -91,6 +91,7 @@ class WalletModel {
     this.isFrozen = false,
     this.isActive = true,
     this.sortOrder = 0,
+    this.isShared = false,
   });
 
   final String id;
@@ -102,6 +103,10 @@ class WalletModel {
   final bool isFrozen;
   final bool isActive;
   final int sortOrder;
+
+  /// Dompet bersama yang ditampilkan di pilihan dompet. Tidak pernah disimpan
+  /// sebagai dompet pribadi.
+  final bool isShared;
 
   WalletModel copyWith({
     String? id,
@@ -124,6 +129,7 @@ class WalletModel {
       isFrozen: isFrozen ?? this.isFrozen,
       isActive: isActive ?? this.isActive,
       sortOrder: sortOrder ?? this.sortOrder,
+      isShared: isShared,
     );
   }
 

@@ -60,7 +60,13 @@ class RupopiApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
-        ChangeNotifierProvider<FinanceProvider>(create: (_) => FinanceProvider()),
+        ChangeNotifierProvider<SharedWalletProvider>(
+          create: (_) => SharedWalletProvider(),
+        ),
+        ChangeNotifierProvider<FinanceProvider>(
+          create: (context) =>
+              FinanceProvider(shared: context.read<SharedWalletProvider>()),
+        ),
         ChangeNotifierProvider<NotificationProvider>(
           create: (_) => NotificationProvider(),
         ),

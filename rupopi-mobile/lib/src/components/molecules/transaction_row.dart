@@ -13,6 +13,8 @@ class TransactionRow extends StatelessWidget {
     super.key,
     required this.transaction,
     this.wallet,
+    this.byline,
+    this.bylineColor,
     this.onTap,
     this.compact = false,
     this.showDate = true,
@@ -21,6 +23,10 @@ class TransactionRow extends StatelessWidget {
 
   final TransactionModel transaction;
   final WalletModel? wallet;
+
+  /// Pengganti nama dompet, misalnya nama pencatat di dompet bersama.
+  final String? byline;
+  final Color? bylineColor;
   final VoidCallback? onTap;
   final bool compact;
 
@@ -75,7 +81,7 @@ class TransactionRow extends StatelessWidget {
                     : isTransfer
                         ? RupopiAssets.featTransfer
                         : category.assetPath,
-                walletDotColor: wallet?.theme.accentColor,
+                walletDotColor: bylineColor ?? wallet?.theme.accentColor,
                 size: 46,
               ),
               const SizedBox(width: 13),
@@ -96,7 +102,7 @@ class TransactionRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${wallet?.name ?? category.label}, $when',
+                      '${byline ?? wallet?.name ?? category.label}, $when',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(

@@ -44,6 +44,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   FinanceProvider? _financeRef;
   NotificationProvider? _notificationRef;
   AuthProvider? _authRef;
+  SharedWalletProvider? _sharedRef;
   AppLockProvider? _lockRef;
   StreamSubscription<HomeWidgetAction>? _widgetClickSub;
 
@@ -64,6 +65,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         unawaited(AppLockPinPage.create(context));
       }
 
+      _sharedRef = context.read<SharedWalletProvider?>();
+      _handleProfileChanged();
+      auth.addListener(_handleProfileChanged);
       finance.addListener(_handleFinanceChanged);
       notifications.addListener(_handleNotificationTap);
       _widgetClickSub = HomeWidgetSyncService.instance.actionClicks.listen(
@@ -109,6 +113,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (initialWidgetAction != null && mounted) {
       _dispatchHomeWidgetAction(initialWidgetAction);
     }
+  }
+
+  void _handleProfileChanged() {
+    final auth = _authRef;
+    if (auth == null || !auth.isSignedInCloud) return;
+    _sharedRef?.setMe(name: auth.displayName, photoUrl: auth.remotePhotoUrl);
   }
 
   void _handleFinanceChanged() {
@@ -243,6 +253,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _widgetClickSub?.cancel();
+    _authRef?.removeListener(_handleProfileChanged);
     _financeRef?.removeListener(_handleFinanceChanged);
     _notificationRef?.removeListener(_handleNotificationTap);
     super.dispose();

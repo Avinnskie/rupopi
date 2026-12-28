@@ -11,6 +11,7 @@ import 'package:sakuflow/src/lib/voice_speech_service.dart';
 import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
 
 import '../../data/category_catalog.dart';
+import '../../data/shared_wallet_store.dart';
 import '../../data/transaction_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
@@ -208,7 +209,10 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
 
     final provider = context.read<FinanceProvider>();
     final started = await _speechClient.startListening(
-      phrases: VoiceHints.phrases(provider.wallets, provider.spokenHabits),
+      phrases: VoiceHints.phrases(
+        provider.recordWallets,
+        provider.spokenHabits,
+      ),
       pauseAfter: (_) => _soundsComplete
           ? const Duration(milliseconds: 2000)
           : const Duration(milliseconds: 3800),
@@ -328,7 +332,13 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
     bool typed = false,
   }) async {
     final provider = context.read<FinanceProvider>();
-    final wallets = provider.wallets;
+    // Dompet bersama hanya ikut kalau namanya disebut, supaya "tunai" tetap
+    // berarti uang tunai sendiri.
+    final heard = [words, ...?alternates].join(' ').toLowerCase();
+    final wallets = [
+      for (final w in provider.recordWallets)
+        if (!w.isShared || heard.contains(w.name.toLowerCase())) w,
+    ];
     final seq = ++_parseRequestSeq;
 
     VoiceReading reading;
@@ -633,6 +643,10 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
               : 'Dicatat lewat suara',
         );
       }
+    } on SharedWalletFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _formError = failure.message);
+      return;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -715,7 +729,7 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<FinanceProvider>();
-    final wallets = provider.wallets;
+    final wallets = provider.recordWallets;
     final categories = _type == TransactionType.income
         ? CategoryCatalog.incomeCategories
         : CategoryCatalog.expenseCategories;

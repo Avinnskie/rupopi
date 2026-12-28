@@ -11,6 +11,7 @@ import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
+import 'shared_wallets_section.dart';
 import 'transaction_calculator_page.dart';
 import 'wallet_pages.dart';
 
@@ -589,6 +590,8 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
           ],
           const SizedBox(height: 12),
 
+          const SharedWalletsShortcut(),
+
           // Slim Interactive Wallet Type Filter Bar
           SizedBox(
             height: 34,
@@ -766,6 +769,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                 },
               );
             }),
+          const SharedWalletsSection(),
         ],
       ),
     );
