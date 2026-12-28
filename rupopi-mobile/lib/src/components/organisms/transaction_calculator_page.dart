@@ -638,7 +638,7 @@ class _WalletRow extends StatelessWidget {
                       ),
                       if (wallet != null)
                         Text(
-                          SakuFormatters.rupiah(wallet.balance),
+                          wallet.balanceLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

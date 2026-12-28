@@ -343,6 +343,7 @@ class FormTextRow extends StatelessWidget {
     this.textCapitalization = TextCapitalization.sentences,
     this.trailing,
     this.maxLines = 1,
+    this.autofocus = false,
   });
 
   final IconData icon;
@@ -356,11 +357,13 @@ class FormTextRow extends StatelessWidget {
   final TextCapitalization textCapitalization;
   final Widget? trailing;
   final int maxLines;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
     final field = TextField(
       controller: controller,
+      autofocus: autofocus,
       onChanged: (_) => onChanged?.call(),
       minLines: 1,
       maxLines: maxLines,
@@ -756,9 +759,7 @@ class _WalletChoice extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                wallet.isFrozen
-                    ? 'Dibekukan'
-                    : SakuFormatters.rupiah(wallet.balance),
+                wallet.isFrozen ? 'Dibekukan' : wallet.balanceLabel,
                 style: const TextStyle(
                   color: SakuColors.inkSecondary,
                   fontSize: 12.5,

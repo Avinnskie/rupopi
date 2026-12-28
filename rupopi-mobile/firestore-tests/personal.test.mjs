@@ -191,6 +191,43 @@ describe("isi dokumen yang aneh", () => {
 });
 
 describe("tulisan yang dikirim aplikasi", () => {
+  test("dua puluh dompet sekaligus, sebagian saldonya belum diisi", async () => {
+    // Belum diisi ditandai di kolom nomor akhir, karena kolom baru ditolak.
+    const batch = writeBatch(mine);
+    for (let i = 0; i < 20; i++) {
+      batch.set(
+        doc(mine, `users/avi/wallets/baru${i}`),
+        wallet(`baru${i}`, {
+          name: `BCA ${i}`,
+          type: "bank",
+          accountSuffix: i % 2 ? "saldo-belum-isi" : "-",
+          balance: 0,
+          sortOrder: i,
+        }),
+      );
+    }
+    await assertSucceeds(batch.commit());
+
+    const filling = writeBatch(mine);
+    for (let i = 1; i < 20; i += 2) {
+      filling.update(doc(mine, `users/avi/wallets/baru${i}`), {
+        balance: 50000,
+        accountSuffix: "-",
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await assertSucceeds(filling.commit());
+  });
+
+  test("satu dompet ditolak, dompet lainnya juga tidak jadi", async () => {
+    const batch = writeBatch(mine);
+    batch.set(doc(mine, "users/avi/wallets/a"), wallet("a"));
+    batch.set(doc(mine, "users/avi/wallets/b"), wallet("b", { name: "" }));
+    await assertFails(batch.commit());
+    const { size } = await getDocs(collection(mine, "users/avi/wallets"));
+    if (size !== 1) throw new Error(`Ada ${size} dompet, seharusnya 1`);
+  });
+
   test("mencatat sekaligus menggeser saldo", async () => {
     const batch = writeBatch(mine);
     batch.set(doc(mine, "users/avi/transactions/t2"), transaction("t2"));

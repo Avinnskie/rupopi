@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../../data/wallet_model.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
-import 'package:sakuflow/src/lib/formatters.dart';
 import '../atoms/index.dart';
 
 /// Luminous pure-white Rupopi wallet card matching the signature Beranda card
@@ -53,6 +52,7 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
     if (widget.wallet.isFrozen) return RupiMood.chilly;
     if (!widget.wallet.isActive) return RupiMood.sleepy;
     if (widget.isBalanceHidden) return RupiMood.shy;
+    if (!widget.wallet.isBalanceKnown) return RupiMood.sleepy;
     if (widget.wallet.balance <= 0) return RupiMood.cautious;
     if (widget.wallet.balance >= 10000000) return RupiMood.proud;
     return RupiMood.happy;
@@ -141,9 +141,13 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
         ? 'DIBEKUKAN'
         : !wallet.isActive
             ? '${wallet.type.label} - Nonaktif'
-            : (!isBalanceHidden && widget.sharePercent != null)
-                ? '${wallet.type.label} - ${widget.sharePercent}% saldo'
-                : '${wallet.type.label} - **** ${wallet.accountSuffix}';
+            : !wallet.isBalanceKnown
+                ? 'Isi saldonya'
+                : (!isBalanceHidden && widget.sharePercent != null)
+                    ? '${wallet.type.label} - ${widget.sharePercent}% saldo'
+                    : wallet.hasSuffix
+                        ? '${wallet.type.label} - **** ${wallet.accountSuffix}'
+                        : wallet.type.label;
 
     final tiltMatrix = Matrix4.identity()
       ..setEntry(3, 2, 0.0011)
@@ -264,30 +268,39 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
                                 ),
                               ),
                               const SizedBox(width: 7),
-                              Flexible(
-                                child: Text(
-                                  wallet.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: SakuColors.inkSecondary,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                  ),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        wallet.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: SakuColors.inkSecondary,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                    ),
+                                    if (wallet.hasSuffix) ...[
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '**** ${wallet.accountSuffix}',
+                                        style: const TextStyle(
+                                          color: SakuColors.inkMuted,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '**** ${wallet.accountSuffix}',
-                                style: const TextStyle(
-                                  color: SakuColors.inkMuted,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                              const Spacer(),
                               Tooltip(
                                 message: isBalanceHidden
                                     ? 'Tampilkan saldo ${wallet.name}'
@@ -345,14 +358,14 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
                                 key: ValueKey<String>(
                                   isBalanceHidden
                                       ? 'hidden_${wallet.id}'
-                                      : 'visible_${wallet.id}_${wallet.balance}',
+                                      : 'visible_${wallet.id}_${wallet.balanceLabel}',
                                 ),
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  isBalanceHidden
+                                  isBalanceHidden && wallet.isBalanceKnown
                                       ? 'Rp ******'
-                                      : SakuFormatters.rupiah(wallet.balance),
+                                      : wallet.balanceLabel,
                                   style: TextStyle(
                                     color: SakuColors.ink,
                                     fontSize: 28,

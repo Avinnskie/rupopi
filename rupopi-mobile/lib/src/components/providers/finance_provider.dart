@@ -231,13 +231,22 @@ class FinanceProvider extends ChangeNotifier {
         for (final w in recordWallets) w.id: w,
       };
 
+  /// Dompet yang saldonya sudah diisi. Yang belum tidak ikut dijumlahkan.
+  Iterable<WalletModel> get _countedWallets =>
+      _wallets.where((w) => w.isActive && w.isBalanceKnown);
+
+  /// Dompet aktif yang saldonya belum diisi pemiliknya.
+  List<WalletModel> get unfilledWallets => _wallets
+      .where((w) => w.isActive && !w.isBalanceKnown)
+      .toList(growable: false);
+
   double get totalBalance =>
-      _wallets.where((w) => w.isActive).fold(0.0, (sum, w) => sum + w.balance);
+      _countedWallets.fold(0.0, (sum, w) => sum + w.balance);
 
   double get totalEntrustedHeld {
-    final activeIds = _wallets.where((w) => w.isActive).map((w) => w.id).toSet();
+    final countedIds = _countedWallets.map((w) => w.id).toSet();
     return _entrustedFunds
-        .where((f) => !f.isSettled && activeIds.contains(f.walletId))
+        .where((f) => !f.isSettled && countedIds.contains(f.walletId))
         .fold(0.0, (sum, f) => sum + f.remainingAmount);
   }
 
@@ -396,8 +405,10 @@ class FinanceProvider extends ChangeNotifier {
     }
     return _entrustedFunds.where((f) {
       if (f.isSettled || f.remainingAmount <= 0) return false;
-      final walletBal = walletsById[f.walletId]?.balance ?? 0;
-      final walletShort = walletBal < (heldPerWallet[f.walletId] ?? 0);
+      final wallet = walletsById[f.walletId];
+      final walletShort =
+          (wallet?.isBalanceKnown ?? true) &&
+          (wallet?.balance ?? 0) < (heldPerWallet[f.walletId] ?? 0);
       final stale = now.difference(f.createdAt).inDays >= 30;
       return walletShort || stale;
     }).length;
@@ -458,13 +469,19 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   /// Kalau [isQuiet], layar yang sedang tampil tidak diganti layar memuat.
-  Future<void> initialize({bool isQuiet = false}) async {
+  /// [withStarters] dijelaskan di [FinanceRepository.loadSnapshot].
+  Future<void> initialize({
+    bool isQuiet = false,
+    bool withStarters = true,
+  }) async {
     if (!isQuiet) {
       _isLoading = true;
       notifyListeners();
     }
     try {
-      final snapshot = await _repository.loadSnapshot();
+      final snapshot = await _repository.loadSnapshot(
+        withStarters: withStarters,
+      );
       _wallets = [...snapshot.wallets]
         ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
       _transactions = [...snapshot.transactions]
@@ -915,15 +932,19 @@ class FinanceProvider extends ChangeNotifier {
     required String name,
     required WalletType type,
     required String accountSuffix,
-    required double initialBalance,
+    /// Null kalau pemiliknya belum tahu isinya.
+    required double? initialBalance,
     required WalletCardTheme theme,
   }) async {
     final wallet = WalletModel(
       id: _uuid.v4(),
       name: name.trim(),
       type: type,
-      accountSuffix: accountSuffix.trim().isEmpty ? '0001' : accountSuffix.trim(),
-      balance: initialBalance,
+      accountSuffix: accountSuffix.trim().isEmpty
+          ? WalletModel.noSuffix
+          : accountSuffix.trim(),
+      balance: initialBalance ?? 0,
+      isBalanceKnown: initialBalance != null,
       theme: theme,
       sortOrder: _wallets.length,
     );
@@ -955,13 +976,53 @@ class FinanceProvider extends ChangeNotifier {
     );
   }
 
-  Future<void> updateWalletBalance(String walletId, double newBalance) async {
-    final idx = _wallets.indexWhere((w) => w.id == walletId);
-    if (idx == -1) return;
-    final updated = _wallets[idx].copyWith(balance: newBalance);
+  /// Membuat beberapa dompet dalam satu kiriman: semuanya jadi, atau tidak ada
+  /// yang jadi. Saldo awalnya bukan catatan, jadi tidak terhitung pemasukan.
+  ///
+  /// Dompet yang ID-nya sudah ada dilewati. Tombol yang tertekan dua kali atau
+  /// pengaturan yang diulang karena itu tidak menggandakan maupun menimpa.
+  Future<void> createWallets(List<WalletModel> wallets) async {
+    final existing = {for (final w in _wallets) w.id};
+    final fresh = [
+      for (final w in wallets)
+        if (existing.add(w.id)) w,
+    ];
+    if (fresh.isEmpty) return;
+    final ordered = [
+      for (final (i, w) in fresh.indexed)
+        w.copyWith(sortOrder: _wallets.length + i),
+    ];
     await _save(
-      () => _wallets = [..._wallets]..[idx] = updated,
-      (cloud) => cloud.updateWallet(walletId, {'balance': newBalance}),
+      () => _wallets = [..._wallets, ...ordered],
+      (cloud) => ordered.forEach(cloud.saveWallet),
+    );
+  }
+
+  Future<void> updateWalletBalance(String walletId, double newBalance) =>
+      setWalletBalances({walletId: newBalance});
+
+  /// Menyamakan saldo beberapa dompet sekaligus dengan isi aslinya.
+  Future<void> setWalletBalances(Map<String, double> balances) async {
+    final updated = {
+      for (final w in _wallets)
+        if (balances[w.id] case final balance?)
+          w.id: w.copyWith(balance: balance, isBalanceKnown: true),
+    };
+    if (updated.isEmpty) return;
+    final wasUnfilled = {
+      for (final w in _wallets)
+        if (!w.isBalanceKnown) w.id,
+    };
+    await _save(
+      () => _wallets = [for (final w in _wallets) updated[w.id] ?? w],
+      (cloud) {
+        for (final w in updated.values) {
+          cloud.updateWallet(w.id, {
+            'balance': w.balance,
+            if (wasUnfilled.contains(w.id)) 'accountSuffix': w.storedSuffix,
+          });
+        }
+      },
     );
   }
 

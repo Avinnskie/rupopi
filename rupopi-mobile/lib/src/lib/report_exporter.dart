@@ -102,7 +102,8 @@ class ReportExporter {
     excel.rename(defaultSheet, 'Ringkasan');
 
     final summarySheet = excel['Ringkasan'];
-    final totalBalance = wallets.fold<double>(0, (s, w) => s + w.balance);
+    final known = wallets.where((w) => w.isBalanceKnown);
+    final totalBalance = known.fold<double>(0, (s, w) => s + w.balance);
     final totalSavings = savingsGoals.fold<double>(0, (s, g) => s + g.currentAmount);
     final totalVoucherSaved =
         transactions.fold<double>(0, (s, t) => s + t.discountAmount);
@@ -113,6 +114,12 @@ class ReportExporter {
       TextCellValue(SakuFormatters.shortDate(DateTime.now())),
     ]);
     summarySheet.appendRow([TextCellValue('Total Saldo Dompet'), DoubleCellValue(totalBalance)]);
+    if (known.length < wallets.length) {
+      summarySheet.appendRow([
+        TextCellValue('Dompet yang saldonya belum diisi'),
+        IntCellValue(wallets.length - known.length),
+      ]);
+    }
     summarySheet.appendRow([TextCellValue('Total Terkumpul Tabungan'), DoubleCellValue(totalSavings)]);
     summarySheet.appendRow([TextCellValue('Total Hemat Voucher'), DoubleCellValue(totalVoucherSaved)]);
     summarySheet.appendRow([TextCellValue('Jumlah Transaksi'), IntCellValue(transactions.length)]);
@@ -127,8 +134,10 @@ class ReportExporter {
       summarySheet.appendRow([
         TextCellValue(w.name),
         TextCellValue(w.type.label),
-        TextCellValue(w.accountSuffix),
-        DoubleCellValue(w.balance),
+        TextCellValue(w.hasSuffix ? w.accountSuffix : ''),
+        w.isBalanceKnown
+            ? DoubleCellValue(w.balance)
+            : TextCellValue(WalletModel.unfilledLabel),
       ]);
     }
 

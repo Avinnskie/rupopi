@@ -154,6 +154,8 @@ class HomeWidgetSyncService {
       userName: userName,
       totalBalance: finance.totalBalance,
       safeToSpend: finance.safeToSpendSummary.safeToSpend,
+      isIncomplete: finance.safeToSpendSummary.isIncomplete,
+      hasNoBalance: finance.safeToSpendSummary.hasNoBalance,
       monthlyExpense: finance.currentMonthExpense,
       monthlyVoucherSavings: finance.currentMonthVoucherSavings,
       hideBalance: _hideBalanceOnWidget || finance.isTotalWalletBalanceHidden,

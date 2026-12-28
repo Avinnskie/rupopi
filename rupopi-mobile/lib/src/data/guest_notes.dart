@@ -87,7 +87,7 @@ class GuestNotes {
       if (isAdjusted) {
         wallets.add(wallet);
       } else if (used.contains(wallet.id)) {
-        wallets.add(wallet.copyWith(balance: ownChange));
+        wallets.add(wallet.copyWith(balance: ownChange, isBalanceKnown: false));
       }
     }
 

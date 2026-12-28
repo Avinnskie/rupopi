@@ -179,6 +179,8 @@ class HomeWidgetSnapshot {
     required String userName,
     required double totalBalance,
     required double safeToSpend,
+    bool isIncomplete = false,
+    bool hasNoBalance = false,
     required double monthlyExpense,
     double monthlyVoucherSavings = 0,
     required bool hideBalance,
@@ -234,9 +236,13 @@ class HomeWidgetSnapshot {
     // 2. Balance, voucher savings & quick summary fields
     final balanceText = hideBalance
         ? 'Rp ------'
+        : hasNoBalance
+        ? 'Belum diisi'
         : SakuFormatters.rupiah(totalBalance);
     final safeText = hideBalance
         ? 'Saldo disembunyikan'
+        : isIncomplete
+        ? 'Sisa aman belum lengkap'
         : 'Sisa aman ${SakuFormatters.compactRupiah(safeToSpend)}';
     final expenseText = hideBalance
         ? 'Privasi aktif'

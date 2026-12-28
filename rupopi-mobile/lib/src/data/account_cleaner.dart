@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'finance_repository.dart';
+import 'wallet_setup_draft.dart';
 
 /// Mengosongkan catatan satu akun dari HP ini setelah pemiliknya keluar.
 ///
@@ -36,6 +37,7 @@ class AccountCleaner {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(FinanceRepository.localKeyOf(uid));
+      await WalletSetupStore.clearAll(uid);
 
       // Catatan yang belum terkirim hanya ada di cache Firestore, jadi cache
       // itu dibiarkan sampai semuanya sampai di server. Tidak ada orang lain

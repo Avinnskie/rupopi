@@ -16,6 +16,7 @@ import 'planned_purchase_model.dart';
 import 'savings_goal_model.dart';
 import 'transaction_model.dart';
 import 'wallet_model.dart';
+import 'wallet_setup_draft.dart';
 
 class FinanceRepository {
   FinanceRepository({
@@ -66,8 +67,12 @@ class FinanceRepository {
   CollectionReference<Map<String, dynamic>> _plannedPurchasesCol(String uid) =>
       _userDoc(uid).collection('planned_purchases');
 
-  Future<FinanceSnapshot> loadSnapshot() async {
-    if (isCloudSyncActive) return _loadCloudSnapshot(_activeUserId!);
+  /// Tanpa [withStarters], akun yang masih kosong dibiarkan kosong. Dipakai
+  /// selama onboarding, karena dompetnya sedang dipilih sendiri.
+  Future<FinanceSnapshot> loadSnapshot({bool withStarters = true}) async {
+    if (isCloudSyncActive) {
+      return _loadCloudSnapshot(_activeUserId!, withStarters: withStarters);
+    }
 
     final local = await _loadLocalSnapshot();
     if (local != null) return local;
@@ -83,7 +88,10 @@ class FinanceRepository {
 
   /// Data contoh hanya untuk mode tamu. Kalau catatan akun belum bisa dimuat,
   /// lebih baik gagal dengan jujur daripada menampilkan saldo karangan.
-  Future<FinanceSnapshot> _loadCloudSnapshot(String uid) async {
+  Future<FinanceSnapshot> _loadCloudSnapshot(
+    String uid, {
+    required bool withStarters,
+  }) async {
     staleReason = null;
     try {
       final (snapshot: cloud, isFromCache: isFromCache) =
@@ -97,6 +105,7 @@ class FinanceRepository {
       // dibuat kalau server yang bilang kosong, supaya saldo lama tidak
       // tertimpa nol.
       if (isFromCache) throw SaveFailure.offline;
+      if (!withStarters) return cloud;
 
       final starterWallets = _buildStarterCloudWallets();
       await commit((changes) => starterWallets.forEach(changes.saveWallet));
@@ -140,35 +149,30 @@ class FinanceRepository {
     await _sender.send(batch.commit());
   }
 
+  /// Dompet awal untuk yang melewati pengaturan dompet. Saldonya belum
+  /// diketahui, bukan nol.
   List<WalletModel> _buildStarterCloudWallets() {
-    return const [
-      WalletModel(
-        id: 'starter-bank',
-        name: 'Rekening Utama',
-        type: WalletType.bank,
-        accountSuffix: '0001',
-        balance: 0,
-        theme: WalletCardTheme.yellow,
-        sortOrder: 0,
-      ),
-      WalletModel(
-        id: 'starter-ewallet',
-        name: 'E-Wallet',
-        type: WalletType.ewallet,
-        accountSuffix: '0002',
-        balance: 0,
-        theme: WalletCardTheme.mint,
-        sortOrder: 1,
-      ),
-      WalletModel(
-        id: 'starter-cash',
-        name: 'Dompet Tunai',
-        type: WalletType.cash,
-        accountSuffix: 'CASH',
-        balance: 0,
-        theme: WalletCardTheme.blue,
-        sortOrder: 2,
-      ),
+    WalletModel starter(
+      String id,
+      String name,
+      WalletType type,
+      WalletCardTheme theme,
+      int order,
+    ) => WalletModel(
+      id: '$_starterPrefix$id',
+      name: name,
+      type: type,
+      accountSuffix: WalletModel.noSuffix,
+      balance: 0,
+      isBalanceKnown: false,
+      theme: theme,
+      sortOrder: order,
+    );
+
+    return [
+      starter('bank', 'Rekening Utama', WalletType.bank, WalletCardTheme.yellow, 0),
+      starter('ewallet', 'E-Wallet', WalletType.ewallet, WalletCardTheme.mint, 1),
+      starter('cash', 'Dompet Tunai', WalletType.cash, WalletCardTheme.blue, 2),
     ];
   }
 
@@ -404,6 +408,7 @@ class FinanceRepository {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(localKeyOf(uid));
+    await WalletSetupStore.clearAll(uid);
   }
 
   /// Satu dokumen yang rusak dilewati, bukan menggagalkan semuanya.

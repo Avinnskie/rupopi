@@ -95,6 +95,8 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
       userName: auth.displayName,
       totalBalance: finance.totalBalance,
       safeToSpend: finance.safeToSpendSummary.safeToSpend,
+      isIncomplete: finance.safeToSpendSummary.isIncomplete,
+      hasNoBalance: finance.safeToSpendSummary.hasNoBalance,
       monthlyExpense: finance.currentMonthExpense,
       monthlyVoucherSavings: finance.currentMonthVoucherSavings,
       hideBalance: _hideBalance || finance.isTotalWalletBalanceHidden,

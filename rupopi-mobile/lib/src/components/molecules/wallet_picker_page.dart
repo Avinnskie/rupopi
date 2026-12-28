@@ -71,7 +71,12 @@ class WalletPickerPage extends StatelessWidget {
         ? wallets
         : wallets.where((w) => w.id != excludeWalletId).toList();
     final computedAllTotal =
-        totalAllBalance ?? wallets.fold<double>(0, (sum, w) => sum + w.balance);
+        totalAllBalance ??
+        wallets
+            .where((w) => w.isBalanceKnown)
+            .fold<double>(0, (sum, w) => sum + w.balance);
+    final isAllUnknown =
+        wallets.isNotEmpty && wallets.every((w) => !w.isBalanceKnown);
 
     void choose(String? id) {
       HapticFeedback.selectionClick();
@@ -87,7 +92,9 @@ class WalletPickerPage extends StatelessWidget {
           if (includeAllOption)
             _WalletOptionRow(
               name: 'Semua Dompet',
-              subtitle: SakuFormatters.rupiah(computedAllTotal),
+              subtitle: isAllUnknown
+                  ? WalletModel.unfilledLabel
+                  : SakuFormatters.rupiah(computedAllTotal),
               accentColor: SakuColors.ink,
               icon: Icons.layers_outlined,
               isSelected: selectedId == null,
@@ -106,8 +113,8 @@ class WalletPickerPage extends StatelessWidget {
             _WalletOptionRow(
               name: wallet.name,
               subtitle: wallet.isShared
-                  ? 'Bersama, ${SakuFormatters.rupiah(wallet.balance)}'
-                  : SakuFormatters.rupiah(wallet.balance),
+                  ? 'Bersama, ${wallet.balanceLabel}'
+                  : wallet.balanceLabel,
               accentColor: wallet.theme.accentColor,
               icon: wallet.isShared
                   ? Icons.groups_outlined

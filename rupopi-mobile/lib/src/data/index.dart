@@ -15,3 +15,5 @@ export 'shared_wallet_store.dart';
 export 'transaction_model.dart';
 export 'user_profile_model.dart';
 export 'wallet_model.dart';
+export 'wallet_preset.dart';
+export 'wallet_setup_draft.dart';

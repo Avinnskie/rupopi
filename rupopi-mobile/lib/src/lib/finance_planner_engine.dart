@@ -19,6 +19,8 @@ class SafeToSpendSummary {
     required this.safeToSpend,
     required this.daysUntilAllowance,
     required this.nextAllowanceDate,
+    this.countedWallets = 1,
+    this.unfilledWallets = 0,
   });
 
   final double totalWalletBalance;
@@ -29,6 +31,18 @@ class SafeToSpendSummary {
   final double safeToSpend;
   final int daysUntilAllowance;
   final DateTime nextAllowanceDate;
+
+  /// Dompet aktif yang saldonya ikut dihitung.
+  final int countedWallets;
+
+  /// Dompet aktif yang saldonya belum diisi, jadi tidak ikut dihitung.
+  final int unfilledWallets;
+
+  /// Hasilnya masih bisa berubah karena ada saldo yang belum diisi.
+  bool get isIncomplete => unfilledWallets > 0;
+
+  /// Belum ada satu pun saldo yang bisa dipakai menghitung.
+  bool get hasNoBalance => countedWallets == 0 && unfilledWallets > 0;
 
   bool get isDeficit => safeToSpend < 0;
   double get deficitAmount => safeToSpend < 0 ? -safeToSpend : 0;
@@ -213,15 +227,16 @@ class FinancePlannerEngine {
     );
     final daysLeft = allowanceDay.difference(today).inDays.clamp(1, 365);
 
-    final activeWalletIds =
-        wallets.where((w) => w.isActive).map((w) => w.id).toSet();
-    final totalWalletBalance = wallets
-        .where((w) => w.isActive)
-        .fold<double>(0, (sum, w) => sum + w.balance);
+    // Wallets whose balance was never filled in are unknown, not empty.
+    final active = wallets.where((w) => w.isActive);
+    final counted = active.where((w) => w.isBalanceKnown).toList();
+    final countedIds = counted.map((w) => w.id).toSet();
+    final totalWalletBalance =
+        counted.fold<double>(0, (sum, w) => sum + w.balance);
 
-    // Only subtract entrusted funds residing in active wallets
+    // Only subtract entrusted funds residing in the counted wallets
     final totalEntrustedHeld = entrustedFunds
-        .where((f) => !f.isSettled && activeWalletIds.contains(f.walletId))
+        .where((f) => !f.isSettled && countedIds.contains(f.walletId))
         .fold<double>(0, (sum, f) => sum + f.remainingAmount);
 
     final personalBalance = totalWalletBalance - totalEntrustedHeld;
@@ -256,6 +271,8 @@ class FinancePlannerEngine {
       safeToSpend: safeToSpend,
       daysUntilAllowance: daysLeft,
       nextAllowanceDate: allowanceDay,
+      countedWallets: counted.length,
+      unfilledWallets: active.length - counted.length,
     );
   }
 

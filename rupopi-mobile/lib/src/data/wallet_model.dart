@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../lib/formatters.dart';
 import 'field_limits.dart';
 
 enum WalletType { cash, bank, ewallet }
@@ -94,7 +95,19 @@ class WalletModel {
     this.isActive = true,
     this.sortOrder = 0,
     this.isShared = false,
+    this.isBalanceKnown = true,
   });
+
+  /// Dompet tanpa nomor akhir. Rules server mewajibkan isinya minimal satu
+  /// huruf.
+  static const noSuffix = '-';
+
+  static const unfilledLabel = 'Belum diisi';
+
+  /// Penanda "saldo belum diisi" di kolom nomor akhir. Rules yang terpasang di
+  /// server menolak kolom baru, sedangkan kolom ini memang belum terpakai
+  /// selama saldonya belum diisi.
+  static const _unknownBalanceMark = 'saldo-belum-isi';
 
   final String id;
   final String name;
@@ -110,6 +123,19 @@ class WalletModel {
   /// sebagai dompet pribadi.
   final bool isShared;
 
+  /// False kalau pemiliknya belum mengisi saldonya. Ini berbeda dengan saldo
+  /// nol yang memang diisi sendiri.
+  ///
+  /// Selama false, [balance] hanya memuat perubahan dari catatan sejak dompet
+  /// dibuat, jadi tidak boleh ditampilkan atau dijumlahkan sebagai saldo.
+  final bool isBalanceKnown;
+
+  bool get hasSuffix => accountSuffix != noSuffix;
+
+  /// Saldo siap tampil, termasuk kalau belum diisi.
+  String get balanceLabel =>
+      isBalanceKnown ? SakuFormatters.rupiah(balance) : unfilledLabel;
+
   WalletModel copyWith({
     String? id,
     String? name,
@@ -120,6 +146,7 @@ class WalletModel {
     bool? isFrozen,
     bool? isActive,
     int? sortOrder,
+    bool? isBalanceKnown,
   }) {
     return WalletModel(
       id: id ?? this.id,
@@ -132,15 +159,20 @@ class WalletModel {
       isActive: isActive ?? this.isActive,
       sortOrder: sortOrder ?? this.sortOrder,
       isShared: isShared,
+      isBalanceKnown: isBalanceKnown ?? this.isBalanceKnown,
     );
   }
+
+  /// Isi kolom nomor akhir seperti yang disimpan.
+  String get storedSuffix =>
+      isBalanceKnown ? accountSuffix : _unknownBalanceMark;
 
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'name': name,
       'type': type.code,
-      'account_suffix': accountSuffix,
+      'account_suffix': storedSuffix,
       'balance': balance,
       'theme_key': theme.code,
       'is_frozen': isFrozen,
@@ -154,7 +186,7 @@ class WalletModel {
       'id': id,
       'name': name.clip(80),
       'type': type.code,
-      'accountSuffix': accountSuffix.clip(16),
+      'accountSuffix': storedSuffix.clip(16),
       'balance': balance,
       'themeKey': theme.code,
       'isFrozen': isFrozen,
@@ -165,11 +197,15 @@ class WalletModel {
   }
 
   factory WalletModel.fromMap(Map<String, dynamic> map) {
+    final suffix =
+        (map['accountSuffix'] ?? map['account_suffix']) as String? ?? '0000';
+    final isBalanceKnown = suffix != _unknownBalanceMark;
     return WalletModel(
       id: map['id'] as String,
       name: map['name'] as String,
       type: WalletTypeX.fromCode(map['type'] as String? ?? 'bank'),
-      accountSuffix: (map['accountSuffix'] ?? map['account_suffix']) as String? ?? '0000',
+      accountSuffix: isBalanceKnown ? suffix : noSuffix,
+      isBalanceKnown: isBalanceKnown,
       balance: (map['balance'] as num?)?.toDouble() ?? 0,
       theme: WalletCardThemeX.fromCode(
         (map['themeKey'] ?? map['theme_key']) as String? ?? 'yellow',
