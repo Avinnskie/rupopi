@@ -1,15 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 
+import { gabarito } from "./fonts/gabarito";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { StructuredData } from "@/components/landing/StructuredData";
-
-const gabarito = localFont({
-  src: "./fonts/Gabarito-Variable.woff2",
-  weight: "400 900",
-  variable: "--font-gabarito",
-  display: "swap",
-});
 
 /** Judul dan deskripsinya ikut layout.tsx, isinya di src/lib/site.ts. */
 export const metadata: Metadata = {

@@ -1,15 +1,8 @@
 import Link from "next/link";
-import localFont from "next/font/local";
 
+import { gabarito } from "@/app/fonts/gabarito";
 import { RupiMascot } from "@/components/landing/RupiMascot";
 import { BUTTON, HEADING } from "@/components/landing/styles";
-
-const gabarito = localFont({
-  src: "../fonts/Gabarito-Variable.woff2",
-  weight: "400 900",
-  variable: "--font-gabarito",
-  display: "swap",
-});
 
 /**
  * Versi web ditutup selama beta: sinkronisasinya belum seaman di aplikasi HP.
