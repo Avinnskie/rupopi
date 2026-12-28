@@ -41,7 +41,8 @@ class VoiceLexicon {
       'goride', 'gocar', 'grab bike', 'grabbike', 'grab car', 'grabcar', //
       'grab ke', 'angkot', 'bus', 'bis', 'busway', 'krl', 'lrt', 'commuter', //
       'commuter line', 'kommuter', 'damri', 'travel', 'taksi', 'taxi', //
-      'becak', 'ojol', 'ojek online', 'tambal ban', 'ganti ban', 'ban', //
+      'becak', 'ojol', 'ojek online', 'ngojek ke', 'tambal ban', //
+      'ganti ban', 'ban', //
       'oli', 'ganti oli', 'aki', 'cuci motor', 'cuci mobil', 'etoll', //
       'e toll', 'e-toll', 'emoney', 'e money', 'flazz', 'tiket kereta', //
       'tiket pesawat', 'tiket bus', 'tiket travel', 'tiket kapal', //
@@ -97,6 +98,10 @@ class VoiceLexicon {
       'fotocopy', 'foto copy', 'pulpen', 'pensil', 'penggaris', 'novel', //
       'seragam', 'study tour', 'ngaji', 'sertifikasi',
     ],
+    'ride_cost': [
+      'bensin ojol', 'bensin ngojek', 'servis ojol', 'kuota ojol', //
+      'potongan aplikasi', 'setoran motor', 'top up saldo driver',
+    ],
     'savings_out': [
       'menabung', 'tabung', 'celengan', 'beli saham', 'beli emas', //
       'investasi', 'saham', 'kripto', 'crypto', 'bitcoin', 'bibit', 'ajaib', //
@@ -112,6 +117,12 @@ class VoiceLexicon {
     'freelance': [
       'freelance', 'proyek', 'project', 'klien', 'client', 'desain', 'jasa', //
       'komisi', 'endorse', 'side job', 'sampingan', 'ngajar', 'orderan',
+    ],
+    'ride_income': [
+      'narik', 'hasil narik', 'dapat narik', 'dapet narik', 'narik ojol', //
+      'narik gojek', 'narik grab', 'ngojek', 'ngojol', 'hasil ojol', //
+      'hasil ngojek', 'orderan ojol', 'orderan gojek', 'orderan grab', //
+      'insentif driver', 'tip driver', 'tip penumpang',
     ],
     'investment': [
       'dividen', 'investasi', 'saham', 'reksadana', 'bunga', 'profit', //
@@ -214,8 +225,11 @@ class VoiceLexicon {
     return id;
   }
 
+  /// "Bensin narik" itu modal ojol, sekuat apa pun kata bensinnya.
   static String? expenseCategory(List<String> words) =>
-      _best(words, _expenseIndex);
+      words.any(const {'narik', 'ngojol'}.contains)
+      ? CategoryCatalog.rideCostId
+      : _best(words, _expenseIndex);
 
   static String? incomeCategory(List<String> words) =>
       _best(words, _incomeIndex);

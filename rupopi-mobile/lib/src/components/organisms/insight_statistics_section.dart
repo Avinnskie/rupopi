@@ -8,6 +8,7 @@ import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
 import 'package:sakuflow/src/lib/insight_summary.dart';
 import 'package:sakuflow/src/lib/report_exporter.dart';
+import 'package:sakuflow/src/lib/ride_summary.dart';
 import 'package:sakuflow/src/lib/voucher_insight.dart';
 
 import '../../data/category_catalog.dart';
@@ -50,6 +51,10 @@ class _InsightStatisticsSectionState extends State<InsightStatisticsSection> {
       filter: widget.filter,
     );
     final isEmpty = summary.transactionCount == 0;
+    final ride = RideSummary.from(
+      transactions: provider.transactions,
+      filter: widget.filter,
+    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -84,6 +89,10 @@ class _InsightStatisticsSectionState extends State<InsightStatisticsSection> {
               const SizedBox(height: 12),
             ],
             _KeyFigures(summary: summary, metric: _metric),
+            if (!ride.isEmpty) ...[
+              const SizedBox(height: 12),
+              _RideResult(ride: ride),
+            ],
             if (summary.spentShare != null) ...[
               const SizedBox(height: 12),
               _SpentOfIncome(summary: summary),
@@ -507,6 +516,42 @@ class _VoucherHighlight extends StatelessWidget {
           value: 'Isi potongannya saat mencatat',
           onTap: () => TransactionCalculatorPage.open(context),
         ),
+      ],
+    );
+  }
+}
+
+/// Khusus driver ojol: hasil narik dikurangi modalnya.
+class _RideResult extends StatelessWidget {
+  const _RideResult({required this.ride});
+
+  final RideSummary ride;
+
+  @override
+  Widget build(BuildContext context) {
+    return FormGroup(
+      indent: 16,
+      children: [
+        DetailRow(
+          label: 'Hasil narik ojol',
+          value: SakuFormatters.rupiah(ride.income),
+        ),
+        DetailRow(
+          label: 'Modal ojol',
+          value: '-${SakuFormatters.rupiah(ride.cost)}',
+        ),
+        DetailRow(
+          label: 'Bersih',
+          value: SakuFormatters.rupiah(ride.net),
+          valueColor: ride.net < 0 ? SakuColors.danger : SakuColors.positive,
+        ),
+        if (ride.workDays > 1)
+          DetailRow(
+            label: 'Rata-rata per hari narik',
+            value:
+                '${SakuFormatters.rupiah(ride.netPerDay)}, '
+                '${ride.workDays} hari',
+          ),
       ],
     );
   }

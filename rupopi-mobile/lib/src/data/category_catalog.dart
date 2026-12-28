@@ -24,6 +24,11 @@ class FinanceCategory {
 class CategoryCatalog {
   CategoryCatalog._();
 
+  /// Sepasang kategori untuk driver ojol: hasil narik dan modalnya. Dipisah
+  /// dari Transportasi supaya bensin narik tidak tercampur bensin pribadi.
+  static const String rideIncomeId = 'ride_income';
+  static const String rideCostId = 'ride_cost';
+
   static const List<FinanceCategory> expenseCategories = [
     FinanceCategory(
       id: 'food',
@@ -139,6 +144,18 @@ class CategoryCatalog {
       keywords: ['tabungan', 'nabung', 'deposito', 'reksadana', 'emas'],
     ),
     FinanceCategory(
+      id: rideCostId,
+      label: 'Modal Ojol',
+      icon: Icons.two_wheeler_rounded,
+      color: Color(0xFF1B7F8C),
+      isIncome: false,
+      keywords: [
+        'modal narik', 'modal ojol', 'saldo driver', 'top up driver',
+        'potongan aplikasi', 'setoran motor', 'sewa motor', 'jaket ojol',
+        'atribut driver',
+      ],
+    ),
+    FinanceCategory(
       id: 'other_expense',
       label: 'Lainnya',
       icon: Icons.category_rounded,
@@ -180,6 +197,13 @@ class CategoryCatalog {
       color: Color(0xFFFFC546),
       isIncome: true,
       assetPath: RupopiAssets.catGaji,
+    ),
+    FinanceCategory(
+      id: rideIncomeId,
+      label: 'Narik Ojol',
+      icon: Icons.two_wheeler_rounded,
+      color: Color(0xFF1B7F8C),
+      isIncome: true,
     ),
     FinanceCategory(
       id: 'other_income',

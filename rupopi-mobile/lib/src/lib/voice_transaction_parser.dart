@@ -411,6 +411,13 @@ class _Sentence {
     'perporsi', 'perbungkus', 'sekotak', 'seliter', 'sebuah', 'sepotong',
   };
 
+  static const _rideWords = {'narik', 'ngojek', 'ngojol'};
+  static const _rideCostWords = {
+    'modal', 'bensin', 'pertalite', 'pertamax', 'bbm', 'oli', 'ban', //
+    'servis', 'service', 'kuota', 'parkir', 'makan', 'sewa', 'bayar', //
+    'beli', 'isi', 'potongan', 'bengkel',
+  };
+
   static const _incomeCues = {
     'gaji', 'gajian', 'honor', 'terima', 'diterima', 'nerima', 'dapat', //
     'dapet', 'dapetin', 'dikasih', 'dikasi', 'diberi', 'ditransfer', 'ditf', //
@@ -860,6 +867,18 @@ class _Sentence {
     }
     if (RegExp(r' (?:setor|nyetor) (?:tunai|uang|duit|cash) ').hasMatch(text)) {
       return transfer.as(_Move.deposit);
+    }
+    // "Narik 150 ribu" itu hasil driver ojol, "bensin narik 30 ribu" modalnya,
+    // dan "ngojek ke kantor" ongkos penumpang.
+    final ride = said.indexWhere(_rideWords.contains);
+    if (ride >= 0) {
+      final goesSomewhere =
+          said[ride] == 'ngojek' &&
+          ride + 1 < said.length &&
+          said[ride + 1] == 'ke';
+      return goesSomewhere || said.any(_rideCostWords.contains)
+          ? expense
+          : income;
     }
     final moves = said.any(
       (word) =>
