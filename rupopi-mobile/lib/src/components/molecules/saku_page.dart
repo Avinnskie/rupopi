@@ -329,8 +329,8 @@ Future<bool> confirmAction(
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: isDestructive
-                ? SakuColors.danger
-                : SakuColors.ink,
+                ? SakuColors.dangerFill
+                : SakuColors.inkFill,
           ),
           onPressed: () => Navigator.of(dialogContext).pop(true),
           child: Text(actionLabel),
