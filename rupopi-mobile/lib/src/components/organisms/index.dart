@@ -1,4 +1,5 @@
 export 'app_lock_settings_page.dart';
+export 'appearance_page.dart';
 export 'bill_debt_pages.dart';
 export 'bills_debts_section.dart';
 export 'budget_form_page.dart';
