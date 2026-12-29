@@ -12,6 +12,7 @@ export 'receipt_scan_result.dart';
 export 'savings_goal_model.dart';
 export 'shared_wallet_model.dart';
 export 'shared_wallet_store.dart';
+export 'starter_wallets.dart';
 export 'transaction_model.dart';
 export 'user_profile_model.dart';
 export 'wallet_model.dart';
