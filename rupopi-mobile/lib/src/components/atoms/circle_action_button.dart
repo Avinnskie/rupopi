@@ -43,7 +43,7 @@ class CircleActionButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(size * 0.32),
                 boxShadow: [
                   BoxShadow(
-                    color: SakuColors.ink.withValues(alpha: 0.055),
+                    color: SakuColors.shadow.withValues(alpha: 0.055),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -75,7 +75,7 @@ class CircleActionButton extends StatelessWidget {
                     : Border.all(color: SakuColors.border, width: 1),
                 boxShadow: [
                   BoxShadow(
-                    color: (highlighted ? SakuColors.limeDeep : SakuColors.ink)
+                    color: (highlighted ? SakuColors.rupiShadow : SakuColors.shadow)
                         .withValues(alpha: highlighted ? 0.24 : 0.05),
                     blurRadius: 14,
                     offset: const Offset(0, 4),
@@ -85,7 +85,7 @@ class CircleActionButton extends StatelessWidget {
               child: Icon(
                 icon,
                 size: 24,
-                color: SakuColors.ink,
+                color: highlighted ? SakuColors.onRupi : SakuColors.ink,
               ),
             ),
           const SizedBox(height: 8),
