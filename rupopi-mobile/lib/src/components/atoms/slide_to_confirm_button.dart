@@ -20,10 +20,10 @@ class SlideToConfirmButton extends StatefulWidget {
     this.isLoading = false,
     this.enabled = true,
     this.height = 54,
-    this.trackColor = SakuColors.ink,
+    this.trackColor = SakuColors.inkFill,
     this.fillColor = SakuColors.lime,
     this.labelColor = Colors.white,
-    this.chevronColor = SakuColors.ink,
+    this.chevronColor = SakuColors.onRupi,
   });
 
   final String label;
