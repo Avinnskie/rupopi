@@ -163,7 +163,7 @@ class _SharedWalletRow extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(
                   context.watch<FinanceProvider>().isTotalWalletBalanceHidden
-                      ? 'Rp ******'
+                      ? SakuFormatters.hiddenRupiah
                       : SakuFormatters.rupiah(wallet.balance),
                   style: const TextStyle(
                     color: SakuColors.inkMuted,
