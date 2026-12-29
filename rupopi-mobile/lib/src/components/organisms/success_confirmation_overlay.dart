@@ -476,7 +476,7 @@ class _SuccessConfirmationOverlayState extends State<SuccessConfirmationOverlay>
                               child: const Icon(
                                 Icons.check_rounded,
                                 size: 30,
-                                color: SakuColors.ink,
+                                color: SakuColors.onRupi,
                               ),
                             ),
                           ),
