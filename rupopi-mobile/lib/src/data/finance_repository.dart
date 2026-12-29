@@ -200,15 +200,21 @@ class FinanceRepository {
     final moved = notes.forAccount(_activeUserId!);
     bool isNew(String id, Iterable<String> existing) => !existing.contains(id);
 
+    // Budget dari bulan lama masih diteruskan ke bulan ini, jadi kategori yang
+    // sudah punya budget di akun dilewati, bulan berapa pun itu.
+    final movedBudgetIds = {for (final b in moved.budgets) b.id};
+    final budgetedCategories = {
+      for (final b in into.budgets)
+        if (!movedBudgetIds.contains(b.id)) b.categoryId,
+    };
+
     final steps = <void Function(CloudChanges)>[
       for (final t in moved.transactions)
         if (isNew(t.id, into.transactions.map((e) => e.id)))
           (cloud) => cloud.saveTransaction(t),
       for (final b in moved.budgets)
-        // Satu kategori hanya punya satu budget per bulan.
-        if (!into.budgets.any(
-          (e) => e.categoryId == b.categoryId && e.monthKey == b.monthKey,
-        ))
+        if (!budgetedCategories.contains(b.categoryId) &&
+            isNew(b.id, into.budgets.map((e) => e.id)))
           (cloud) => cloud.saveBudget(b),
       for (final b in moved.billsDebts)
         if (isNew(b.id, into.billsDebts.map((e) => e.id)))
