@@ -162,7 +162,7 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
                 ),
                 Switch.adaptive(
                   value: _hideBalance,
-                  activeThumbColor: SakuColors.ink,
+                  activeThumbColor: SakuColors.onRupi,
                   activeTrackColor: SakuColors.lime,
                   onChanged: (v) =>
                       _toggleHideBalance(v, finance, auth.displayName),
@@ -316,7 +316,7 @@ class _MoodPreviewChip extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? SakuColors.ink : SakuColors.softSurface,
+          color: selected ? SakuColors.inkFill : SakuColors.softSurface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: selected ? SakuColors.ink : SakuColors.border,
@@ -558,6 +558,8 @@ class _StreakCompactPreviewCard extends StatelessWidget {
   }
 }
 
+/// Kartu di bawah ini meniru widget di layar utama. Temanya dipilih lewat
+/// tombol di kartunya, jadi warnanya tidak mengikuti tema aplikasi.
 class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
   const _QuickSummaryWidgetPreviewCard({
     required this.snapshot,
@@ -573,10 +575,10 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseBg = isDark ? const Color(0xFF1D1721) : SakuColors.surface;
+    final baseBg = isDark ? const Color(0xFF1D1721) : Colors.white;
     final border = isDark ? const Color(0xFF3A3043) : const Color(0xFFECE8E4);
-    final primaryFg = isDark ? Colors.white : SakuColors.ink;
-    final mutedFg = isDark ? const Color(0xFFB9ADBF) : SakuColors.inkMuted;
+    final primaryFg = isDark ? Colors.white : SakuColors.onRupi;
+    final mutedFg = isDark ? const Color(0xFFB9ADBF) : const Color(0xFF776E7E);
     final circleBg = isDark
         ? Colors.white.withValues(alpha: 0.10)
         : Colors.white.withValues(alpha: 0.86);
@@ -741,7 +743,7 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
                                 ? Icons.wb_sunny_rounded
                                 : Icons.dark_mode_rounded,
                             size: 13.5,
-                            color: isDark ? SakuColors.lime : SakuColors.ink,
+                            color: isDark ? SakuColors.lime : SakuColors.onRupi,
                           ),
                         ),
                       ),
@@ -794,7 +796,7 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: isDark
                                   ? const Color(0xFF3B2F1C)
-                                  : SakuColors.limeSoft,
+                                  : const Color(0xFFFFF1CF),
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(
                                 color: isDark
@@ -821,7 +823,7 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
                                     style: TextStyle(
                                       color: isDark
                                           ? SakuColors.lime
-                                          : SakuColors.ink,
+                                          : SakuColors.onRupi,
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -843,11 +845,11 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
                         child: _PreviewActionTile(
                           label: 'Catat',
                           assetPath: RupopiAssets.featCatat,
-                          bg: isDark ? SakuColors.lime : SakuColors.ink,
-                          fg: isDark ? SakuColors.ink : Colors.white,
+                          bg: isDark ? SakuColors.lime : SakuColors.onRupi,
+                          fg: isDark ? SakuColors.onRupi : Colors.white,
                           borderColor: isDark
                               ? SakuColors.lime
-                              : SakuColors.ink,
+                              : SakuColors.onRupi,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -871,12 +873,12 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
                           icon: Icons.mic_rounded,
                           iconBadgeBg: isDark
                               ? SakuColors.lime
-                              : SakuColors.ink,
-                          iconColor: isDark ? SakuColors.ink : SakuColors.lime,
+                              : SakuColors.onRupi,
+                          iconColor: isDark ? SakuColors.onRupi : SakuColors.lime,
                           bg: isDark
                               ? const Color(0xFF3B2F1C)
                               : SakuColors.lime,
-                          fg: isDark ? SakuColors.lime : SakuColors.ink,
+                          fg: isDark ? SakuColors.lime : SakuColors.onRupi,
                           borderColor: isDark
                               ? SakuColors.lime.withValues(alpha: 0.35)
                               : const Color(0xFFF0B02E),
@@ -998,10 +1000,10 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseBg = isDark ? const Color(0xFF1D1721) : SakuColors.surface;
+    final baseBg = isDark ? const Color(0xFF1D1721) : Colors.white;
     final border = isDark ? const Color(0xFF3A3043) : const Color(0xFFECE8E4);
-    final primaryFg = isDark ? Colors.white : SakuColors.ink;
-    final mutedFg = isDark ? const Color(0xFFB9ADBF) : SakuColors.inkMuted;
+    final primaryFg = isDark ? Colors.white : SakuColors.onRupi;
+    final mutedFg = isDark ? const Color(0xFFB9ADBF) : const Color(0xFF776E7E);
     final circleBg = isDark
         ? Colors.white.withValues(alpha: 0.10)
         : Colors.white.withValues(alpha: 0.90);
@@ -1179,7 +1181,7 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
                         child: Text(
                           '$activePct%',
                           style: const TextStyle(
-                            color: SakuColors.ink,
+                            color: SakuColors.onRupi,
                             fontSize: 10.5,
                             fontWeight: FontWeight.w900,
                             fontFeatures: [FontFeature.tabularFigures()],
@@ -1224,7 +1226,7 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
                                 ? Icons.wb_sunny_rounded
                                 : Icons.dark_mode_rounded,
                             size: 13,
-                            color: isDark ? SakuColors.lime : SakuColors.ink,
+                            color: isDark ? SakuColors.lime : SakuColors.onRupi,
                           ),
                         ),
                       ),
@@ -1280,7 +1282,7 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
                           subtitleColor: snapshot.billIsUrgent
                               ? (isDark
                                     ? const Color(0xFFFCA5A5)
-                                    : SakuColors.danger)
+                                    : const Color(0xFFDC2626))
                               : mutedFg,
                         ),
                       ),
@@ -1296,7 +1298,7 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
                           subtitleColor: snapshot.budgetIsWarning
                               ? (isDark
                                     ? const Color(0xFFFCD34D)
-                                    : SakuColors.warning)
+                                    : const Color(0xFFC05F00))
                               : mutedFg,
                         ),
                       ),
