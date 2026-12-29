@@ -358,7 +358,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dompet & Kartu'), findsOneWidget);
-      expect(find.text('Rp ******'), findsNothing);
+      expect(find.text('Rp ••••••'), findsNothing);
 
       // Verify Total Saldo Aktif amount aligns flush-left with its label
       // while the master hide toggle stays pinned to the right.
@@ -379,22 +379,22 @@ void main() {
       await tester.pumpAndSettle();
 
       // Exactly one card should now be hidden
-      expect(find.text('Rp ******'), findsOneWidget);
+      expect(find.text('Rp ••••••'), findsOneWidget);
 
       // Unhide that single card again
       await tester.tap(find.byIcon(Icons.visibility_off_rounded).first);
       await tester.pumpAndSettle();
-      expect(find.text('Rp ******'), findsNothing);
+      expect(find.text('Rp ••••••'), findsNothing);
 
       // Master hide toggle hides Total Saldo Aktif + all wallet cards
       await tester.tap(find.byTooltip('Sembunyikan semua saldo'));
       await tester.pumpAndSettle();
-      expect(find.text('Rp ******'), findsAtLeastNWidgets(4));
+      expect(find.text('Rp ••••••'), findsAtLeastNWidgets(4));
 
       // Master unhide toggle reveals all balances again
       await tester.tap(find.byTooltip('Tampilkan semua saldo'));
       await tester.pumpAndSettle();
-      expect(find.text('Rp ******'), findsNothing);
+      expect(find.text('Rp ••••••'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
