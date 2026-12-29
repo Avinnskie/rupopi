@@ -429,14 +429,14 @@ class _VoiceMicPulseButtonState extends State<VoiceMicPulseButton>
                           ? SakuColors.lime
                           : (widget.hasAmount
                               ? SakuColors.softSurface
-                              : SakuColors.ink),
+                              : SakuColors.inkFill),
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: widget.isListening
                             ? SakuColors.limeDeep
                             : (widget.hasAmount
                                 ? SakuColors.border
-                                : SakuColors.ink),
+                                : SakuColors.inkFill),
                         width: widget.isListening ? 1.5 : 1,
                       ),
                     ),
@@ -517,7 +517,7 @@ class _MiniButtonEqualizer extends StatelessWidget {
           height: h,
           margin: const EdgeInsets.symmetric(horizontal: 1.4),
           decoration: BoxDecoration(
-            color: SakuColors.ink,
+            color: SakuColors.onRupi,
             borderRadius: BorderRadius.circular(999),
           ),
         );
