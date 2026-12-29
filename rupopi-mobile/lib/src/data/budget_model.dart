@@ -17,6 +17,32 @@ class BudgetModel {
   final double limitAmount;
   final double warningThreshold;
 
+  /// Budget yang berlaku di bulan [monthKey], satu untuk tiap kategori.
+  ///
+  /// Kategori yang belum diatur di bulan itu memakai batas terakhirnya dari
+  /// bulan sebelumnya. Hasilnya selalu bertanda [monthKey], supaya peringatan
+  /// yang sudah terkirim bulan lalu tidak dianggap milik bulan ini.
+  ///
+  /// Batasnya dihitung, bukan disalin menjadi dokumen baru. Dua HP yang dibuka
+  /// di awal bulan jadi tidak bisa menggandakannya.
+  static List<BudgetModel> activeIn(
+    String monthKey,
+    Iterable<BudgetModel> budgets,
+  ) {
+    final latest = <String, BudgetModel>{};
+    for (final b in budgets) {
+      if (b.monthKey.compareTo(monthKey) > 0) continue;
+      final known = latest[b.categoryId];
+      if (known == null || b.monthKey.compareTo(known.monthKey) > 0) {
+        latest[b.categoryId] = b;
+      }
+    }
+    return [
+      for (final b in latest.values)
+        b.monthKey == monthKey ? b : b.copyWith(monthKey: monthKey),
+    ];
+  }
+
   BudgetHealth evaluateHealth(double spent) {
     if (limitAmount <= 0) return BudgetHealth.safe;
     final ratio = spent / limitAmount;
