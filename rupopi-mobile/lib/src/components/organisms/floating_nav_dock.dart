@@ -78,7 +78,7 @@ class FloatingNavDock extends StatelessWidget {
         border: Border.all(color: SakuColors.border, width: 1),
         boxShadow: [
           BoxShadow(
-            color: SakuColors.ink.withValues(alpha: 0.08),
+            color: SakuColors.shadow.withValues(alpha: 0.08),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -108,13 +108,13 @@ class FloatingNavDock extends StatelessWidget {
                     width: centerSize,
                     height: centerSize,
                     decoration: BoxDecoration(
-                      color: isSelected ? SakuColors.ink : SakuColors.lime,
+                      color: isSelected ? SakuColors.inkFill : SakuColors.lime,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
                           color: (isSelected
-                                  ? SakuColors.ink
-                                  : SakuColors.limeDeep)
+                                  ? SakuColors.shadow
+                                  : SakuColors.rupiShadow)
                               .withValues(alpha: 0.25),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
@@ -124,7 +124,7 @@ class FloatingNavDock extends StatelessWidget {
                     child: Icon(
                       isSelected ? item.activeIcon : item.icon,
                       size: hasVoiceButton ? 20 : 22,
-                      color: isSelected ? SakuColors.lime : SakuColors.ink,
+                      color: isSelected ? SakuColors.lime : SakuColors.onRupi,
                     ),
                   ),
                 ),
@@ -164,7 +164,7 @@ class FloatingNavDock extends StatelessWidget {
                           isSelected ? item.activeIcon : item.icon,
                           size: 19,
                           color: isSelected
-                              ? SakuColors.ink
+                              ? SakuColors.onRupi
                               : SakuColors.inkMuted,
                         ),
                         const SizedBox(height: 2),
@@ -174,7 +174,7 @@ class FloatingNavDock extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: isSelected
-                                ? SakuColors.ink
+                                ? SakuColors.onRupi
                                 : SakuColors.inkMuted,
                             fontSize: hasVoiceButton ? 9.5 : 10,
                             fontWeight: isSelected
@@ -219,7 +219,7 @@ class FloatingNavDock extends StatelessWidget {
                           width: 56,
                           height: 56,
                           decoration: BoxDecoration(
-                            color: SakuColors.ink,
+                            color: SakuColors.inkFill,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: SakuColors.lime.withValues(alpha: 0.45),
@@ -227,7 +227,7 @@ class FloatingNavDock extends StatelessWidget {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: SakuColors.ink.withValues(alpha: 0.18),
+                                color: SakuColors.shadow.withValues(alpha: 0.18),
                                 blurRadius: 18,
                                 offset: const Offset(0, 6),
                               ),
