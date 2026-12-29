@@ -139,8 +139,12 @@ class _AnimatedToastOverlayState extends State<_AnimatedToastOverlay>
 
   @override
   Widget build(BuildContext context) {
-    final badgeBg = widget.isWarning ? SakuColors.danger : SakuColors.lime;
-    final badgeIconColor = widget.isWarning ? Colors.white : SakuColors.ink;
+    final badgeBg = widget.isWarning
+        ? SakuColors.dangerFill
+        : SakuColors.lime;
+    final badgeIconColor = widget.isWarning
+        ? Colors.white
+        : SakuColors.onRupi;
 
     return Positioned(
       // Di bawah kepala halaman, supaya tombol kembali tetap bisa ditekan.
@@ -164,11 +168,11 @@ class _AnimatedToastOverlayState extends State<_AnimatedToastOverlay>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: SakuColors.ink,
+                    color: SakuColors.inkFill,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: SakuColors.ink.withValues(alpha: 0.22),
+                        color: SakuColors.shadow.withValues(alpha: 0.22),
                         blurRadius: 20,
                         offset: const Offset(0, 8),
                       ),
