@@ -358,7 +358,7 @@ class _ReplanRecoveryPageState extends State<ReplanRecoveryPage> {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: isSel
-                                        ? SakuColors.ink
+                                        ? SakuColors.inkFill
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(999),
                                   ),
@@ -665,7 +665,7 @@ class _ReplanRecoveryPageState extends State<ReplanRecoveryPage> {
                                   height: 22,
                                   decoration: BoxDecoration(
                                     color: isPaused
-                                        ? SakuColors.ink
+                                        ? SakuColors.inkFill
                                         : Colors.transparent,
                                     shape: BoxShape.circle,
                                     border: Border.all(
