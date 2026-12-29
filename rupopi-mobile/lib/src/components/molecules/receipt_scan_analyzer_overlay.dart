@@ -567,7 +567,8 @@ class _PulsingScanDots extends StatelessWidget {
 }
 
 /// Clean paper receipt wireframe fallback shown only when no local file path
-/// exists (e.g. unit/widget tests or simulated preview).
+/// exists (e.g. unit/widget tests or simulated preview). Kertasnya selalu putih,
+/// jadi tintanya tidak ikut tema.
 class _FallbackReceiptSkeleton extends StatelessWidget {
   const _FallbackReceiptSkeleton();
 
@@ -583,7 +584,7 @@ class _FallbackReceiptSkeleton extends StatelessWidget {
               width: 84,
               height: 11,
               decoration: BoxDecoration(
-                color: SakuColors.ink.withValues(alpha: 0.14),
+                color: SakuColors.onRupi.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -594,7 +595,7 @@ class _FallbackReceiptSkeleton extends StatelessWidget {
               width: 56,
               height: 6,
               decoration: BoxDecoration(
-                color: SakuColors.ink.withValues(alpha: 0.08),
+                color: SakuColors.onRupi.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -608,7 +609,7 @@ class _FallbackReceiptSkeleton extends StatelessWidget {
                   child: Container(
                     height: 8,
                     decoration: BoxDecoration(
-                      color: SakuColors.ink.withValues(alpha: 0.10),
+                      color: SakuColors.onRupi.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -619,7 +620,7 @@ class _FallbackReceiptSkeleton extends StatelessWidget {
                   child: Container(
                     height: 8,
                     decoration: BoxDecoration(
-                      color: SakuColors.ink.withValues(alpha: 0.12),
+                      color: SakuColors.onRupi.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -637,7 +638,7 @@ class _FallbackReceiptSkeleton extends StatelessWidget {
                 width: 48,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: SakuColors.ink.withValues(alpha: 0.18),
+                  color: SakuColors.onRupi.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -646,7 +647,7 @@ class _FallbackReceiptSkeleton extends StatelessWidget {
                 width: 72,
                 height: 12,
                 decoration: BoxDecoration(
-                  color: SakuColors.ink.withValues(alpha: 0.22),
+                  color: SakuColors.onRupi.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
