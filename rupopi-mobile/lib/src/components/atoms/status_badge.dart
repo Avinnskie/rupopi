@@ -17,7 +17,7 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = filled ? color : color.withValues(alpha: 0.14);
-    final fg = filled ? Colors.white : color;
+    final fg = filled ? SakuColors.surface : color;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
