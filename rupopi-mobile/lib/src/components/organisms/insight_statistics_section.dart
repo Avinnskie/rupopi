@@ -771,7 +771,7 @@ class _Track extends StatelessWidget {
       borderRadius: BorderRadius.circular(999),
       child: Container(
         height: height,
-        color: const Color(0xFFF1EDEA),
+        color: const AdaptiveColor(0xFFF1EDEA, 0xFF332C3A),
         alignment: Alignment.centerLeft,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: value),
