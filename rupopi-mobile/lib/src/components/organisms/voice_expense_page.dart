@@ -1192,7 +1192,7 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
               duration: const Duration(milliseconds: 180),
               height: 52,
               decoration: BoxDecoration(
-                color: hasAmount ? SakuColors.ink : SakuColors.softSurface,
+                color: hasAmount ? SakuColors.inkFill : SakuColors.softSurface,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
                   color: hasAmount ? SakuColors.ink : SakuColors.border,
