@@ -27,12 +27,12 @@ class HeroBalanceText extends StatelessWidget {
 
     if (obscured) {
       return Text(
-        'Rp ******',
+        SakuFormatters.hiddenRupiah,
         style: TextStyle(
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
           color: majorColor,
-          letterSpacing: 1.5,
+          letterSpacing: -1.1,
           height: uniformWeight ? 1.08 : null,
         ),
       );
