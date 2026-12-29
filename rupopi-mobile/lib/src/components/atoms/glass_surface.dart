@@ -38,7 +38,7 @@ class GlassSurface extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF29222E).withValues(alpha: 0.055),
+            color: SakuColors.shadow.withValues(alpha: 0.055),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
