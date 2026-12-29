@@ -14,6 +14,7 @@ import 'entrusted_fund_model.dart';
 import 'guest_notes.dart';
 import 'planned_purchase_model.dart';
 import 'savings_goal_model.dart';
+import 'starter_wallets.dart';
 import 'transaction_model.dart';
 import 'wallet_model.dart';
 import 'wallet_setup_draft.dart';
@@ -26,7 +27,6 @@ class FinanceRepository {
 
   static const _legacyLocalKey = 'sakuflow_local_snapshot_v2';
   static const _guestLocalKey = 'rupopi_local_snapshot_guest_v3';
-  static const _starterPrefix = 'starter-';
 
   final FirebaseFirestore? _firestore;
   final FirebaseAuth? _auth;
@@ -159,7 +159,7 @@ class FinanceRepository {
       WalletCardTheme theme,
       int order,
     ) => WalletModel(
-      id: '$_starterPrefix$id',
+      id: '${StarterWallets.idPrefix}$id',
       name: name,
       type: type,
       accountSuffix: WalletModel.noSuffix,
@@ -262,7 +262,7 @@ class FinanceRepository {
         }
         // Dompet awal yang masih kosong tidak dibutuhkan lagi.
         for (final w in into.wallets) {
-          if (w.id.startsWith(_starterPrefix) &&
+          if (StarterWallets.isStarter(w) &&
               w.balance == 0 &&
               !usedIds.contains(w.id)) {
             cloud.removeWallet(w.id);
