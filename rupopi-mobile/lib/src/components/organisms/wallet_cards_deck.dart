@@ -211,7 +211,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
               border: Border.all(color: SakuColors.border, width: 1),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF29222E).withValues(alpha: 0.055),
+                  color: SakuColors.shadow.withValues(alpha: 0.055),
                   blurRadius: 20,
                   offset: const Offset(0, 6),
                 ),
@@ -234,7 +234,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                             colors: [
                               _moodTint(activeMood),
                               _moodTint(activeMood).withValues(alpha: 0.36),
-                              const Color(0x00FFFFFF),
+                              SakuColors.clear,
                             ],
                             stops: const [0.0, 0.45, 1.0],
                           ),
@@ -250,8 +250,8 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                             center: Alignment(0.85, 1.05),
                             radius: 0.85,
                             colors: [
-                              Color(0x99FFEBC2),
-                              Color(0x00FFFFFF),
+                              SakuColors.glowWarm,
+                              SakuColors.clear,
                             ],
                           ),
                         ),
@@ -435,7 +435,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xECFBF2E2),
+                                  color: SakuColors.glowPill,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Row(
@@ -822,7 +822,7 @@ class _WalletFilterPill extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
-            color: selected ? SakuColors.ink : SakuColors.surface,
+            color: selected ? SakuColors.inkFill : SakuColors.surface,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected ? SakuColors.ink : SakuColors.border,
