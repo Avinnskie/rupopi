@@ -378,8 +378,8 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                                 : '$unfilled saldo belum diisi'
                           : widget.obscureBalance
                               ? hasEntrusted
-                                  ? 'Termasuk uang titipan Rp ******'
-                                  : 'Sisa aman & tabungan Rp ******'
+                                  ? 'Termasuk uang titipan ${SakuFormatters.hiddenRupiah}'
+                                  : 'Sisa aman & tabungan ${SakuFormatters.hiddenRupiah}'
                               : hasEntrusted
                                   ? 'Titipan ${SakuFormatters.compactRupiah(entrusted)} - Milikmu ${SakuFormatters.compactRupiah(widget.safeToSpendSummary.personalBalance)}'
                                   : widget.monthlyVoucherSavings > 0
@@ -490,14 +490,13 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
           alignment: Alignment.centerLeft,
           child: Text(
             widget.obscureBalance && !s.hasNoBalance
-                ? 'Rp ******'
+                ? SakuFormatters.hiddenRupiah
                 : s.amountLabel,
             style: TextStyle(
               color: isTight ? SakuColors.danger : SakuColors.ink,
               fontSize: s.hasNoBalance ? 25 : 28,
               fontWeight: FontWeight.w800,
-              letterSpacing:
-                  widget.obscureBalance && !s.hasNoBalance ? 1.8 : -0.9,
+              letterSpacing: -0.9,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -599,21 +598,21 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
           alignment: Alignment.centerLeft,
           child: Text(
             widget.obscureBalance
-                ? 'Rp ******'
+                ? SakuFormatters.hiddenRupiah
                 : SakuFormatters.rupiah(widget.totalSavings),
-            style: TextStyle(
+            style: const TextStyle(
               color: SakuColors.ink,
               fontSize: 27,
               fontWeight: FontWeight.w800,
-              letterSpacing: widget.obscureBalance ? 1.8 : -0.9,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              letterSpacing: -0.9,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ),
         const SizedBox(height: 2),
         Text(
           totalTarget > 0
-              ? 'Target total ${widget.obscureBalance ? 'Rp ******' : SakuFormatters.rupiah(totalTarget)}'
+              ? 'Target total ${widget.obscureBalance ? SakuFormatters.hiddenRupiah : SakuFormatters.rupiah(totalTarget)}'
               : 'Belum ada target tabungan aktif',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -804,7 +803,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
               child: Text(
                 totalBudgetLimit > 0
                     ? widget.obscureBalance
-                        ? '$budgetPct% (Rp ******)'
+                        ? '$budgetPct% (${SakuFormatters.hiddenRupiah})'
                         : '$budgetPct% (${SakuFormatters.compactRupiah(totalBudgetSpent)} / ${SakuFormatters.compactRupiah(totalBudgetLimit)})'
                     : 'Belum diatur',
                 maxLines: 1,
@@ -867,7 +866,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                 unpaidItems.isEmpty
                     ? 'Semua lunas'
                     : widget.obscureBalance
-                        ? 'Rp ******'
+                        ? SakuFormatters.hiddenRupiah
                         : SakuFormatters.compactRupiah(unpaidTotal),
                 style: TextStyle(
                   color: unpaidItems.isEmpty
