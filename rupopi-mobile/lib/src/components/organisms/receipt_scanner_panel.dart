@@ -1097,7 +1097,7 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
                                           : Icons.flash_off_rounded,
                                       size: 18,
                                       color: _flashMode == FlashMode.torch
-                                          ? SakuColors.ink
+                                          ? SakuColors.onRupi
                                           : isCameraReady
                                           ? Colors.white
                                           : Colors.white38,
@@ -1438,6 +1438,9 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
   }
 
   Widget _buildDraftBanner({required bool darkSurface}) {
+    // Di atas kamera, kuningnya hampir penuh. Di halaman biasa kuningnya
+    // tembus pandang, jadi teksnya mengikuti tema.
+    final foreground = darkSurface ? SakuColors.onRupi : SakuColors.ink;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
@@ -1449,7 +1452,7 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
       ),
       child: Row(
         children: [
-          const Icon(Icons.science_outlined, size: 17, color: SakuColors.ink),
+          Icon(Icons.science_outlined, size: 17, color: foreground),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -1458,8 +1461,8 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
                   : 'Melanjutkan rencana belanja dari Coba Dulu',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: SakuColors.ink,
+              style: TextStyle(
+                color: foreground,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -1467,11 +1470,7 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
           ),
           IconButton(
             onPressed: () => setState(() => _activeDraft = null),
-            icon: const Icon(
-              Icons.close_rounded,
-              size: 17,
-              color: SakuColors.ink,
-            ),
+            icon: Icon(Icons.close_rounded, size: 17, color: foreground),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
           ),
