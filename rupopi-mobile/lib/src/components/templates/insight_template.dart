@@ -216,7 +216,7 @@ class _TabButton extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           decoration: BoxDecoration(
-            color: selected ? SakuColors.ink : Colors.transparent,
+            color: selected ? SakuColors.inkFill : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
           ),
           child: Row(
