@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/wallet_model.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
+import 'package:sakuflow/src/lib/formatters.dart';
 import '../atoms/index.dart';
 
 /// Luminous pure-white Rupopi wallet card matching the signature Beranda card
@@ -364,16 +365,15 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
                                 alignment: Alignment.centerLeft,
                                 child: Text(
                                   isBalanceHidden && wallet.isBalanceKnown
-                                      ? 'Rp ******'
+                                      ? SakuFormatters.hiddenRupiah
                                       : wallet.balanceLabel,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     color: SakuColors.ink,
                                     fontSize: 28,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing:
-                                        isBalanceHidden ? 2.2 : -0.9,
+                                    letterSpacing: -0.9,
                                     height: 1.1,
-                                    fontFeatures: const [
+                                    fontFeatures: [
                                       FontFeature.tabularFigures(),
                                     ],
                                   ),
