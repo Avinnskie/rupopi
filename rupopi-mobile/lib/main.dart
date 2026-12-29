@@ -16,15 +16,10 @@ import 'src/components/providers/index.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-      statusBarBrightness: Brightness.light,
-      systemNavigationBarColor: SakuColors.canvas,
-      systemNavigationBarIconBrightness: Brightness.dark,
-    ),
-  );
+  // Dimuat sebelum layar pertama, supaya mode gelap tidak diawali kilatan putih.
+  final appearance = AppearanceProvider();
+  await appearance.load();
+  SystemChrome.setSystemUIOverlayStyle(SakuTheme.overlayStyle);
 
   await Future.wait<void>([
     FirebaseBootstrap.tryInitialize(),
@@ -44,21 +39,33 @@ Future<void> main() async {
   final appLock = AppLockProvider();
   await appLock.load();
 
-  runApp(RupopiApp(appLock: appLock));
+  runApp(RupopiApp(appLock: appLock, appearance: appearance));
 }
 
 typedef SakuFlowApp = RupopiApp;
 
 class RupopiApp extends StatelessWidget {
-  const RupopiApp({super.key, this.appLock});
+  const RupopiApp({super.key, this.appLock, this.appearance});
 
   /// Kunci yang sudah dimuat di [main]. Kalau kosong, dimuat di sini.
   final AppLockProvider? appLock;
+
+  /// Pilihan tampilan yang sudah dimuat di [main], sama seperti [appLock].
+  final AppearanceProvider? appearance;
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<AppearanceProvider>(
+          create: (_) {
+            final loaded = appearance;
+            if (loaded != null) return loaded;
+            final fresh = AppearanceProvider();
+            unawaited(fresh.load());
+            return fresh;
+          },
+        ),
         ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
         ChangeNotifierProvider<SharedWalletProvider>(
           create: (_) => SharedWalletProvider(),
@@ -86,8 +93,10 @@ class RupopiApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: SakuTheme.buildTheme(),
           navigatorKey: rupopiNavigatorKey,
-          builder: (_, child) =>
-              AppLockGate(child: child ?? const SizedBox.shrink()),
+          builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SakuTheme.overlayStyle,
+            child: AppLockGate(child: child ?? const SizedBox.shrink()),
+          ),
           home: const AppEntryGate(),
         ),
       ),
