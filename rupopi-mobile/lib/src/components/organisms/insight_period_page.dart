@@ -248,7 +248,7 @@ class _MonthCell extends StatelessWidget {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? SakuColors.ink : SakuColors.surface,
+            color: selected ? SakuColors.inkFill : SakuColors.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
