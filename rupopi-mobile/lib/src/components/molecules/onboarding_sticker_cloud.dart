@@ -568,7 +568,7 @@ class _IpStickerChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         boxShadow: [
           BoxShadow(
-            color: SakuColors.ink.withValues(alpha: 0.08),
+            color: SakuColors.shadow.withValues(alpha: 0.08),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
