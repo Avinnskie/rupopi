@@ -368,7 +368,7 @@ class _AuthTemplateState extends State<AuthTemplate>
                                 height: 52,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: SakuColors.ink,
+                                  color: SakuColors.inkFill,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: const Text(
