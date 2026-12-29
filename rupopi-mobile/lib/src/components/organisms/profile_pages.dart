@@ -401,7 +401,7 @@ class MonthDayGrid extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: day == selected
-                      ? SakuColors.ink
+                      ? SakuColors.inkFill
                       : SakuColors.softSurface,
                   borderRadius: BorderRadius.circular(14),
                 ),
