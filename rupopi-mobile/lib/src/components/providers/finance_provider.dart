@@ -345,10 +345,10 @@ class FinanceProvider extends ChangeNotifier {
     return map;
   }
 
-  List<BudgetModel> get currentMonthBudgets {
-    final key = currentMonthKey;
-    return _budgets.where((b) => b.monthKey == key).toList();
-  }
+  /// Budget yang berlaku bulan ini, termasuk yang diteruskan dari bulan
+  /// sebelumnya. Lihat [BudgetModel.activeIn].
+  List<BudgetModel> get currentMonthBudgets =>
+      BudgetModel.activeIn(currentMonthKey, _budgets);
 
   double get totalUnpaidBills => _billsDebts
       .where((b) =>
@@ -1148,37 +1148,58 @@ class FinanceProvider extends ChangeNotifier {
     required double limitAmount,
     double warningThreshold = 0.80,
   }) async {
-    final key = currentMonthKey;
-    final idx = _budgets.indexWhere(
-      (b) => b.categoryId == categoryId && b.monthKey == key,
+    final active = currentMonthBudgets
+        .where((b) => b.categoryId == categoryId)
+        .firstOrNull;
+    final model = active == null
+        ? BudgetModel(
+            id: _uuid.v4(),
+            categoryId: categoryId,
+            monthKey: currentMonthKey,
+            limitAmount: limitAmount,
+            warningThreshold: warningThreshold,
+          )
+        : _ownedThisMonth(active).copyWith(
+            limitAmount: limitAmount,
+            warningThreshold: warningThreshold,
+          );
+
+    await _save(
+      () => _budgets = _withBudgets([model]),
+      (cloud) => cloud.saveBudget(model),
     );
-
-    final BudgetModel model;
-    final List<BudgetModel> next;
-    if (idx >= 0) {
-      model = _budgets[idx].copyWith(
-        limitAmount: limitAmount,
-        warningThreshold: warningThreshold,
-      );
-      next = [..._budgets]..[idx] = model;
-    } else {
-      model = BudgetModel(
-        id: _uuid.v4(),
-        categoryId: categoryId,
-        monthKey: key,
-        limitAmount: limitAmount,
-        warningThreshold: warningThreshold,
-      );
-      next = [..._budgets, model];
-    }
-
-    await _save(() => _budgets = next, (cloud) => cloud.saveBudget(model));
   }
 
+  /// [active] dari [currentMonthBudgets] yang siap diubah. Yang masih
+  /// diteruskan dari bulan sebelumnya mendapat ID baru, supaya batas bulan
+  /// lama tidak ikut berubah.
+  BudgetModel _ownedThisMonth(BudgetModel active) =>
+      _budgets.any((b) => b.id == active.id && b.monthKey == active.monthKey)
+      ? active
+      : active.copyWith(id: _uuid.v4());
+
+  /// Isi [_budgets] setelah [saved] ditambahkan atau diganti.
+  List<BudgetModel> _withBudgets(Iterable<BudgetModel> saved) => {
+    for (final b in [..._budgets, ...saved]) b.id: b,
+  }.values.toList();
+
+  /// Menghapus budget satu kategori, termasuk batas bulan-bulan sebelumnya.
+  /// Kalau yang lama disisakan, batasnya langsung diteruskan lagi ke bulan ini.
   Future<void> deleteBudget(String budgetId) async {
+    final categoryId = _budgets
+        .where((b) => b.id == budgetId)
+        .firstOrNull
+        ?.categoryId;
+    if (categoryId == null) return;
+    final removedIds = [
+      for (final b in _budgets)
+        if (b.categoryId == categoryId) b.id,
+    ];
     await _save(
-      () => _budgets = _budgets.where((b) => b.id != budgetId).toList(),
-      (cloud) => cloud.removeBudget(budgetId),
+      () => _budgets = _budgets
+          .where((b) => b.categoryId != categoryId)
+          .toList(),
+      (cloud) => removedIds.forEach(cloud.removeBudget),
     );
   }
 
@@ -1424,24 +1445,23 @@ class FinanceProvider extends ChangeNotifier {
       await _savePrivacyPrefs();
     }
 
-    final trimmed = <String, BudgetModel>{};
-    for (final entry in budgetTrimById.entries) {
-      if (entry.value <= 0) continue;
-      final existing = _budgets.where((b) => b.id == entry.key).firstOrNull;
-      if (existing == null) continue;
-      final spent = currentMonthSpendByCategory[existing.categoryId] ?? 0;
+    final trimmed = <BudgetModel>[];
+    for (final active in currentMonthBudgets) {
+      final trim = budgetTrimById[active.id] ?? 0;
+      if (trim <= 0) continue;
+      final spent = currentMonthSpendByCategory[active.categoryId] ?? 0;
       final minAllowed = spent > 10000 ? spent : 10000.0;
-      final nextLimit = (existing.limitAmount - entry.value)
-          .clamp(minAllowed, existing.limitAmount);
-      if (nextLimit < existing.limitAmount) {
-        trimmed[existing.id] = existing.copyWith(limitAmount: nextLimit);
+      final nextLimit = (active.limitAmount - trim)
+          .clamp(minAllowed, active.limitAmount);
+      if (nextLimit < active.limitAmount) {
+        trimmed.add(_ownedThisMonth(active).copyWith(limitAmount: nextLimit));
       }
     }
     if (trimmed.isEmpty) return notifyListeners();
 
     await _save(
-      () => _budgets = [for (final b in _budgets) trimmed[b.id] ?? b],
-      (cloud) => trimmed.values.forEach(cloud.saveBudget),
+      () => _budgets = _withBudgets(trimmed),
+      (cloud) => trimmed.forEach(cloud.saveBudget),
     );
   }
 
