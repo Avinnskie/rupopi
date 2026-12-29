@@ -64,7 +64,7 @@ class _PillButtonState extends State<PillButton> {
     ) = widget;
     final (bg, fg, border) = switch (variant) {
       PillButtonVariant.darkSolid => (
-          SakuColors.ink,
+          SakuColors.inkFill,
           Colors.white,
           Colors.transparent,
         ),
@@ -80,11 +80,11 @@ class _PillButtonState extends State<PillButton> {
         ),
       PillButtonVariant.lime || PillButtonVariant.accentMint => (
           SakuColors.lime,
-          SakuColors.ink,
+          SakuColors.onRupi,
           SakuColors.limeDeep.withValues(alpha: 0.25),
         ),
       PillButtonVariant.danger => (
-          SakuColors.danger,
+          SakuColors.dangerFill,
           Colors.white,
           Colors.transparent,
         ),
