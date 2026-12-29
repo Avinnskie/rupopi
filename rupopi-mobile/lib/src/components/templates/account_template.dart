@@ -51,12 +51,14 @@ class AccountTemplate extends StatelessWidget {
     this.accountContents = const [],
     this.notificationValue,
     this.appLockValue,
+    this.appearanceValue,
     this.onOpenStreak,
     this.onOpenHistory,
     this.onOpenVouchers,
     this.onOpenNotifications,
     this.onOpenWidgets,
     this.onOpenAppLock,
+    this.onOpenAppearance,
     this.onOpenOnboarding,
     this.onPickPhotoFromGallery,
     this.onPickPhotoFromCamera,
@@ -104,6 +106,7 @@ class AccountTemplate extends StatelessWidget {
   final List<(String label, int count)> accountContents;
   final String? notificationValue;
   final String? appLockValue;
+  final String? appearanceValue;
 
   final VoidCallback? onOpenStreak;
   final VoidCallback? onOpenHistory;
@@ -111,6 +114,7 @@ class AccountTemplate extends StatelessWidget {
   final VoidCallback? onOpenNotifications;
   final VoidCallback? onOpenWidgets;
   final VoidCallback? onOpenAppLock;
+  final VoidCallback? onOpenAppearance;
   final VoidCallback? onOpenOnboarding;
   final Future<String?> Function()? onPickPhotoFromGallery;
   final Future<String?> Function()? onPickPhotoFromCamera;
@@ -306,7 +310,7 @@ class AccountTemplate extends StatelessWidget {
             child: const Text(
               'Pro',
               style: TextStyle(
-                color: SakuColors.ink,
+                color: SakuColors.onRupi,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
               ),
@@ -399,6 +403,13 @@ class AccountTemplate extends StatelessWidget {
         title: 'Kunci Aplikasi',
         value: appLockValue,
         onTap: onOpenAppLock,
+      ),
+    if (onOpenAppearance != null)
+      SettingsRow(
+        icon: Icons.contrast_rounded,
+        title: 'Tampilan',
+        value: appearanceValue,
+        onTap: onOpenAppearance,
       ),
     if (onOpenWidgets != null)
       SettingsRow(
