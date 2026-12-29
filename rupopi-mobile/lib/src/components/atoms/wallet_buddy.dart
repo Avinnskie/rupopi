@@ -41,6 +41,7 @@ class _BuddyPainter extends CustomPainter {
   const _BuddyPainter(this.color, this.awake);
 
   static const _asleep = Color(0xFFE3DDD6);
+  static const _lid = Color(0xFF776E7E);
 
   final Color color;
 
@@ -93,7 +94,7 @@ class _BuddyPainter extends CustomPainter {
         2.44,
         false,
         Paint()
-          ..color = SakuColors.inkMuted
+          ..color = _lid
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeWidth = radius * 0.34,
@@ -105,7 +106,7 @@ class _BuddyPainter extends CustomPainter {
       ..translate(center.dx, center.dy)
       ..scale(1, awake)
       ..drawCircle(Offset.zero, radius, Paint()..color = SakuColors.cream)
-      ..drawCircle(Offset.zero, radius * 0.68, Paint()..color = SakuColors.ink)
+      ..drawCircle(Offset.zero, radius * 0.68, Paint()..color = SakuColors.onRupi)
       ..drawCircle(
         Offset(radius * 0.22, -radius * 0.24),
         radius * 0.2,
