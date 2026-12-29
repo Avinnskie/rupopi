@@ -333,7 +333,7 @@ class ReceiptReviewView extends StatelessWidget {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: SakuColors.ink,
+                                        backgroundColor: SakuColors.inkFill,
                                         foregroundColor: Colors.white,
                                         elevation: 0,
                                         padding: const EdgeInsets.symmetric(
@@ -422,7 +422,7 @@ class ReceiptReviewView extends StatelessWidget {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: isSel
-                                        ? SakuColors.ink
+                                        ? SakuColors.inkFill
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(999),
                                   ),
@@ -982,7 +982,7 @@ class ReceiptReviewView extends StatelessWidget {
                                       ),
                                       decoration: BoxDecoration(
                                         color: isSel
-                                            ? SakuColors.ink
+                                            ? SakuColors.inkFill
                                             : SakuColors.surface,
                                         borderRadius: BorderRadius.circular(
                                           999,
@@ -1042,7 +1042,7 @@ class ReceiptReviewView extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   color: isSel
-                                      ? SakuColors.ink
+                                      ? SakuColors.inkFill
                                       : SakuColors.surface,
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
@@ -1118,7 +1118,7 @@ class ReceiptReviewView extends StatelessWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isSel
-                                        ? SakuColors.ink
+                                        ? SakuColors.inkFill
                                         : SakuColors.surface,
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
