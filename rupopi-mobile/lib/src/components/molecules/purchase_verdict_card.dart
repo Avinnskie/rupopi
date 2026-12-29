@@ -24,16 +24,16 @@ extension PurchaseVerdictLook on PurchaseVerdict {
     PurchaseVerdict.tunggu => SakuColors.softSurface,
   };
 
-  /// Latar tegas untuk gambar yang dibagikan.
+  /// Latar tegas untuk gambar yang dibagikan. Sama di mode terang dan gelap.
   Color get posterColor => switch (this) {
     PurchaseVerdict.boleh => const Color(0xFFAAE8FF),
-    PurchaseVerdict.pikirLagi => SakuColors.cardViolet,
+    PurchaseVerdict.pikirLagi => const Color(0xFF6B4CC4),
     PurchaseVerdict.cariMurah => const Color(0xFF17804C),
-    PurchaseVerdict.tunggu => SakuColors.ink,
+    PurchaseVerdict.tunggu => SakuColors.onRupi,
   };
 
   Color get posterInk =>
-      this == PurchaseVerdict.boleh ? SakuColors.ink : SakuColors.cream;
+      this == PurchaseVerdict.boleh ? SakuColors.onRupi : SakuColors.cream;
 }
 
 /// Putusan Rupi di dalam lembar Coba Dulu. Angkanya hanya untuk pengguna.
@@ -332,7 +332,7 @@ class _QuestionBubble extends StatelessWidget {
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          color: SakuColors.ink,
+          color: SakuColors.onRupi,
           fontSize: 16,
           height: 1.35,
           fontWeight: FontWeight.w500,
