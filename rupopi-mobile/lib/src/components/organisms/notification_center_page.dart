@@ -190,7 +190,7 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: SakuColors.ink,
+                      color: SakuColors.inkFill,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Text(
@@ -301,7 +301,7 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
               ),
               Switch.adaptive(
                 value: prefs.enabled,
-                activeThumbColor: SakuColors.ink,
+                activeThumbColor: SakuColors.onRupi,
                 activeTrackColor: SakuColors.lime,
                 onChanged: (v) =>
                     provider.updatePreferences(prefs.copyWith(enabled: v)),
@@ -472,7 +472,7 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: SakuColors.ink,
+                  color: SakuColors.inkFill,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: const Text(
@@ -751,7 +751,7 @@ class _PermissionActionBanner extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
               decoration: BoxDecoration(
-                color: SakuColors.ink,
+                color: SakuColors.inkFill,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -822,7 +822,7 @@ class _ReminderToggleRow extends StatelessWidget {
           const SizedBox(width: 4),
           Switch.adaptive(
             value: value,
-            activeThumbColor: SakuColors.ink,
+            activeThumbColor: SakuColors.onRupi,
             activeTrackColor: SakuColors.lime,
             onChanged: onChanged,
           ),
@@ -887,7 +887,7 @@ class _CustomReminderRow extends StatelessWidget {
           ),
           Switch.adaptive(
             value: reminder.isEnabled,
-            activeThumbColor: SakuColors.ink,
+            activeThumbColor: SakuColors.onRupi,
             activeTrackColor: SakuColors.lime,
             onChanged: onToggle,
           ),
