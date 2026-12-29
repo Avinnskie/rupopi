@@ -332,15 +332,19 @@ class _PlanningQuickAction extends StatelessWidget {
                 ),
               )
             else
-              Icon(icon, size: 15, color: SakuColors.ink),
+              Icon(
+                icon,
+                size: 15,
+                color: isPrimary ? SakuColors.onRupi : SakuColors.ink,
+              ),
             const SizedBox(width: 7),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: SakuColors.ink,
+                style: TextStyle(
+                  color: isPrimary ? SakuColors.onRupi : SakuColors.ink,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -419,7 +423,7 @@ class _PlannedPurchaseRow extends StatelessWidget {
               child: const Text(
                 'Scan',
                 style: TextStyle(
-                  color: SakuColors.ink,
+                  color: SakuColors.onRupi,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
