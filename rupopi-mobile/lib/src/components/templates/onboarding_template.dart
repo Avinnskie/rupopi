@@ -371,7 +371,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate> {
                                 height: 22,
                                 decoration: BoxDecoration(
                                   color: isSel
-                                      ? SakuColors.ink
+                                      ? SakuColors.inkFill
                                       : Colors.transparent,
                                   shape: BoxShape.circle,
                                   border: Border.all(
@@ -557,7 +557,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate> {
                 height: 52,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: SakuColors.ink,
+                  color: SakuColors.inkFill,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -646,7 +646,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate> {
                       border: Border.all(color: SakuColors.border),
                       boxShadow: [
                         BoxShadow(
-                          color: SakuColors.ink.withValues(alpha: 0.045),
+                          color: SakuColors.shadow.withValues(alpha: 0.045),
                           blurRadius: 18,
                           offset: const Offset(0, 6),
                         ),
@@ -1027,7 +1027,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate> {
                             ),
                             decoration: BoxDecoration(
                               color: isSel
-                                  ? SakuColors.ink
+                                  ? SakuColors.inkFill
                                   : SakuColors.softSurface,
                               borderRadius: BorderRadius.circular(999),
                             ),
@@ -1053,7 +1053,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate> {
                           ),
                           decoration: BoxDecoration(
                             color: isCustomDay
-                                ? SakuColors.ink
+                                ? SakuColors.inkFill
                                 : SakuColors.surface,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
@@ -1113,7 +1113,7 @@ class _OnboardingTemplateState extends State<OnboardingTemplate> {
                 height: 52,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: SakuColors.ink,
+                  color: SakuColors.inkFill,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: _busy
@@ -1232,7 +1232,7 @@ class _MiniGoalOrb extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: SakuColors.ink.withValues(alpha: 0.08),
+              color: SakuColors.shadow.withValues(alpha: 0.08),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -1281,7 +1281,7 @@ class _QuickAmountChip extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: SakuColors.ink,
+            color: selected ? SakuColors.onRupi : SakuColors.ink,
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
           ),
