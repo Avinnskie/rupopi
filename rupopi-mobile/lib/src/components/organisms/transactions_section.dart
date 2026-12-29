@@ -444,7 +444,7 @@ class _FilterChip extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? SakuColors.ink : SakuColors.inkMuted,
+              color: selected ? SakuColors.onRupi : SakuColors.inkMuted,
               fontSize: 12,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
             ),
