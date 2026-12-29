@@ -260,7 +260,7 @@ class _SwitchRow extends StatelessWidget {
             const SizedBox(width: 8),
             Switch.adaptive(
               value: value,
-              activeThumbColor: SakuColors.ink,
+              activeThumbColor: SakuColors.onRupi,
               activeTrackColor: SakuColors.lime,
               onChanged: onChanged,
             ),
