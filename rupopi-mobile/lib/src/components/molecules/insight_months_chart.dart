@@ -103,7 +103,9 @@ class _MonthColumn extends StatelessWidget {
               child: Text(
                 SakuFormatters.monthShortName(point.month.month),
                 style: TextStyle(
-                  color: selected ? SakuColors.ink : SakuColors.inkMuted,
+                  color: selected
+                      ? SakuColors.onRupi
+                      : SakuColors.inkMuted,
                   fontSize: 12.5,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 ),
