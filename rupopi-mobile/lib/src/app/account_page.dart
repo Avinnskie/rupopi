@@ -13,6 +13,7 @@ import 'package:sakuflow/src/lib/voucher_insight.dart';
 
 import '../components/atoms/index.dart';
 import '../components/organisms/app_lock_settings_page.dart';
+import '../components/organisms/appearance_page.dart';
 import '../components/organisms/home_widget_settings_page.dart';
 import '../components/organisms/notification_center_page.dart';
 import '../components/organisms/streak_detail_page.dart';
@@ -43,6 +44,7 @@ class AccountPage extends StatelessWidget {
     final finance = context.watch<FinanceProvider>();
     final notifications = context.watch<NotificationProvider>();
     final appLock = context.watch<AppLockProvider>();
+    final appearance = context.watch<AppearanceProvider?>();
     final streak = finance.loggingStreak;
 
     return AccountTemplate(
@@ -81,6 +83,7 @@ class AccountPage extends StatelessWidget {
       ],
       notificationValue: notifications.settingsValue,
       appLockValue: appLock.summary,
+      appearanceValue: appearance?.mode.label,
       onOpenStreak: () => StreakDetailPage.open(
         context,
         streak: streak,
@@ -104,6 +107,9 @@ class AccountPage extends StatelessWidget {
       ),
       onOpenWidgets: () => HomeWidgetSettingsPage.open(context),
       onOpenAppLock: () => _openAppLock(context, appLock),
+      onOpenAppearance: appearance == null
+          ? null
+          : () => AppearancePage.open(context),
       onOpenOnboarding: () => PreferencesPage.open(context),
       onPickPhotoFromGallery: () => _pickPhoto(context, ImageSource.gallery),
       onPickPhotoFromCamera: () => _pickPhoto(context, ImageSource.camera),
