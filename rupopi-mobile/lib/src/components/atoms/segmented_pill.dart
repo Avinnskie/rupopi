@@ -63,8 +63,9 @@ class SegmentedPill<T> extends StatelessWidget {
                           fontSize: isDense ? 11.5 : 12.5,
                           fontWeight:
                               isSelected ? FontWeight.w800 : FontWeight.w600,
-                          color:
-                              isSelected ? SakuColors.ink : SakuColors.inkMuted,
+                          color: isSelected
+                              ? SakuColors.onRupi
+                              : SakuColors.inkMuted,
                           letterSpacing: isDense ? -0.2 : 0,
                         ),
                       ),
@@ -83,7 +84,7 @@ class SegmentedPill<T> extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: SakuColors.danger,
+                            color: SakuColors.dangerFill,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
