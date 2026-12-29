@@ -42,7 +42,7 @@ class InsightProgressChart extends StatelessWidget {
   final InsightMetric metric;
   final double height;
 
-  static const previousColor = Color(0xFFC9C1CF);
+  static const Color previousColor = AdaptiveColor(0xFFC9C1CF, 0xFF655B70);
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +78,9 @@ class InsightProgressChart extends StatelessWidget {
               drawVerticalLine: false,
               horizontalInterval: step,
               getDrawingHorizontalLine: (value) => FlLine(
-                color: value == 0 ? const Color(0xFFDDD6DF) : SakuColors.border,
+                color: value == 0
+                    ? const AdaptiveColor(0xFFDDD6DF, 0xFF574E61)
+                    : SakuColors.border,
                 strokeWidth: 1,
               ),
             ),
@@ -213,7 +215,7 @@ class InsightProgressChart extends StatelessWidget {
           ),
       ],
       touchTooltipData: LineTouchTooltipData(
-        getTooltipColor: (_) => SakuColors.ink,
+        getTooltipColor: (_) => SakuColors.inkFill,
         tooltipRoundedRadius: 14,
         tooltipPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         maxContentWidth: 220,
