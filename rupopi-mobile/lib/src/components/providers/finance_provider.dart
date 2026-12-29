@@ -482,8 +482,6 @@ class FinanceProvider extends ChangeNotifier {
       final snapshot = await _repository.loadSnapshot(
         withStarters: withStarters,
       );
-      _wallets = [...snapshot.wallets]
-        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
       _transactions = [...snapshot.transactions]
         ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
       _savingsGoals = [...snapshot.savingsGoals];
@@ -492,6 +490,10 @@ class FinanceProvider extends ChangeNotifier {
         ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
       _entrustedFunds = [...snapshot.entrustedFunds]
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      _wallets = _withoutUnusedStarters(
+        [...snapshot.wallets]
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
+      );
       _plannedPurchases = [...snapshot.plannedPurchases]
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       await _loadPrivacyPrefs();
@@ -928,6 +930,15 @@ class FinanceProvider extends ChangeNotifier {
   // Multi-Wallets
   // =========================================================================
 
+  /// Dompet bawaan yang belum pernah disentuh tidak ikut tampil begitu ada
+  /// dompet pilihan sendiri.
+  List<WalletModel> _withoutUnusedStarters(List<WalletModel> wallets) =>
+      StarterWallets.hideUnused(
+        wallets,
+        transactions: _transactions,
+        entrustedFunds: _entrustedFunds,
+      );
+
   Future<WalletModel> addWallet({
     required String name,
     required WalletType type,
@@ -950,7 +961,7 @@ class FinanceProvider extends ChangeNotifier {
     );
 
     await _save(
-      () => _wallets = [..._wallets, wallet],
+      () => _wallets = _withoutUnusedStarters([..._wallets, wallet]),
       (cloud) => cloud.saveWallet(wallet),
     );
     return wallet;
@@ -993,7 +1004,7 @@ class FinanceProvider extends ChangeNotifier {
         w.copyWith(sortOrder: _wallets.length + i),
     ];
     await _save(
-      () => _wallets = [..._wallets, ...ordered],
+      () => _wallets = _withoutUnusedStarters([..._wallets, ...ordered]),
       (cloud) => ordered.forEach(cloud.saveWallet),
     );
   }
