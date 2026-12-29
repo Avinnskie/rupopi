@@ -167,7 +167,7 @@ class VoucherVerdict extends StatelessWidget {
               color: outcome.accent,
               shape: BoxShape.circle,
             ),
-            child: Icon(outcome.icon, size: 17, color: Colors.white),
+            child: Icon(outcome.icon, size: 17, color: SakuColors.surface),
           ),
           const SizedBox(width: 12),
           Expanded(
