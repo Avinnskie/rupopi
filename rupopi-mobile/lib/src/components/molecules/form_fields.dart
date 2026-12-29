@@ -521,7 +521,7 @@ class FormSwitchRow extends StatelessWidget {
             const SizedBox(width: 8),
             Switch.adaptive(
               value: value,
-              activeThumbColor: SakuColors.ink,
+              activeThumbColor: SakuColors.onRupi,
               activeTrackColor: SakuColors.rupi,
               onChanged: onChanged,
             ),
@@ -617,7 +617,7 @@ class ChoicePill extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? SakuColors.ink : SakuColors.surface,
+            color: selected ? SakuColors.inkFill : SakuColors.surface,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected ? SakuColors.ink : SakuColors.border,
@@ -999,10 +999,10 @@ class RadioMark extends StatelessWidget {
       width: 22,
       height: 22,
       decoration: BoxDecoration(
-        color: selected ? SakuColors.ink : Colors.transparent,
+        color: selected ? SakuColors.inkFill : Colors.transparent,
         shape: BoxShape.circle,
         border: Border.all(
-          color: selected ? SakuColors.ink : const Color(0xFFD9D3DC),
+          color: selected ? SakuColors.ink : const AdaptiveColor(0xFFD9D3DC, 0xFF574E61),
           width: 1.6,
         ),
       ),
