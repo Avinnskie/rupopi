@@ -207,7 +207,7 @@ class _KindChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
             color: selected
-                ? SakuColors.textOnLightPrimary
+                ? SakuColors.inkFill
                 : SakuColors.lightSoftSurface,
             borderRadius: BorderRadius.circular(999),
           ),
