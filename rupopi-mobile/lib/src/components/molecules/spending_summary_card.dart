@@ -42,13 +42,13 @@ class SpendingSummaryCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: const Color(0xFFFBF0D9),
+              color: SakuColors.pastelLemon,
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
               Icons.pie_chart_outline_rounded,
               size: 22,
-              color: Color(0xFF9A6500),
+              color: SakuColors.rupiDeep,
             ),
           ),
           const SizedBox(width: 12),
@@ -108,9 +108,9 @@ class SpendingSummaryCard extends StatelessWidget {
                         height: 30,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF7F5F2),
+                          color: SakuColors.softSurface,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
+                          border: Border.all(color: SakuColors.surface, width: 2),
                         ),
                         child: Text(
                           '+$overflowCount',
@@ -150,7 +150,7 @@ class _MiniCatDot extends StatelessWidget {
       decoration: BoxDecoration(
         color: category.color.withValues(alpha: 0.16),
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
+        border: Border.all(color: SakuColors.surface, width: 2),
       ),
       child: category.assetPath != null
           ? ClipOval(
