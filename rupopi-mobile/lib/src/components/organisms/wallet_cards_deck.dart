@@ -391,19 +391,16 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 provider.isTotalWalletBalanceHidden
-                                    ? 'Rp ******'
+                                    ? SakuFormatters.hiddenRupiah
                                     : totalLabel,
                                 textAlign: TextAlign.left,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: SakuColors.ink,
                                   fontSize: 31,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing:
-                                      provider.isTotalWalletBalanceHidden
-                                          ? 2.0
-                                          : -0.9,
+                                  letterSpacing: -0.9,
                                   height: 1.08,
-                                  fontFeatures: const [
+                                  fontFeatures: [
                                     FontFeature.tabularFigures(),
                                   ],
                                 ),
@@ -459,7 +456,7 @@ class _WalletCardsDeckState extends State<WalletCardsDeck> {
                                                 _reactionText == null
                                             ? (provider
                                                     .isTotalWalletBalanceHidden
-                                                ? 'Termasuk uang titipan Rp ******'
+                                                ? 'Termasuk uang titipan ${SakuFormatters.hiddenRupiah}'
                                                 : 'Titipan ${SakuFormatters.compactRupiah(provider.totalEntrustedHeld)} - Pribadi ${SakuFormatters.compactRupiah(provider.totalPersonalBalance)}')
                                             : bubbleMessage,
                                         maxLines: 1,
