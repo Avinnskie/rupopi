@@ -64,36 +64,36 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
   ) {
     if (wallet.isFrozen) {
       return (
-        const Color(0xFFCDE5FF),
-        const Color(0x99CBD5E1),
-        const Color(0xFFEAF2FA),
+        const AdaptiveColor(0xFFCDE5FF, 0xFF22384D),
+        const AdaptiveColor(0x99CBD5E1, 0x992A3440),
+        const AdaptiveColor(0xFFEAF2FA, 0xFF233140),
       );
     }
     return switch (wallet.theme) {
       WalletCardTheme.yellow => (
-        const Color(0xFFFFE3A0),
-        const Color(0x99FFEBC2),
-        const Color(0xFFFBF2E2),
+        const AdaptiveColor(0xFFFFE3A0, 0xFF57431A),
+        const AdaptiveColor(0x99FFEBC2, 0x99453615),
+        const AdaptiveColor(0xFFFBF2E2, 0xFF3B2F16),
       ),
       WalletCardTheme.mint => (
-        const Color(0xFFC4EDD9),
-        const Color(0x99DCF3E6),
-        const Color(0xFFDCF3E6),
+        const AdaptiveColor(0xFFC4EDD9, 0xFF1F4A38),
+        const AdaptiveColor(0x99DCF3E6, 0x991B3A2D),
+        const AdaptiveColor(0xFFDCF3E6, 0xFF1E3B2E),
       ),
       WalletCardTheme.blue => (
-        const Color(0xFFC7ECFF),
-        const Color(0x99DFF5FE),
-        const Color(0xFFDFF5FE),
+        const AdaptiveColor(0xFFC7ECFF, 0xFF1B4359),
+        const AdaptiveColor(0x99DFF5FE, 0x99193644),
+        const AdaptiveColor(0xFFDFF5FE, 0xFF1A3848),
       ),
       WalletCardTheme.violet => (
-        const Color(0xFFDDD1F5),
-        const Color(0x99E7DFF6),
-        const Color(0xFFE7DFF6),
+        const AdaptiveColor(0xFFDDD1F5, 0xFF3E3163),
+        const AdaptiveColor(0x99E7DFF6, 0x9932294D),
+        const AdaptiveColor(0xFFE7DFF6, 0xFF362C52),
       ),
       WalletCardTheme.coral => (
-        const Color(0xFFF9D5C2),
-        const Color(0x99F7E4D4),
-        const Color(0xFFF7E4D4),
+        const AdaptiveColor(0xFFF9D5C2, 0xFF5A3324),
+        const AdaptiveColor(0x99F7E4D4, 0x99452A1F),
+        const AdaptiveColor(0xFFF7E4D4, 0xFF46291D),
       ),
     };
   }
@@ -194,7 +194,7 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF29222E).withValues(
+                        color: SakuColors.shadow.withValues(
                           alpha: widget.isHighlighted ? 0.10 : 0.055,
                         ),
                         blurRadius: widget.isHighlighted ? 24 : 20,
@@ -224,7 +224,7 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
                               colors: [
                                 topGlow,
                                 topGlow.withValues(alpha: 0.35),
-                                const Color(0x00FFFFFF),
+                                SakuColors.clear,
                               ],
                               stops: const [0.0, 0.48, 1.0],
                             ),
@@ -241,7 +241,7 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
                               radius: 0.88,
                               colors: [
                                 bottomGlow,
-                                const Color(0x00FFFFFF),
+                                SakuColors.clear,
                               ],
                             ),
                           ),
@@ -479,7 +479,7 @@ class _DigitalWalletCardState extends State<DigitalWalletCard> {
                                           HapticFeedback.selectionClick();
                                           widget.onToggleActive(v);
                                         },
-                                        activeTrackColor: SakuColors.ink,
+                                        activeTrackColor: SakuColors.inkFill,
                                         activeThumbColor: SakuColors.lime,
                                       ),
                                     ),
@@ -547,7 +547,7 @@ class _CardCircleAction extends StatelessWidget {
           width: 34,
           height: 34,
           decoration: BoxDecoration(
-            color: isActiveTint ? SakuColors.ink : SakuColors.surface,
+            color: isActiveTint ? SakuColors.inkFill : SakuColors.surface,
             shape: BoxShape.circle,
             border: Border.all(
               color: isActiveTint ? SakuColors.ink : SakuColors.border,
