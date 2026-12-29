@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sakuflow/src/components/providers/index.dart';
 import 'package:sakuflow/src/data/index.dart';
+import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_firebase.dart';
@@ -177,6 +178,35 @@ void main() {
     expect(app.walletsById['starter-bank']!.balance, 1990000);
     expect(app.transactions, hasLength(2));
     expect(app.budgets.single.limitAmount, 400000);
+  });
+
+  test('budget akun dari bulan lalu tidak diganti budget tamu', () async {
+    await signedIn();
+    final now = DateTime.now();
+    final lastMonth = BudgetModel(
+      id: 'lama',
+      categoryId: 'food',
+      monthKey: SakuFormatters.monthKey(DateTime(now.year, now.month - 1)),
+      limitAmount: 400000,
+    );
+    await phone.firestore
+        .collection('users')
+        .doc(phone.auth.currentUser!.uid)
+        .collection('budgets')
+        .doc(lastMonth.id)
+        .set(lastMonth.toFirestore());
+    await phone.auth.signOut();
+
+    final before = await guest();
+    await before.upsertBudget(categoryId: 'food', limitAmount: 999000);
+    await before.upsertBudget(categoryId: 'health', limitAmount: 300000);
+
+    final app = await signedIn(isNew: false);
+    await app.moveGuestNotes();
+    expect(
+      {for (final b in app.currentMonthBudgets) b.categoryId: b.limitAmount},
+      {'food': 400000.0, 'health': 300000.0},
+    );
   });
 
   test('terputus di tengah jalan: bisa diulang tanpa dobel', () async {
