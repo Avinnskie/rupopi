@@ -57,7 +57,7 @@ class UserAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      color: subtle ? SakuColors.limeSoft : SakuColors.ink,
+      color: subtle ? SakuColors.limeSoft : SakuColors.inkFill,
       child: Text(
         _initial,
         style: TextStyle(
@@ -143,7 +143,7 @@ class UserAvatar extends StatelessWidget {
               width: badgeSize,
               height: badgeSize,
               decoration: BoxDecoration(
-                color: SakuColors.ink,
+                color: SakuColors.inkFill,
                 shape: BoxShape.circle,
                 border: Border.all(color: SakuColors.surface, width: 2),
               ),
