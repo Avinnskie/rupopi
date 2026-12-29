@@ -1,6 +1,47 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:google_fonts/google_fonts.dart';
+
+/// Satu warna dengan dua wajah: terang dan gelap.
+///
+/// Nilainya dipilih saat digambar, bukan saat dibuat. Karena itu warna ini
+/// tetap bisa dipakai di widget `const`, dan pemanggil [SakuColors] tidak perlu
+/// tahu tema apa yang sedang dipakai.
+class AdaptiveColor extends Color {
+  const AdaptiveColor(this.light, this.dark) : super(light);
+
+  /// Diatur oleh `AppearanceProvider`. Setelah berubah, seluruh layar harus
+  /// digambar ulang lewat `repaintEverything`.
+  static bool isDark = false;
+
+  final int light;
+  final int dark;
+
+  double _channel(int shift) =>
+      (((isDark ? dark : light) >> shift) & 0xFF) / 255.0;
+
+  @override
+  double get a => _channel(24);
+
+  @override
+  double get r => _channel(16);
+
+  @override
+  double get g => _channel(8);
+
+  @override
+  double get b => _channel(0);
+
+  // Dibandingkan menurut pasangannya, bukan yang sedang tampil. Dua warna yang
+  // sama-sama putih saat terang tetap berbeda saat gelap.
+  @override
+  bool operator ==(Object other) =>
+      other is AdaptiveColor && other.light == light && other.dark == dark;
+
+  @override
+  int get hashCode => Object.hash(light, dark);
+}
 
 class SakuColors {
   SakuColors._();
@@ -8,57 +49,80 @@ class SakuColors {
   // Palet Rupi: semua warna aplikasi diturunkan dari maskotnya.
   // Dompet kuning, telinga uang kertas biru, jahitan krem, pupil tinta plum.
   static const Color rupi = Color(0xFFFFC546);
-  static const Color rupiSoft = Color(0xFFFFF1CF);
-  static const Color rupiDeep = Color(0xFF9A6500);
+  static const Color rupiSoft = AdaptiveColor(0xFFFFF1CF, 0xFF3B2F16);
+  static const Color rupiDeep = AdaptiveColor(0xFF9A6500, 0xFFFFD27A);
   static const Color banknote = Color(0xFF41CAFA);
-  static const Color banknoteSoft = Color(0xFFDFF5FE);
-  static const Color banknoteDeep = Color(0xFF0F74A3);
+  static const Color banknoteSoft = AdaptiveColor(0xFFDFF5FE, 0xFF17323F);
+  static const Color banknoteDeep = AdaptiveColor(0xFF0F74A3, 0xFF7FD9FA);
   static const Color cream = Color(0xFFFBF2E2);
 
-  // Kanvas putih dengan netral hangat
-  static const Color canvas = Color(0xFFFFFFFF);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color softSurface = Color(0xFFF7F5F2);
-  static const Color subtleSurface = Color(0xFFFBFAF8);
-  static const Color border = Color(0xFFECE8E4);
+  // Kanvas putih dengan netral hangat. Gelapnya plum, senada dengan tinta Rupi.
+  static const Color canvas = AdaptiveColor(0xFFFFFFFF, 0xFF16121A);
+  static const Color surface = AdaptiveColor(0xFFFFFFFF, 0xFF1F1A24);
+  static const Color softSurface = AdaptiveColor(0xFFF7F5F2, 0xFF2A2430);
+  static const Color subtleSurface = AdaptiveColor(0xFFFBFAF8, 0xFF251F2A);
+  static const Color border = AdaptiveColor(0xFFECE8E4, 0xFF3A3342);
 
   // Aksen utama. Nama `lime*` dipertahankan supaya pemanggil lama tetap jalan;
   // nilainya kini kuning Rupi. Kembali ke lime cukup dari tiga baris ini.
   static const Color lime = rupi;
   static const Color limeSoft = rupiSoft;
   static const Color limeDeep = rupiDeep;
-  static const Color ink = Color(0xFF29222E);
-  static const Color inkSecondary = Color(0xFF574E5E);
-  static const Color inkMuted = Color(0xFF776E7E);
+
+  /// Tinta untuk teks, ikon, dan garis. Jadi terang di mode gelap, sehingga
+  /// tidak boleh dipakai sebagai isi tombol; pakai [inkFill].
+  static const Color ink = AdaptiveColor(0xFF29222E, 0xFFF6F1F8);
+  static const Color inkSecondary = AdaptiveColor(0xFF574E5E, 0xFFCDC4D3);
+  static const Color inkMuted = AdaptiveColor(0xFF776E7E, 0xFFA79DB0);
+
+  /// Isi tombol dan pil gelap. Teks di atasnya selalu putih atau kuning Rupi.
+  static const Color inkFill = AdaptiveColor(0xFF29222E, 0xFF443A4D);
+
+  /// Teks dan ikon di atas kuning Rupi, yang warnanya sama di kedua tema.
+  static const Color onRupi = Color(0xFF29222E);
+
+  // Bayangan selalu gelap, termasuk di mode gelap.
+  static const Color shadow = Color(0xFF29222E);
+  static const Color rupiShadow = Color(0xFF9A6500);
 
   // Tint lembut, sama dengan latar ikon karakter Rupopi
-  static const Color pastelMint = Color(0xFFDCF3E6);
-  static const Color pastelLavender = Color(0xFFE7DFF6);
-  static const Color pastelPeach = Color(0xFFF7E4D4);
+  static const Color pastelMint = AdaptiveColor(0xFFDCF3E6, 0xFF1B3529);
+  static const Color pastelLavender = AdaptiveColor(0xFFE7DFF6, 0xFF322A47);
+  static const Color pastelPeach = AdaptiveColor(0xFFF7E4D4, 0xFF43291E);
   static const Color pastelSky = banknoteSoft;
-  static const Color pastelLemon = Color(0xFFFBF0D9);
+  static const Color pastelLemon = AdaptiveColor(0xFFFBF0D9, 0xFF3A3018);
+
+  // Pendar kartu utama. [clear] adalah ujung gradasinya yang bening.
+  static const Color glowSky = AdaptiveColor(0xFFC7ECFF, 0xFF1B4359);
+  static const Color glowSkySoft = AdaptiveColor(0xFFE7F7FF, 0xFF1B2C38);
+  static const Color glowWarm = AdaptiveColor(0x99FFEBC2, 0x99453615);
+  static const Color glowPill = AdaptiveColor(0xECFBF2E2, 0xEC3B2F16);
+  static const Color clear = AdaptiveColor(0x00FFFFFF, 0x001F1A24);
 
   // Semantic Status Colors
-  static const Color positive = Color(0xFF15803D);
-  static const Color positiveBright = Color(0xFF1D9258);
+  static const Color positive = AdaptiveColor(0xFF15803D, 0xFF5FD093);
+  static const Color positiveBright = AdaptiveColor(0xFF1D9258, 0xFF46C285);
   static const Color successFlash = Color(0xFF14DC2C);
-  static const Color warning = Color(0xFFC05F00);
-  static const Color danger = Color(0xFFDC2626);
+  static const Color warning = AdaptiveColor(0xFFC05F00, 0xFFFFB25E);
+  static const Color danger = AdaptiveColor(0xFFDC2626, 0xFFFF837A);
+
+  /// Isi tombol dan lencana merah dengan teks putih di atasnya.
+  static const Color dangerFill = Color(0xFFDC2626);
 
   // Card / Accent Colors
   static const Color cardYellow = rupi;
   static const Color cardYellowDeep = rupiDeep;
   static const Color cardMint = Color(0xFF3DBE8B);
-  static const Color cardMintDeep = Color(0xFF1D9258);
+  static const Color cardMintDeep = positiveBright;
   static const Color cardBlue = banknote;
   static const Color cardBlueDeep = banknoteDeep;
-  static const Color cardViolet = Color(0xFF6B4CC4);
-  static const Color cardVioletDeep = Color(0xFF4E3597);
+  static const Color cardViolet = AdaptiveColor(0xFF6B4CC4, 0xFFA78BF0);
+  static const Color cardVioletDeep = AdaptiveColor(0xFF4E3597, 0xFFBCA6F5);
 
   // Compatibility aliases
-  static const Color pine = ink;
-  static const Color pineLight = ink;
-  static const Color pineDeep = ink;
+  static const Color pine = inkFill;
+  static const Color pineLight = inkFill;
+  static const Color pineDeep = inkFill;
   static const Color sage = pastelMint;
   static const Color sageSoft = limeSoft;
   static const Color gold = lime;
@@ -82,7 +146,45 @@ class SakuColors {
 class SakuTheme {
   SakuTheme._();
 
+  /// Ikon baris status dan tombol sistem yang terbaca di atas [SakuColors.canvas].
+  static SystemUiOverlayStyle get overlayStyle {
+    final icons = AdaptiveColor.isDark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: icons,
+      statusBarBrightness: AdaptiveColor.isDark
+          ? Brightness.dark
+          : Brightness.light,
+      systemNavigationBarColor: SakuColors.canvas,
+      systemNavigationBarIconBrightness: icons,
+    );
+  }
+
+  static const _light = ColorScheme.light(
+    primary: SakuColors.ink,
+    secondary: SakuColors.lime,
+    tertiary: SakuColors.cardBlueDeep,
+    surface: SakuColors.surface,
+    error: SakuColors.danger,
+    onPrimary: SakuColors.surface,
+    onSecondary: SakuColors.onRupi,
+    onSurface: SakuColors.ink,
+  );
+
+  static const _dark = ColorScheme.dark(
+    primary: SakuColors.ink,
+    secondary: SakuColors.lime,
+    tertiary: SakuColors.cardBlueDeep,
+    surface: SakuColors.surface,
+    error: SakuColors.danger,
+    onPrimary: SakuColors.surface,
+    onSecondary: SakuColors.onRupi,
+    onSurface: SakuColors.ink,
+  );
+
+  /// Tema untuk mode yang sedang dipakai, lihat [AdaptiveColor.isDark].
   static ThemeData buildTheme() {
+    final isDark = AdaptiveColor.isDark;
     // Jarak huruf bawaan Material terlalu renggang untuk Plus Jakarta Sans.
     TextStyle? tight(TextStyle? style) => style?.copyWith(letterSpacing: 0);
     final jakarta = GoogleFonts.plusJakartaSansTextTheme();
@@ -99,18 +201,9 @@ class SakuTheme {
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: isDark ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: SakuColors.canvas,
-      colorScheme: const ColorScheme.light(
-        primary: SakuColors.ink,
-        secondary: SakuColors.lime,
-        tertiary: SakuColors.cardBlueDeep,
-        surface: SakuColors.surface,
-        error: SakuColors.danger,
-        onPrimary: Colors.white,
-        onSecondary: SakuColors.ink,
-        onSurface: SakuColors.ink,
-      ),
+      colorScheme: isDark ? _dark : _light,
       textTheme: baseTextTheme.apply(
         bodyColor: SakuColors.ink,
         displayColor: SakuColors.ink,
@@ -144,7 +237,7 @@ class SakuTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: SakuColors.ink,
+          backgroundColor: SakuColors.inkFill,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -158,7 +251,7 @@ class SakuTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: SakuColors.ink,
+          backgroundColor: SakuColors.inkFill,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -199,18 +292,18 @@ class SakuTheme {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? SakuColors.ink
-              : SakuColors.surface,
+              ? SakuColors.onRupi
+              : const AdaptiveColor(0xFFFFFFFF, 0xFFCDC4D3),
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? SakuColors.rupi
-              : const Color(0xFFDDD6DF),
+              : const AdaptiveColor(0xFFDDD6DF, 0xFF4A4152),
         ),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: SakuColors.ink,
+        backgroundColor: SakuColors.inkFill,
         contentTextStyle: baseTextTheme.bodyMedium?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.w600,
