@@ -287,7 +287,7 @@ class _HabitComparison extends StatelessWidget {
           label: 'Biasanya, tanpa voucher',
           amount: habit.usualPaid,
           share: habit.usualPaid / highest,
-          color: const Color(0xFFC9C2CD),
+          color: const AdaptiveColor(0xFFC9C2CD, 0xFF655B70),
         ),
         const SizedBox(height: 14),
         Text(
