@@ -167,7 +167,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
           border: Border.all(color: SakuColors.border, width: 1),
           boxShadow: [
             BoxShadow(
-              color: SakuColors.ink.withValues(alpha: 0.05),
+              color: SakuColors.shadow.withValues(alpha: 0.05),
               blurRadius: 24,
               offset: const Offset(0, 8),
             ),
@@ -186,9 +186,9 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                       center: Alignment(0.95, -0.75),
                       radius: 1.15,
                       colors: [
-                        Color(0xFFC7ECFF),
-                        Color(0xFFE7F7FF),
-                        Color(0x00FFFFFF),
+                        SakuColors.glowSky,
+                        SakuColors.glowSkySoft,
+                        SakuColors.clear,
                       ],
                       stops: [0.0, 0.45, 1.0],
                     ),
@@ -202,8 +202,8 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                       center: Alignment(0.85, 1.05),
                       radius: 0.85,
                       colors: [
-                        Color(0x99FFEBC2),
-                        Color(0x00FFFFFF),
+                        SakuColors.glowWarm,
+                        SakuColors.clear,
                       ],
                     ),
                   ),
@@ -354,7 +354,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                 vertical: 5,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xECFBF2E2),
+                color: SakuColors.glowPill,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Row(
