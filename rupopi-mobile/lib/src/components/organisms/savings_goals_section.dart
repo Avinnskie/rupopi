@@ -66,7 +66,7 @@ class SavingsGoalsSection extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: SakuColors.ink,
+                  color: SakuColors.inkFill,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: const Row(
