@@ -453,7 +453,7 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: SakuColors.ink,
+                    backgroundColor: SakuColors.inkFill,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
