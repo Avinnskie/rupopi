@@ -69,7 +69,7 @@ class WalletDetailPage extends StatelessWidget {
             child: Text(
               provider.isWalletBalanceHidden(wallet.id) &&
                       current.isBalanceKnown
-                  ? 'Rp ******'
+                  ? SakuFormatters.hiddenRupiah
                   : current.balanceLabel,
               style: const TextStyle(
                 color: SakuColors.ink,
