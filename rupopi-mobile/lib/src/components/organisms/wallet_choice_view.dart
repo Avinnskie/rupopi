@@ -194,7 +194,7 @@ class _WalletTile extends StatelessWidget {
                         width: 26,
                         height: 26,
                         decoration: const BoxDecoration(
-                          color: SakuColors.ink,
+                          color: SakuColors.inkFill,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
