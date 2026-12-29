@@ -130,7 +130,7 @@ class _StreakDetailPageState extends State<StreakDetailPage> {
                       ),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? SakuColors.ink
+                            ? SakuColors.inkFill
                             : SakuColors.softSurface,
                         borderRadius: BorderRadius.circular(999),
                       ),
