@@ -204,7 +204,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), 'Dompet Baru');
     final save = find.widgetWithText(PillButton, 'Simpan Dompet');
-    final before = app.wallets.length;
     // Tanpa sinyal, menyimpan butuh beberapa detik.
     phone.goOffline();
     await tester.tap(save);
@@ -212,7 +211,7 @@ void main() {
     await tester.tap(save);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    expect(app.wallets, hasLength(before + 1));
+    expect(app.wallets.where((w) => w.name == 'Dompet Baru'), hasLength(1));
     expect(find.text('Halaman sebelumnya'), findsOneWidget);
   });
 }
