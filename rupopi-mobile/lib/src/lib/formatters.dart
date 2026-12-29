@@ -178,6 +178,10 @@ class SakuFormatters {
     return _monthsShort[(month - 1).clamp(0, 11)];
   }
 
+  /// Pengganti nominal yang sedang disembunyikan. Dipakai dengan gaya huruf
+  /// yang sama dengan nominalnya, jadi "Rp"-nya tidak bergeser.
+  static const hiddenRupiah = 'Rp ••••••';
+
   static String monthKey(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}';
   }
