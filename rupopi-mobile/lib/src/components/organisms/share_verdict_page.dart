@@ -127,7 +127,8 @@ class _ShareVerdictPageState extends State<ShareVerdictPage> {
               ),
               Switch.adaptive(
                 value: _showPrice,
-                activeTrackColor: SakuColors.ink,
+                activeTrackColor: SakuColors.inkFill,
+                activeThumbColor: SakuColors.lime,
                 onChanged: (value) => setState(() => _showPrice = value),
               ),
             ],
