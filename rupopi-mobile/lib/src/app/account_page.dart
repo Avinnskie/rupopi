@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/data/transaction_model.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
@@ -46,6 +47,7 @@ class AccountPage extends StatelessWidget {
     final appLock = context.watch<AppLockProvider>();
     final appearance = context.watch<AppearanceProvider?>();
     final streak = finance.loggingStreak;
+    final isWeb = AppPlatform.isWeb;
 
     return AccountTemplate(
       embeddedInShell: embeddedInShell,
@@ -101,18 +103,24 @@ class AccountPage extends StatelessWidget {
         context,
         filter: const InsightDateFilter.allTime(),
       ),
-      onOpenNotifications: () => NotificationCenterPage.open(
-        context,
-        initialTab: NotificationCenterTab.settings,
-      ),
-      onOpenWidgets: () => HomeWidgetSettingsPage.open(context),
+      onOpenNotifications: isWeb
+          ? null
+          : () => NotificationCenterPage.open(
+              context,
+              initialTab: NotificationCenterTab.settings,
+            ),
+      onOpenWidgets: isWeb ? null : () => HomeWidgetSettingsPage.open(context),
       onOpenAppLock: () => _openAppLock(context, appLock),
       onOpenAppearance: appearance == null
           ? null
           : () => AppearancePage.open(context),
       onOpenOnboarding: () => PreferencesPage.open(context),
-      onPickPhotoFromGallery: () => _pickPhoto(context, ImageSource.gallery),
-      onPickPhotoFromCamera: () => _pickPhoto(context, ImageSource.camera),
+      onPickPhotoFromGallery: isWeb
+          ? null
+          : () => _pickPhoto(context, ImageSource.gallery),
+      onPickPhotoFromCamera: isWeb
+          ? null
+          : () => _pickPhoto(context, ImageSource.camera),
       onSyncNow: () async {
         await finance.syncNow();
         if (context.mounted && finance.lastError != null) {
@@ -207,20 +215,22 @@ class AccountPage extends StatelessWidget {
         }
         return sent;
       },
-      onLinkGoogle: () async {
-        final linked = await auth.linkGoogleAccount();
-        if (!context.mounted) return;
-        if (linked) {
-          SakuToast.show(
-            context,
-            title: 'Google sudah terhubung',
-            subtitle: 'Kamu bisa masuk pakai akun Google',
-            icon: Icons.check_circle_outline_rounded,
-          );
-        } else {
-          _showFailure(context, auth);
-        }
-      },
+      onLinkGoogle: isWeb
+          ? null
+          : () async {
+              final linked = await auth.linkGoogleAccount();
+              if (!context.mounted) return;
+              if (linked) {
+                SakuToast.show(
+                  context,
+                  title: 'Google sudah terhubung',
+                  subtitle: 'Kamu bisa masuk pakai akun Google',
+                  icon: Icons.check_circle_outline_rounded,
+                );
+              } else {
+                _showFailure(context, auth);
+              }
+            },
       onSignOut: () async {
         await signOutAndClear(context);
         if (context.mounted) {
