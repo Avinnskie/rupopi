@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
@@ -43,9 +44,11 @@ internal object RupopiWidgetSupport {
         receiverClass: Class<*>,
         action: String,
         requestCode: Int,
+        payload: Bundle? = null,
     ): PendingIntent {
         val intent = Intent(context, receiverClass).apply {
             this.action = action
+            if (payload != null) putExtras(payload)
         }
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -73,6 +76,9 @@ internal object RupopiWidgetSupport {
                 }
                 RupopiGoalsBillsWidgetProvider::class.java -> {
                     RupopiGoalsBillsWidgetProvider().onUpdate(context, manager, ids, widgetData)
+                }
+                RupopiQuickLogWidgetProvider::class.java -> {
+                    RupopiQuickLogWidgetProvider().onUpdate(context, manager, ids, widgetData)
                 }
             }
         }
