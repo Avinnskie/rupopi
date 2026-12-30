@@ -133,6 +133,8 @@ class HomeWidgetSnapshot {
       'RupopiQuickSummaryWidgetProvider';
   static const String goalsBillsWidgetAndroidName =
       'RupopiGoalsBillsWidgetProvider';
+  static const String quickLogWidgetAndroidName =
+      'RupopiQuickLogWidgetProvider';
 
   final String userName;
   final bool hideBalance;
