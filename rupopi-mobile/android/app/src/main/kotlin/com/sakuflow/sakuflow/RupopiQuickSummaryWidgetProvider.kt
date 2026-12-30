@@ -22,6 +22,7 @@ class RupopiQuickSummaryWidgetProvider : HomeWidgetProvider() {
                     context,
                     RupopiQuickSummaryWidgetProvider::class.java,
                     RupopiGoalsBillsWidgetProvider::class.java,
+                    RupopiQuickLogWidgetProvider::class.java,
                 )
                 return
             }
@@ -33,6 +34,7 @@ class RupopiQuickSummaryWidgetProvider : HomeWidgetProvider() {
                     context,
                     RupopiQuickSummaryWidgetProvider::class.java,
                     RupopiGoalsBillsWidgetProvider::class.java,
+                    RupopiQuickLogWidgetProvider::class.java,
                 )
                 return
             }
