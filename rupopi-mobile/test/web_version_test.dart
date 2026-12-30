@@ -25,6 +25,13 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
+  /// Halaman mencatat punya animasi yang tidak pernah berhenti.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+  }
+
   test('memakai proyek Firebase yang sama dengan aplikasi HP', () {
     const web = DefaultFirebaseOptions.web;
     expect(web.projectId, DefaultFirebaseOptions.android.projectId);
@@ -32,13 +39,16 @@ void main() {
     expect(web.authDomain, isNotEmpty);
   });
 
-  testWidgets('masuk hanya dengan email, tanpa mode tamu', (tester) async {
+  testWidgets('masuk dengan email atau Google, tanpa mode tamu', (
+    tester,
+  ) async {
     usePhone(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: AuthTemplate(
           isLoading: false,
           isFirebaseReady: true,
+          onGoogleSignIn: () async {},
           onEmailSignIn: (_, _) async {},
           onEmailSignUp: (_, _, _, _) async {},
           onSendPasswordReset: (_) async => true,
@@ -54,8 +64,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Masuk ke Rupopi'), findsOneWidget);
-    expect(find.text('Lanjutkan dengan Google'), findsNothing);
-    expect(find.text('atau dengan email'), findsNothing);
+    expect(find.text('Lanjutkan dengan Google'), findsOneWidget);
+    expect(find.text('Lanjutkan dengan Apple'), findsNothing);
     expect(find.text('Mode Tamu'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -73,10 +83,11 @@ void main() {
     );
     expect(dock('Scan AI'), findsNothing);
     await tester.tap(dock('Catat'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byType(TransactionCalculatorPage), findsOneWidget);
     await tester.tap(find.byTooltip('Kembali'));
-    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(find.byType(TransactionCalculatorPage), findsNothing);
 
     await tester.tap(dock('Profil'));
     await tester.pumpAndSettle();
@@ -109,7 +120,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Sepatu lari'), findsOneWidget);
     expect(find.textContaining('250.000'), findsWidgets);
     expect(tester.takeException(), isNull);
