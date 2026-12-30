@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/finance_planner_engine.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
@@ -225,13 +226,15 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
                       'untuk ${summary.daysUntilAllowance} hari',
             onChanged: () => setState(() {}),
           ),
-          const SizedBox(height: 14),
-          Center(
-            child: _ScreenshotButton(
-              busy: _readingScreenshot,
-              onTap: _fillFromScreenshot,
+          if (!AppPlatform.isWeb) ...[
+            const SizedBox(height: 14),
+            Center(
+              child: _ScreenshotButton(
+                busy: _readingScreenshot,
+                onTap: _fillFromScreenshot,
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 26),
           // Tanpa dompet, putusannya baru bisa keluar setelah sisa uangnya
           // diisi, jadi isiannya harus lebih dulu terlihat.
@@ -438,16 +441,18 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
                     Navigator.of(context).pop();
                     widget.onContinueToScan();
                   },
-                  icon: const Icon(
-                    Icons.document_scanner_outlined,
+                  icon: Icon(
+                    AppPlatform.isWeb
+                        ? Icons.add_rounded
+                        : Icons.document_scanner_outlined,
                     size: 16,
                     color: SakuColors.lime,
                   ),
-                  label: const Text(
-                    'Scan Struk',
+                  label: Text(
+                    AppPlatform.isWeb ? 'Catat Belanja' : 'Scan Struk',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                     ),
