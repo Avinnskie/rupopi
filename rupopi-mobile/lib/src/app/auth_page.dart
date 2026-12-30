@@ -19,16 +19,12 @@ class AuthPage extends StatelessWidget {
       isFirebaseReady: auth.isFirebaseReady,
       errorMessage: auth.errorMessage,
       infoMessage: auth.infoMessage,
-      // Jendela masuk Google belum dicoba di aplikasi web iPhone, jadi di web
-      // cukup dengan email dulu.
-      onGoogleSignIn: AppPlatform.isWeb
-          ? null
-          : () async {
-              final ok = await auth.signInWithGoogle();
-              if (ok) {
-                await finance.initialize();
-              }
-            },
+      onGoogleSignIn: () async {
+        final ok = await auth.signInWithGoogle();
+        if (ok) {
+          await finance.initialize();
+        }
+      },
       onAppleSignIn: AppPlatform.isWeb
           ? null
           : () async {
