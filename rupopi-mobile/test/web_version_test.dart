@@ -67,7 +67,36 @@ void main() {
     expect(find.text('Lanjutkan dengan Google'), findsOneWidget);
     expect(find.text('Lanjutkan dengan Apple'), findsNothing);
     expect(find.text('Mode Tamu'), findsNothing);
+    expect(find.byTooltip('Ganti ke mode gelap'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tema bisa diganti sebelum masuk', (tester) async {
+    usePhone(tester);
+    var toggles = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AuthTemplate(
+          isLoading: false,
+          isFirebaseReady: true,
+          onEmailSignIn: (_, _) async {},
+          onEmailSignUp: (_, _, _, _) async {},
+          onSendPasswordReset: (_) async => true,
+          onToggleAppearance: () => toggles++,
+          onClearMessages: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.tap(find.byTooltip('Ganti ke mode gelap'));
+    expect(toggles, 1);
+
+    await tester.tap(find.text('Sudah punya akun? Masuk'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Ganti ke mode gelap'));
+    expect(toggles, 2);
+    expect(tester.takeException(), isNull);
+    await settle(tester);
   });
 
   testWidgets('tombol tengah mencatat, dan Profil tanpa fitur HP', (
