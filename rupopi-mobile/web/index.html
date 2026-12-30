@@ -143,6 +143,12 @@
       });
       document.getElementById('lewati').addEventListener('click', start);
 
+      // Login Google hanya bisa diandalkan di alamat yang satunya.
+      if (location.hostname === 'sakuflow-42219.web.app') {
+        location.replace('https://sakuflow-42219.firebaseapp.com' + location.pathname);
+        return;
+      }
+
       // iPad menyamar sebagai Mac, bedanya hanya layar sentuhnya.
       var isIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
