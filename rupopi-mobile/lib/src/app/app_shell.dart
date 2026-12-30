@@ -50,6 +50,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   AppLockProvider? _lockRef;
   StreamSubscription<HomeWidgetAction>? _widgetClickSub;
 
+  /// Selama aplikasinya tertutup, mungkin ada yang dicatat dari widget.
+  bool _hasQuickLogsToCheck = true;
+
   @override
   void initState() {
     super.initState();
@@ -129,10 +132,35 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _sharedRef?.setMe(name: auth.displayName, photoUrl: auth.remotePhotoUrl);
   }
 
+  Future<void> _takeQuickLogs() async {
+    final finance = _financeRef;
+    if (!_hasQuickLogsToCheck ||
+        finance == null ||
+        finance.isLoading ||
+        finance.loadFailed) {
+      return;
+    }
+    _hasQuickLogsToCheck = false;
+    final taken = await HomeWidgetSyncService.instance.takeQuickLogs(
+      finance,
+      userName: _authRef?.displayName ?? 'Kamu',
+    );
+    if (taken == 0 || !mounted) return;
+    _runWhenUnlocked(() {
+      if (!mounted) return;
+      SakuToast.show(
+        context,
+        title: '$taken catatan dari widget sudah masuk',
+        subtitle: 'Cek di Riwayat kalau ada yang perlu dihapus',
+      );
+    });
+  }
+
   void _handleFinanceChanged() {
     final finance = _financeRef;
     final notifications = _notificationRef;
     if (finance == null || finance.isLoading) return;
+    unawaited(_takeQuickLogs());
     final notice = finance.takeNotice();
     if (notice != null && mounted) {
       SakuToast.warning(context, title: 'Ada yang belum tersimpan', subtitle: notice);
@@ -258,6 +286,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       unawaited(
         _notificationRef?.refreshPermissions(rescheduleIfChanged: true),
       );
+      _hasQuickLogsToCheck = true;
+      unawaited(_takeQuickLogs());
     }
   }
 
