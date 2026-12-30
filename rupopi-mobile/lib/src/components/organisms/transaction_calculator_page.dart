@@ -6,6 +6,7 @@ import 'package:sakuflow/src/lib/formatters.dart';
 
 import '../../data/category_catalog.dart';
 import '../../data/cloud_sender.dart';
+import '../../data/planned_purchase_model.dart';
 import '../../data/transaction_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
@@ -24,23 +25,29 @@ class TransactionCalculatorPage extends StatefulWidget {
     this.initialType = TransactionType.expense,
     this.initialWalletId,
     this.initialDestinationWalletId,
+    this.draft,
   });
 
   final TransactionType initialType;
   final String? initialWalletId;
   final String? initialDestinationWalletId;
 
+  /// Barang dari Coba Dulu atau rencana belanja yang jadi dibeli.
+  final ScannerPrefillDraft? draft;
+
   static Future<void> open(
     BuildContext context, {
     TransactionType initialType = TransactionType.expense,
     String? initialWalletId,
     String? initialDestinationWalletId,
+    ScannerPrefillDraft? draft,
   }) => SakuPage.open<void>(
     context,
     (_) => TransactionCalculatorPage(
       initialType: initialType,
       initialWalletId: initialWalletId,
       initialDestinationWalletId: initialDestinationWalletId,
+      draft: draft,
     ),
   );
 
@@ -73,6 +80,12 @@ class _TransactionCalculatorPageState extends State<TransactionCalculatorPage> {
     super.initState();
     _type = widget.initialType;
     _categoryId = _type == TransactionType.income ? 'salary' : 'food';
+    final draft = widget.draft;
+    if (draft == null) return;
+    _titleCtrl.text = draft.title;
+    _categoryId = draft.categoryId;
+    final price = (draft.expectedPrice ?? 0).round();
+    if (price > 0) _expression = '$price';
   }
 
   @override
@@ -244,6 +257,18 @@ class _TransactionCalculatorPageState extends State<TransactionCalculatorPage> {
         amount: amount,
         discountAmount: discountAmt,
       );
+      final plannedId = widget.draft?.plannedPurchaseId;
+      if (plannedId != null && _type == TransactionType.expense) {
+        try {
+          await provider.markPlannedPurchaseStatus(
+            plannedId,
+            PlannedPurchaseStatus.bought,
+          );
+        } on SaveFailure {
+          // Belanjanya sudah tercatat. Kalau dianggap gagal, ia bisa tercatat
+          // dua kali.
+        }
+      }
 
       if (!mounted) return;
       Navigator.of(context).pop();
