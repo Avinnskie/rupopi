@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
+import 'app_platform.dart';
 
 class FirebaseBootstrap {
   FirebaseBootstrap._();
@@ -40,9 +41,14 @@ class FirebaseBootstrap {
   static Future<void> tryInitialize() async {
     if (_initialized || !DefaultFirebaseOptions.isConfigured) return;
     try {
-      await Firebase.initializeApp(
+      final starting = Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
+      // Di web, Firebase diunduh dulu. Tanpa sinyal, unduhannya bisa menggantung
+      // tanpa pernah gagal.
+      await (AppPlatform.isWeb
+          ? starting.timeout(const Duration(seconds: 20))
+          : starting);
       _initialized = true;
 
       // Enable offline persistence for resilient mobile personal finance usage
