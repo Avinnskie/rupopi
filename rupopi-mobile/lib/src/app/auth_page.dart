@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_platform.dart';
+import 'package:sakuflow/src/lib/app_theme.dart';
 
 import '../components/atoms/index.dart';
 import '../components/providers/index.dart';
@@ -13,6 +14,7 @@ class AuthPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final finance = context.read<FinanceProvider>();
+    final appearance = context.watch<AppearanceProvider?>();
 
     return AuthTemplate(
       isLoading: auth.isLoading,
@@ -72,6 +74,11 @@ class AuthPage extends StatelessWidget {
               auth.continueAsGuest();
               finance.initialize();
             },
+      onToggleAppearance: appearance == null
+          ? null
+          : () => appearance.select(
+              AdaptiveColor.isDark ? AppearanceMode.light : AppearanceMode.dark,
+            ),
       onClearMessages: auth.clearMessages,
     );
   }
