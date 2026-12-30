@@ -8,6 +8,7 @@ export 'entrusted_fund_model.dart';
 export 'finance_repository.dart';
 export 'guest_notes.dart';
 export 'planned_purchase_model.dart';
+export 'quick_log.dart';
 export 'receipt_scan_result.dart';
 export 'savings_goal_model.dart';
 export 'shared_wallet_model.dart';
