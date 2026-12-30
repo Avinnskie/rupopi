@@ -4,13 +4,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/device_data_guard.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:sakuflow/src/lib/reload_page.dart';
 import 'package:sakuflow/src/lib/rive_runtime_service.dart';
 
 import 'src/app/app_entry_gate.dart';
 import 'src/app/app_lock_gate.dart';
+import 'src/app/connection_needed_app.dart';
 import 'src/components/providers/index.dart';
 
 Future<void> main() async {
@@ -25,6 +28,11 @@ Future<void> main() async {
     FirebaseBootstrap.tryInitialize(),
     RiveRuntimeService.warmUp().then((_) {}),
   ]);
+
+  if (AppPlatform.isWeb && !FirebaseBootstrap.isInitialized) {
+    runApp(const ConnectionNeededApp(onRetry: reloadPage));
+    return;
+  }
 
   try {
     await DeviceDataGuard.signOutAfterReinstall(
