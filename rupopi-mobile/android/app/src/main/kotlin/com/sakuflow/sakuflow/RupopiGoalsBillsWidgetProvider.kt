@@ -38,6 +38,7 @@ class RupopiGoalsBillsWidgetProvider : HomeWidgetProvider() {
                     context,
                     RupopiQuickSummaryWidgetProvider::class.java,
                     RupopiGoalsBillsWidgetProvider::class.java,
+                    RupopiQuickLogWidgetProvider::class.java,
                 )
                 return
             }
