@@ -1,46 +1,162 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- Diisi oleh `flutter build web`, lewat pilihan `--base-href`. -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <!-- Untuk halaman pembuka di bawah. Flutter menggantinya saat mulai. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rupopi</title>
+  <meta name="description" content="Catat pengeluaran, atur budget, dan pantau tabungan bareng Rupi.">
+  <!-- Khusus peserta uji coba, jadi tidak perlu muncul di hasil pencarian. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16121A" media="(prefers-color-scheme: dark)">
 
-  <!-- iOS meta tags & icons -->
+  <!-- Saat dibuka dari Layar Utama iPhone -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="sakuflow">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Rupopi">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>sakuflow</title>
+  <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    :root {
+      --latar: #FFFFFF; --kartu: #F7F5F2; --tinta: #29222E; --redup: #6B6272;
+      --garis: #ECE8E4; --isi: #29222E;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --latar: #16121A; --kartu: #1F1A24; --tinta: #F6F1F8; --redup: #B5ABBE;
+        --garis: #3A3342; --isi: #443A4D;
+      }
+    }
+    html, body { margin: 0; min-height: 100%; background: var(--latar); }
+    #pembuka {
+      position: fixed; inset: 0; z-index: 1; overflow-y: auto;
+      display: flex; background: var(--latar); color: var(--tinta);
+      font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+    #pembuka[hidden], #pembuka [hidden] { display: none; }
+    #pembuka > div {
+      box-sizing: border-box; width: 100%; max-width: 430px; margin: auto;
+      padding: 32px 24px max(24px, env(safe-area-inset-bottom)); text-align: center;
+    }
+    #pembuka img { width: 84px; height: 84px; border-radius: 22px; }
+    #memuat p { margin: 14px 0 0; color: var(--redup); font-size: 14px; }
+    #pasang h1 {
+      margin: 18px 0 6px; font-size: 25px; line-height: 1.2; letter-spacing: -.02em;
+    }
+    #pasang p { margin: 0; color: var(--redup); font-size: 15px; }
+    #pasang h1, #pasang p, #pasang small { text-wrap: balance; }
+    #pasang ol {
+      margin: 24px 0 16px; padding: 4px 18px; list-style: none; counter-reset: langkah;
+      text-align: left; background: var(--kartu); border: 1px solid var(--garis);
+      border-radius: 22px;
+    }
+    #pasang li {
+      display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; padding: 14px 0;
+      counter-increment: langkah;
+    }
+    #pasang li + li { border-top: 1px solid var(--garis); }
+    #pasang li::before {
+      content: counter(langkah); width: 28px; height: 28px; border-radius: 50%;
+      background: #FFC546; color: #29222E; font-weight: 700; font-size: 14px;
+      line-height: 28px; text-align: center;
+    }
+    #pasang li small { display: block; color: var(--redup); font-size: 14px; }
+    #pasang svg { width: 17px; height: 17px; vertical-align: -3px; }
+    #pasang button {
+      margin-top: 18px; min-height: 48px; padding: 0 22px; border: 0;
+      border-radius: 999px; background: transparent; color: var(--tinta);
+      font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    #pasang button:focus-visible { outline: 3px solid #FFC546; }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="pembuka">
+    <div id="memuat" role="status">
+      <img src="icons/Icon-192.png" alt="">
+      <p>Menyiapkan Rupopi...</p>
+    </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+    <div id="pasang" hidden>
+      <img src="icons/Icon-192.png" alt="">
+      <h1>Pasang Rupopi dulu, yuk</h1>
+      <p>Tidak lewat App Store, cukup tiga langkah dari Safari.</p>
+      <ol>
+        <li>
+          <div>
+            Ketuk <b>Bagikan</b>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>
+            <small>Tidak terlihat? Ketuk tombol titik tiga dulu.</small>
+          </div>
+        </li>
+        <li>
+          <div>
+            Pilih <b>Tambah ke Layar Utama</b>
+            <small>Atau <span lang="en">Add to Home Screen</span>.</small>
+          </div>
+        </li>
+        <li>
+          <div>
+            Buka Rupopi dari ikonnya, lalu masuk
+            <small>Akun yang masuk di Safari tidak ikut pindah.</small>
+          </div>
+        </li>
+      </ol>
+      <p>Datang dari Threads, Instagram, atau WhatsApp? Buka halaman ini di Safari dulu.</p>
+      <button type="button" id="lewati">Buka di browser saja</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var opener = document.getElementById('pembuka');
+      var loading = document.getElementById('memuat');
+      var guide = document.getElementById('pasang');
+
+      function start() {
+        guide.hidden = true;
+        loading.hidden = false;
+        var script = document.createElement('script');
+        script.src = 'flutter_bootstrap.js';
+        script.async = true;
+        script.onerror = function () {
+          loading.querySelector('p').textContent =
+            'Rupopi belum bisa dibuka. Cek internetmu, lalu muat ulang.';
+        };
+        document.body.appendChild(script);
+      }
+
+      window.addEventListener('flutter-first-frame', function () {
+        opener.hidden = true;
+      });
+      document.getElementById('lewati').addEventListener('click', start);
+
+      // iPad menyamar sebagai Mac, bedanya hanya layar sentuhnya.
+      var isIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var isInstalled = navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches;
+
+      // Belum dipasang, jadi belum perlu mengunduh aplikasinya.
+      if (isIphone && !isInstalled) {
+        loading.hidden = true;
+        guide.hidden = false;
+      } else {
+        start();
+      }
+    })();
+  </script>
 </body>
 </html>
