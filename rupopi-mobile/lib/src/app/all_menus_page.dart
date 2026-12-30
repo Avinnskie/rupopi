@@ -24,13 +24,15 @@ class AllMenusPage extends StatelessWidget {
   final VoidCallback onIsiSaldo;
   final VoidCallback onCatat;
   final VoidCallback onTransfer;
-  final VoidCallback onPindaiStruk;
+
+  /// Kosong kalau fiturnya tidak ada, misalnya di versi web.
+  final VoidCallback? onPindaiStruk;
   final VoidCallback? onCatatSuara;
   final ValueChanged<PlanningTab> onOpenPlanningTab;
   final VoidCallback onCobaDulu;
   final VoidCallback onSusunUlang;
   final VoidCallback onTargetBaru;
-  final VoidCallback onPengingat;
+  final VoidCallback? onPengingat;
   final VoidCallback onDompet;
   final VoidCallback onRiwayat;
   final VoidCallback onInsight;
@@ -41,13 +43,13 @@ class AllMenusPage extends StatelessWidget {
     required VoidCallback onIsiSaldo,
     required VoidCallback onCatat,
     required VoidCallback onTransfer,
-    required VoidCallback onPindaiStruk,
+    required VoidCallback? onPindaiStruk,
     VoidCallback? onCatatSuara,
     required ValueChanged<PlanningTab> onOpenPlanningTab,
     required VoidCallback onCobaDulu,
     required VoidCallback onSusunUlang,
     required VoidCallback onTargetBaru,
-    required VoidCallback onPengingat,
+    required VoidCallback? onPengingat,
     required VoidCallback onDompet,
     required VoidCallback onRiwayat,
     required VoidCallback onInsight,
