@@ -23,7 +23,7 @@ class DefaultFirebaseOptions {
   }
 
   static FirebaseOptions? get currentPlatformOrNull {
-    if (kIsWeb) return null;
+    if (kIsWeb) return web;
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
@@ -60,5 +60,14 @@ class DefaultFirebaseOptions {
     storageBucket: '$projectId.firebasestorage.app',
     iosClientId: iosGoogleClientId,
     iosBundleId: 'com.sakuflow.sakuflow',
+  );
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyCoO2mcMyQiUiSu22hLNLmAJ1ebINWYJKI',
+    appId: '1:73257602309:web:cb6ebd6a38fcf58fffbb6c',
+    messagingSenderId: '73257602309',
+    projectId: projectId,
+    authDomain: '$projectId.firebaseapp.com',
+    storageBucket: '$projectId.firebasestorage.app',
   );
 }
