@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/auth_validators.dart';
 
@@ -25,13 +26,13 @@ class AuthTemplate extends StatefulWidget {
     this.errorMessage,
     this.infoMessage,
     this.initialShowForm = false,
-    required this.onGoogleSignIn,
+    this.onGoogleSignIn,
     this.onAppleSignIn,
     this.showAppleSignIn,
     required this.onEmailSignIn,
     required this.onEmailSignUp,
     required this.onSendPasswordReset,
-    required this.onContinueAsGuest,
+    this.onContinueAsGuest,
     required this.onClearMessages,
   });
 
@@ -40,7 +41,9 @@ class AuthTemplate extends StatefulWidget {
   final String? errorMessage;
   final String? infoMessage;
   final bool initialShowForm;
-  final Future<void> Function() onGoogleSignIn;
+
+  /// Tombolnya hanya tampil kalau diisi, sama seperti [onContinueAsGuest].
+  final Future<void> Function()? onGoogleSignIn;
   final Future<void> Function()? onAppleSignIn;
   final bool? showAppleSignIn;
   final Future<void> Function(String email, String password) onEmailSignIn;
@@ -51,7 +54,7 @@ class AuthTemplate extends StatefulWidget {
     String confirmPassword,
   ) onEmailSignUp;
   final Future<bool> Function(String email) onSendPasswordReset;
-  final VoidCallback onContinueAsGuest;
+  final VoidCallback? onContinueAsGuest;
   final VoidCallback onClearMessages;
 
   @override
@@ -319,10 +322,10 @@ class _AuthTemplateState extends State<AuthTemplate>
                       opacity: textEase,
                       child: Transform.translate(
                         offset: Offset(0, (1.0 - textEase) * 18),
-                        child: const Column(
+                        child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
+                            const Text(
                               'Uangmu.\nKendalimu.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -333,11 +336,13 @@ class _AuthTemplateState extends State<AuthTemplate>
                                 height: 1.08,
                               ),
                             ),
-                            SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             Text(
-                              'Catat pengeluaran secepat foto & suara, pisahkan titipan, dan wujudkan tabunganmu bareng Rupi.',
+                              AppPlatform.isWeb
+                                  ? 'Catat pengeluaran, pisahkan titipan, dan wujudkan tabunganmu bareng Rupi.'
+                                  : 'Catat pengeluaran secepat foto & suara, pisahkan titipan, dan wujudkan tabunganmu bareng Rupi.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: SakuColors.inkMuted,
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
@@ -412,27 +417,28 @@ class _AuthTemplateState extends State<AuthTemplate>
                             const SizedBox(height: 8),
 
                             // Quiet Guest Demo link
-                            TextButton(
-                              onPressed: widget.isLoading
-                                  ? null
-                                  : widget.onContinueAsGuest,
-                              style: TextButton.styleFrom(
-                                foregroundColor: SakuColors.inkMuted,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
+                            if (widget.onContinueAsGuest != null)
+                              TextButton(
+                                onPressed: widget.isLoading
+                                    ? null
+                                    : widget.onContinueAsGuest,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: SakuColors.inkMuted,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Text(
-                                'Coba dulu tanpa akun',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
+                                child: const Text(
+                                  'Coba dulu tanpa akun',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -496,22 +502,23 @@ class _AuthTemplateState extends State<AuthTemplate>
                   ),
                 ),
                 const Spacer(),
-                TextButton(
-                  onPressed:
-                      widget.isLoading ? null : widget.onContinueAsGuest,
-                  style: TextButton.styleFrom(
-                    foregroundColor: SakuColors.inkMuted,
-                    minimumSize: const Size(38, 38),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                  ),
-                  child: const Text(
-                    'Mode Tamu',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                if (widget.onContinueAsGuest != null)
+                  TextButton(
+                    onPressed:
+                        widget.isLoading ? null : widget.onContinueAsGuest,
+                    style: TextButton.styleFrom(
+                      foregroundColor: SakuColors.inkMuted,
+                      minimumSize: const Size(38, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    child: const Text(
+                      'Mode Tamu',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -617,37 +624,39 @@ class _AuthTemplateState extends State<AuthTemplate>
                             ],
 
                             // Google Sign-In Secondary OAuth Button
-                            PillButton(
-                              label: 'Lanjutkan dengan Google',
-                              icon: Icons.g_mobiledata_rounded,
-                              variant: PillButtonVariant.light,
-                              expand: true,
-                              isLoading: widget.isLoading,
-                              onPressed: widget.onGoogleSignIn,
-                            ),
-                            const SizedBox(height: 14),
-                            const Row(
-                              children: [
-                                Expanded(
-                                  child: Divider(color: SakuColors.border),
-                                ),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 10),
-                                  child: Text(
-                                    'atau dengan email',
-                                    style: TextStyle(
-                                      color: SakuColors.inkMuted,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
+                            if (widget.onGoogleSignIn != null) ...[
+                              PillButton(
+                                label: 'Lanjutkan dengan Google',
+                                icon: Icons.g_mobiledata_rounded,
+                                variant: PillButtonVariant.light,
+                                expand: true,
+                                isLoading: widget.isLoading,
+                                onPressed: widget.onGoogleSignIn,
+                              ),
+                              const SizedBox(height: 14),
+                              const Row(
+                                children: [
+                                  Expanded(
+                                    child: Divider(color: SakuColors.border),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 10),
+                                    child: Text(
+                                      'atau dengan email',
+                                      style: TextStyle(
+                                        color: SakuColors.inkMuted,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                Expanded(
-                                  child: Divider(color: SakuColors.border),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
+                                  Expanded(
+                                    child: Divider(color: SakuColors.border),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                            ],
 
                             SegmentedPill<bool>(
                               selected: _isSignUp,
