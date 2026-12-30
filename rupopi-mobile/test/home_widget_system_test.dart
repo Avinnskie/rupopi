@@ -37,6 +37,9 @@ class _FakeHomeWidgetBridge implements HomeWidgetBridge {
   }
 
   @override
+  Future<String?> readData(String key) async => storage[key] as String?;
+
+  @override
   Future<void> updateWidget({
     required String androidName,
     required String iOSName,
@@ -209,7 +212,7 @@ void main() {
 
   group('HomeWidgetSyncService & HomeWidgetSettingsPage UI', () {
     test(
-      'syncs all 3 widgets to native bridge, deduplicates unchanged syncs, and streams deep-link clicks',
+      'syncs all widgets to native bridge, deduplicates unchanged syncs, and streams deep-link clicks',
       () async {
         SharedPreferences.setMockInitialValues({});
         final bridge = _FakeHomeWidgetBridge();
@@ -222,7 +225,7 @@ void main() {
 
         await service.syncFromFinance(finance, userName: 'Abin');
         expect(bridge.storage['rupopi_user_name'], 'Abin');
-        expect(bridge.updates.length, 4);
+        expect(bridge.updates.length, 5);
         expect(
           bridge.updates.map((u) => u.androidName).toSet(),
           {
@@ -230,6 +233,7 @@ void main() {
             HomeWidgetSnapshot.streakWideWidgetAndroidName,
             HomeWidgetSnapshot.quickSummaryWidgetAndroidName,
             HomeWidgetSnapshot.goalsBillsWidgetAndroidName,
+            HomeWidgetSnapshot.quickLogWidgetAndroidName,
           },
         );
         expect(
@@ -243,7 +247,7 @@ void main() {
 
         // Second sync without changes is deduplicated
         await service.syncFromFinance(finance, userName: 'Abin');
-        expect(bridge.updates.length, 4);
+        expect(bridge.updates.length, 5);
 
         // Enabling privacy mode forces refresh with masked balance
         await service.setHideBalanceOnWidget(
@@ -251,7 +255,7 @@ void main() {
           finance: finance,
           userName: 'Abin',
         );
-        expect(bridge.updates.length, 8);
+        expect(bridge.updates.length, 10);
         expect(bridge.storage['rupopi_hide_balance'], isTrue);
         expect(bridge.storage['rupopi_total_balance_text'], 'Rp ------');
 
@@ -267,7 +271,7 @@ void main() {
     );
 
     testWidgets(
-      'HomeWidgetSettingsPage renders all 3 widget previews cleanly at 360x780 with zero overflow',
+      'HomeWidgetSettingsPage renders all widget previews cleanly at 360x780 with zero overflow',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({});
         tester.view.physicalSize = const Size(1080, 2340);
@@ -309,19 +313,20 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Widget Homescreen'), findsOneWidget);
+        expect(find.text('Catat Cepat (4x2)'), findsOneWidget);
         expect(find.text('Streak & Rupi Panjang (4x2)'), findsOneWidget);
         expect(find.text('Streak & Rupi (2x2)'), findsOneWidget);
         expect(find.text('Saldo & Pintasan Cepat (4x2)'), findsOneWidget);
         expect(find.text('Tabungan & Tagihan (4x2)'), findsOneWidget);
         expect(find.text('Catat'), findsOneWidget);
         expect(find.text('Scan'), findsOneWidget);
-        expect(find.text('Suara'), findsOneWidget);
+        expect(find.text('Suara'), findsNWidgets(2));
         expect(find.text('Top Up'), findsOneWidget);
 
         // Toggle privacy switch -> live preview masks balance & Rupi turns shy
         await tester.tap(find.byType(Switch));
         await tester.pumpAndSettle();
-        expect(find.text('Rp ------'), findsOneWidget);
+        expect(find.text('Rp ------'), findsNWidgets(2));
 
         // Toggle dark preview theme on quick summary widget -> renders cleanly with zero overflow
         final darkToggle = find.byIcon(Icons.dark_mode_rounded).first;
