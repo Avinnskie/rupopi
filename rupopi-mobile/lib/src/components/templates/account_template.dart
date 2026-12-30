@@ -70,7 +70,7 @@ class AccountTemplate extends StatelessWidget {
     required this.onCheckVerification,
     required this.onChangePassword,
     this.onForgotPassword,
-    required this.onLinkGoogle,
+    this.onLinkGoogle,
     required this.onSignOut,
     required this.onDeleteAccount,
     required this.onGoToSignIn,
@@ -127,7 +127,7 @@ class AccountTemplate extends StatelessWidget {
   final Future<void> Function({required bool isQuiet}) onCheckVerification;
   final ChangePassword onChangePassword;
   final Future<bool> Function()? onForgotPassword;
-  final Future<void> Function() onLinkGoogle;
+  final Future<void> Function()? onLinkGoogle;
   final Future<void> Function() onSignOut;
   final Future<bool> Function({String? currentPassword}) onDeleteAccount;
   final VoidCallback onGoToSignIn;
@@ -439,12 +439,13 @@ class AccountTemplate extends StatelessWidget {
           ),
         ),
       ),
-    SettingsRow(
-      icon: Icons.link_rounded,
-      title: hasGoogleProvider ? 'Akun Google' : 'Hubungkan Google',
-      value: hasGoogleProvider ? 'Terhubung' : null,
-      onTap: hasGoogleProvider || isLoading ? null : onLinkGoogle,
-    ),
+    if (hasGoogleProvider || onLinkGoogle != null)
+      SettingsRow(
+        icon: Icons.link_rounded,
+        title: hasGoogleProvider ? 'Akun Google' : 'Hubungkan Google',
+        value: hasGoogleProvider ? 'Terhubung' : null,
+        onTap: hasGoogleProvider || isLoading ? null : onLinkGoogle,
+      ),
     SettingsRow(
       icon: Icons.logout_rounded,
       title: 'Keluar',
