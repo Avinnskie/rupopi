@@ -7,6 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../components/providers/finance_provider.dart';
 import '../data/home_widget_snapshot.dart';
+import '../data/quick_log.dart';
+import '../data/transaction_model.dart';
+import '../data/wallet_model.dart';
 import 'finance_planner_engine.dart';
 
 /// Platform bridge abstraction for `home_widget` so unit and widget tests can
@@ -15,6 +18,9 @@ abstract class HomeWidgetBridge {
   Future<void> setAppGroupId(String groupId);
 
   Future<void> saveData(String key, Object value);
+
+  /// Teks yang ditulis aplikasi atau widget. Null kalau belum ada.
+  Future<String?> readData(String key);
 
   Future<void> updateWidget({
     required String androidName,
@@ -46,6 +52,12 @@ class PluginHomeWidgetBridge implements HomeWidgetBridge {
   Future<void> saveData(String key, Object value) async {
     if (!_isMobile) return;
     await HomeWidget.saveWidgetData<Object>(key, value);
+  }
+
+  @override
+  Future<String?> readData(String key) async {
+    if (!_isMobile) return null;
+    return HomeWidget.getWidgetData<String>(key);
   }
 
   @override
@@ -100,24 +112,32 @@ class HomeWidgetSyncService {
   final HomeWidgetBridge _bridge;
   final DateTime Function() _clock;
 
-  bool _initialized = false;
+  Future<void>? _ready;
   bool _hideBalanceOnWidget = false;
   String? _lastFingerprint;
+  String? _lastQuickLog;
+
+  /// Lihat [QuickLogState.done].
+  Set<String> _quickLogsDone = {};
+  bool _isTakingQuickLogs = false;
   HomeWidgetSnapshot? _lastSnapshot;
 
   bool get hideBalanceOnWidget => _hideBalanceOnWidget;
   HomeWidgetSnapshot? get lastSnapshot => _lastSnapshot;
 
-  Future<void> initialize() async {
-    if (_initialized) return;
+  Future<void> initialize() => _ready ??= _load();
+
+  Future<void> _load() async {
     try {
       await _bridge.setAppGroupId(HomeWidgetSnapshot.appGroupId);
       final prefs = await SharedPreferences.getInstance();
       _hideBalanceOnWidget = prefs.getBool(_hideBalancePrefKey) ?? false;
+      _quickLogsDone = QuickLogState.decodeDone(
+        await _bridge.readData(QuickLogState.stateKey),
+      );
     } catch (_) {
       // Keep safe defaults in tests or unsupported desktop platforms.
     }
-    _initialized = true;
   }
 
   Future<void> setHideBalanceOnWidget(
@@ -146,10 +166,9 @@ class HomeWidgetSyncService {
     bool force = false,
   }) async {
     if (finance.isLoading) return _lastSnapshot;
-    if (!_initialized) {
-      await initialize();
-    }
+    await initialize();
 
+    final now = _clock();
     final snapshot = HomeWidgetSnapshot.fromFinance(
       userName: userName,
       totalBalance: finance.totalBalance,
@@ -164,21 +183,95 @@ class HomeWidgetSyncService {
       billsDebts: finance.billsDebts,
       currentMonthBudgets: finance.currentMonthBudgets,
       spendByCategory: finance.currentMonthSpendByCategory,
-      now: _clock(),
+      now: now,
     );
+    final quickLog = quickLogState(finance).encode();
 
-    if (!force && snapshot.contentFingerprint == _lastFingerprint) {
+    if (!force &&
+        snapshot.contentFingerprint == _lastFingerprint &&
+        quickLog == _lastQuickLog) {
       return _lastSnapshot;
     }
 
-    await _publish(snapshot);
+    await _publish(snapshot, quickLog);
     return snapshot;
   }
+
+  /// Isi widget Catat Cepat dari catatan yang sekarang.
+  QuickLogState quickLogState(FinanceProvider finance) => QuickLogState.from(
+    transactions: finance.transactions,
+    walletIds: {
+      for (final w in finance.activeWallets)
+        if (!w.isFrozen) w.id,
+    },
+    done: _quickLogsDone,
+    now: _clock(),
+  );
+
+  /// Memindahkan yang dicatat lewat widget Catat Cepat ke catatan. Hasilnya
+  /// jumlah catatan yang baru masuk.
+  ///
+  /// Antreannya hanya ditulis widget, dan di sini hanya ditandai sudah
+  /// diambil, jadi sentuhan di tengah proses ini tidak tertimpa. ID catatannya
+  /// dibuat widget, jadi antrean yang sama tidak tercatat dua kali.
+  Future<int> takeQuickLogs(
+    FinanceProvider finance, {
+    required String userName,
+  }) async {
+    if (_isTakingQuickLogs || finance.isLoading || finance.loadFailed) return 0;
+    _isTakingQuickLogs = true;
+    var taken = 0;
+    try {
+      await initialize();
+      final queue = QuickLogEntry.decodeQueue(
+        await _bridge.readData(QuickLogState.queueKey),
+      );
+      _quickLogsDone = _quickLogsDone.intersection({
+        for (final entry in queue) entry.id,
+      });
+      for (final entry in queue) {
+        if (_quickLogsDone.contains(entry.id)) continue;
+        if (!finance.transactions.any((t) => t.id == entry.id)) {
+          final wallet = _walletFor(entry, finance);
+          if (wallet == null) break;
+          await finance.addTransaction(
+            id: entry.id,
+            walletId: wallet.id,
+            title: entry.title,
+            categoryId: entry.categoryId,
+            type: TransactionType.expense,
+            amount: entry.amount,
+            occurredAt: entry.at,
+          );
+          taken++;
+        }
+        _quickLogsDone.add(entry.id);
+      }
+    } catch (_) {
+      // Yang belum masuk tetap mengantre dan dicoba lagi nanti.
+    } finally {
+      _isTakingQuickLogs = false;
+    }
+    await syncFromFinance(finance, userName: userName);
+    return taken;
+  }
+
+  /// Dompet yang dipilih saat dicatat, atau dompet aktif pertama kalau yang itu
+  /// sudah tidak ada.
+  WalletModel? _walletFor(QuickLogEntry entry, FinanceProvider finance) =>
+      finance.wallets.where((w) => w.id == entry.walletId).firstOrNull ??
+      finance.activeWallets.firstOrNull ??
+      finance.wallets.firstOrNull;
 
   /// Mengosongkan widget setelah keluar akun, supaya saldo dan tagihannya tidak
   /// tertinggal di layar utama.
   Future<void> clear() async {
+    await initialize();
     final now = _clock();
+    _quickLogsDone = {};
+    try {
+      await _bridge.saveData(QuickLogState.queueKey, '[]');
+    } catch (_) {}
     await _publish(
       HomeWidgetSnapshot.fromFinance(
         userName: '',
@@ -194,11 +287,18 @@ class HomeWidgetSyncService {
         billsDebts: const [],
         now: now,
       ),
+      QuickLogState.from(
+        transactions: const [],
+        walletIds: const {},
+        done: const {},
+        now: now,
+      ).encode(),
     );
   }
 
-  Future<void> _publish(HomeWidgetSnapshot snapshot) async {
+  Future<void> _publish(HomeWidgetSnapshot snapshot, String quickLog) async {
     _lastFingerprint = snapshot.contentFingerprint;
+    _lastQuickLog = quickLog;
     _lastSnapshot = snapshot;
 
     try {
@@ -206,6 +306,7 @@ class HomeWidgetSyncService {
       for (final entry in entries.entries) {
         await _bridge.saveData(entry.key, entry.value);
       }
+      await _bridge.saveData(QuickLogState.stateKey, quickLog);
 
       await Future.wait<void>([
         _bridge.updateWidget(
@@ -223,6 +324,11 @@ class HomeWidgetSyncService {
         _bridge.updateWidget(
           androidName: HomeWidgetSnapshot.goalsBillsWidgetAndroidName,
           iOSName: HomeWidgetSnapshot.goalsBillsWidgetIosKind,
+        ),
+        // Belum ada di iPhone, jadi di sana hanya memuat ulang yang sudah ada.
+        _bridge.updateWidget(
+          androidName: HomeWidgetSnapshot.quickLogWidgetAndroidName,
+          iOSName: HomeWidgetSnapshot.quickSummaryWidgetIosKind,
         ),
       ]);
     } catch (_) {
