@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
@@ -171,6 +172,35 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
             ),
           ),
           const SizedBox(height: 14),
+
+          // Catat Cepat (4x2). Di iPhone widget ini belum ada.
+          if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+            _WidgetPreviewHeader(
+              title: 'Catat Cepat (4x2)',
+              canPin: _canPinAndroid,
+              onPin: () => _service.requestPinAndroidWidget(
+                HomeWidgetSnapshot.quickLogWidgetAndroidName,
+              ),
+            ),
+            const SizedBox(height: 8),
+            QuickLogWidgetPreview(
+              state: _service.quickLogState(finance),
+              isHidden: snapshot.hideBalance,
+              isDark: _previewDark,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Sekali sentuh langsung tercatat tanpa membuka Rupopi. Tombolnya '
+              'diisi dari pengeluaran yang paling sering kamu catat, dan '
+              'catatannya masuk ke akunmu saat Rupopi dibuka.',
+              style: TextStyle(
+                color: SakuColors.inkMuted,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
 
           // Interactive mood preview selector for Streak widgets
           SingleChildScrollView(
