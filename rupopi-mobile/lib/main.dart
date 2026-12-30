@@ -6,9 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
+import 'package:sakuflow/src/lib/browser_page.dart';
 import 'package:sakuflow/src/lib/device_data_guard.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
-import 'package:sakuflow/src/lib/reload_page.dart';
 import 'package:sakuflow/src/lib/rive_runtime_service.dart';
 
 import 'src/app/app_entry_gate.dart';

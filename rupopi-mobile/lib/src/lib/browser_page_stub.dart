@@ -1,0 +1,5 @@
+/// Memuat ulang halaman. Di luar web tidak ada halaman yang perlu dimuat ulang.
+void reloadPage() {}
+
+/// Benar kalau versi web dibuka dari ikon di layar utama, bukan dari browser.
+bool get isInstalledWebApp => false;
