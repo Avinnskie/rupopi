@@ -23,6 +23,11 @@ class PaymentLink {
   static String paymentId(String targetId, String unique) =>
       '${_rootOf(targetId)}$_payment$unique';
 
+  /// Benar kalau catatan ber-ID [transactionId] membayar tagihan atau
+  /// mencairkan titipan, apa pun yang dibayarnya.
+  static bool isPayment(String transactionId) =>
+      transactionId.contains(_payment);
+
   static bool isPaymentFor(String targetId, String transactionId) =>
       transactionId.startsWith('${_rootOf(targetId)}$_payment');
 
