@@ -136,6 +136,13 @@ class AuthValidators {
         return 'Akun Google tersebut sudah terdaftar pada akun Rupopi lain.';
       case 'operation-not-allowed':
         return 'Metode login ini belum diaktifkan di Firebase Console.';
+      case 'popup-closed-by-user':
+      case 'cancelled-popup-request':
+        return 'Jendela Google tertutup sebelum selesai. Coba lagi, atau masuk dengan email.';
+      case 'popup-blocked':
+        return 'Jendela Google diblokir browser. Izinkan pop-up lalu coba lagi.';
+      case 'unauthorized-domain':
+        return 'Login Google belum bisa dari alamat ini. Masuk dengan email dulu.';
       default:
         return fallback?.trim().isNotEmpty == true
             ? fallback!
