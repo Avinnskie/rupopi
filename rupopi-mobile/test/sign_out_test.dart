@@ -62,6 +62,9 @@ class _FakeWidgets implements HomeWidgetBridge {
   Future<void> saveData(String key, Object value) async => data[key] = value;
 
   @override
+  Future<String?> readData(String key) async => data[key] as String?;
+
+  @override
   Future<void> setAppGroupId(String groupId) async {}
 
   @override
