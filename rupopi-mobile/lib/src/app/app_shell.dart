@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
@@ -303,6 +304,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _setTab(int index, {bool recordHistory = true}) {
     if (index == _tabIndex) return;
+    if (index == 2 && AppPlatform.isWeb) {
+      // Di web tidak ada pemindai struk, jadi belanjanya dicatat sendiri.
+      unawaited(
+        TransactionCalculatorPage.open(
+          context,
+          draft: _financeRef?.consumeScannerDraft(),
+        ),
+      );
+      return;
+    }
     setState(() {
       if (recordHistory) {
         if (_tabHistory.isEmpty || _tabHistory.last != _tabIndex) {
@@ -449,6 +460,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       child: FloatingNavDock(
                         currentIndex: _tabIndex,
                         onSelected: _setTab,
+                        canScan: !AppPlatform.isWeb,
                         onCenterLongPress: () => VoiceExpensePage.open(context),
                         onVoiceTap: () => VoiceExpensePage.open(context),
                       ),
