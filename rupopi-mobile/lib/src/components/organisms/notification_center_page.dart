@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/rupopi_assets.dart';
@@ -48,7 +49,8 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
   @override
   void initState() {
     super.initState();
-    _tab = widget.initialTab;
+    // Pengingat butuh jadwal notifikasi HP, yang tidak ada di versi web.
+    _tab = AppPlatform.isWeb ? NotificationCenterTab.inbox : widget.initialTab;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<NotificationProvider>().refreshPermissions();
@@ -88,18 +90,20 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
               onTap: provider.markAllAsRead,
             )
           : null,
-      header: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-        child: SegmentedPill<NotificationCenterTab>(
-          selected: _tab,
-          onChanged: (next) => setState(() => _tab = next),
-          items: const [
-            (value: NotificationCenterTab.inbox, label: 'Notifikasi'),
-            (value: NotificationCenterTab.settings, label: 'Pengingat'),
-          ],
-          badges: {if (unread > 0) NotificationCenterTab.inbox: unread},
-        ),
-      ),
+      header: AppPlatform.isWeb
+          ? null
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+              child: SegmentedPill<NotificationCenterTab>(
+                selected: _tab,
+                onChanged: (next) => setState(() => _tab = next),
+                items: const [
+                  (value: NotificationCenterTab.inbox, label: 'Notifikasi'),
+                  (value: NotificationCenterTab.settings, label: 'Pengingat'),
+                ],
+                badges: {if (unread > 0) NotificationCenterTab.inbox: unread},
+              ),
+            ),
       child: isInbox
           ? _buildInboxTab(context, provider, provider.items)
           : _buildSettingsTab(context, provider),
@@ -160,7 +164,9 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      !prefs.enabled || !prefs.dailyNoLogReminder
+                      AppPlatform.isWeb
+                          ? 'Pengingat harian belum ada di versi web'
+                          : !prefs.enabled || !prefs.dailyNoLogReminder
                           ? 'Pengingat harian sedang dimatikan'
                           : provider.hasLoggedToday
                           ? 'Pengingat berikutnya besok pukul ${prefs.formattedDailyTime}'
@@ -214,14 +220,14 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
             padding: const EdgeInsets.symmetric(vertical: 30),
             child: Center(
               child: Column(
-                children: const [
-                  RupiInteractiveMascot(
+                children: [
+                  const RupiInteractiveMascot(
                     width: 78,
                     height: 68,
                     mood: RupiMood.proud,
                   ),
-                  SizedBox(height: 12),
-                  Text(
+                  const SizedBox(height: 12),
+                  const Text(
                     'Semua aman dan terpantau',
                     style: TextStyle(
                       color: SakuColors.ink,
@@ -229,11 +235,13 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
-                    'Tidak ada peringatan baru. Kamu bisa atur pengingat harian di tab Pengingat.',
+                    AppPlatform.isWeb
+                        ? 'Tidak ada peringatan baru.'
+                        : 'Tidak ada peringatan baru. Kamu bisa atur pengingat harian di tab Pengingat.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: SakuColors.inkMuted,
                       fontSize: 12.5,
                       height: 1.4,
