@@ -112,7 +112,7 @@ class HomeWidgetSyncService {
   final HomeWidgetBridge _bridge;
   final DateTime Function() _clock;
 
-  Future<void>? _ready;
+  bool _initialized = false;
   bool _hideBalanceOnWidget = false;
   String? _lastFingerprint;
   String? _lastQuickLog;
@@ -125,19 +125,21 @@ class HomeWidgetSyncService {
   bool get hideBalanceOnWidget => _hideBalanceOnWidget;
   HomeWidgetSnapshot? get lastSnapshot => _lastSnapshot;
 
-  Future<void> initialize() => _ready ??= _load();
-
-  Future<void> _load() async {
+  Future<void> initialize() async {
+    if (_initialized) return;
     try {
       await _bridge.setAppGroupId(HomeWidgetSnapshot.appGroupId);
       final prefs = await SharedPreferences.getInstance();
       _hideBalanceOnWidget = prefs.getBool(_hideBalancePrefKey) ?? false;
-      _quickLogsDone = QuickLogState.decodeDone(
+      final done = QuickLogState.decodeDone(
         await _bridge.readData(QuickLogState.stateKey),
       );
+      // Panggilan lain bisa selesai lebih dulu dan sudah menambah tandanya.
+      if (!_initialized) _quickLogsDone = done;
     } catch (_) {
       // Keep safe defaults in tests or unsupported desktop platforms.
     }
+    _initialized = true;
   }
 
   Future<void> setHideBalanceOnWidget(
@@ -266,7 +268,6 @@ class HomeWidgetSyncService {
   /// Mengosongkan widget setelah keluar akun, supaya saldo dan tagihannya tidak
   /// tertinggal di layar utama.
   Future<void> clear() async {
-    await initialize();
     final now = _clock();
     _quickLogsDone = {};
     try {
