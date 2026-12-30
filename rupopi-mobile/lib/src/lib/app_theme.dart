@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:google_fonts/google_fonts.dart';
 
+import 'app_platform.dart';
+
 /// Satu warna dengan dua wajah: terang dan gelap.
 ///
 /// Nilainya dipilih saat digambar, bukan saat dibuat. Karena itu warna ini
@@ -150,7 +152,11 @@ class SakuTheme {
   static SystemUiOverlayStyle get overlayStyle {
     final icons = AdaptiveColor.isDark ? Brightness.light : Brightness.dark;
     return SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
+      // Browser tidak bisa menggambar di balik baris status, jadi warnanya
+      // disamakan dengan halamannya.
+      statusBarColor: AppPlatform.isWeb
+          ? SakuColors.canvas
+          : Colors.transparent,
       statusBarIconBrightness: icons,
       statusBarBrightness: AdaptiveColor.isDark
           ? Brightness.dark
