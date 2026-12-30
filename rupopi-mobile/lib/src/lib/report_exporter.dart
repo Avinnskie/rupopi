@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +12,7 @@ import '../data/category_catalog.dart';
 import '../data/savings_goal_model.dart';
 import '../data/transaction_model.dart';
 import '../data/wallet_model.dart';
+import 'app_platform.dart';
 import 'formatters.dart';
 
 class ExportResult {
@@ -68,21 +71,17 @@ class ReportExporter {
       transactions: transactions,
       walletsById: walletsById,
     );
-    final dir = await getApplicationDocumentsDirectory();
-    final stamp = _timestampSlug();
-    final fileName = 'Rupopi_Laporan_$stamp.csv';
-    final file = File('${dir.path}/$fileName');
-    await file.writeAsString(content);
-
-    if (shareFile) {
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'text/csv')],
-        subject: 'Laporan Keuangan Rupopi (CSV)',
-      );
-    }
+    final fileName = 'Rupopi_Laporan_${_timestampSlug()}.csv';
+    final filePath = await _deliver(
+      utf8.encode(content),
+      fileName: fileName,
+      mimeType: 'text/csv',
+      subject: 'Laporan Keuangan Rupopi (CSV)',
+      shareFile: shareFile,
+    );
 
     return ExportResult(
-      filePath: file.path,
+      filePath: filePath,
       fileName: fileName,
       format: 'CSV',
       recordCount: transactions.length,
@@ -263,31 +262,55 @@ class ReportExporter {
       monthlySpendByCategory: monthlySpendByCategory,
     );
 
-    final dir = await getApplicationDocumentsDirectory();
-    final stamp = _timestampSlug();
-    final fileName = 'Rupopi_Laporan_$stamp.xlsx';
-    final file = File('${dir.path}/$fileName');
-    await file.writeAsBytes(bytes, flush: true);
-
-    if (shareFile) {
-      await Share.shareXFiles(
-        [
-          XFile(
-            file.path,
-            mimeType:
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          ),
-        ],
-        subject: 'Laporan Keuangan Rupopi (Excel)',
-      );
-    }
+    final fileName = 'Rupopi_Laporan_${_timestampSlug()}.xlsx';
+    final filePath = await _deliver(
+      bytes,
+      fileName: fileName,
+      mimeType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      subject: 'Laporan Keuangan Rupopi (Excel)',
+      shareFile: shareFile,
+    );
 
     return ExportResult(
-      filePath: file.path,
+      filePath: filePath,
       fileName: fileName,
       format: 'Excel (.xlsx)',
       recordCount: transactions.length,
     );
+  }
+
+  /// Menyimpan laporannya di HP lalu membuka lembar bagikan. Hasilnya alamat
+  /// berkasnya.
+  ///
+  /// Browser tidak punya folder aplikasi, jadi di web berkasnya langsung
+  /// dibagikan atau diunduh, dan alamatnya kosong.
+  static Future<String> _deliver(
+    List<int> bytes, {
+    required String fileName,
+    required String mimeType,
+    required String subject,
+    required bool shareFile,
+  }) async {
+    if (AppPlatform.isWeb) {
+      await Share.shareXFiles([
+        XFile.fromData(
+          Uint8List.fromList(bytes),
+          name: fileName,
+          mimeType: mimeType,
+        ),
+      ], subject: subject);
+      return '';
+    }
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/$fileName');
+    await file.writeAsBytes(bytes, flush: true);
+    if (shareFile) {
+      await Share.shareXFiles([
+        XFile(file.path, mimeType: mimeType),
+      ], subject: subject);
+    }
+    return file.path;
   }
 
   static String _escapeCsv(String value) {
