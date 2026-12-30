@@ -33,6 +33,7 @@ class AuthTemplate extends StatefulWidget {
     required this.onEmailSignUp,
     required this.onSendPasswordReset,
     this.onContinueAsGuest,
+    this.onToggleAppearance,
     required this.onClearMessages,
   });
 
@@ -55,6 +56,9 @@ class AuthTemplate extends StatefulWidget {
   ) onEmailSignUp;
   final Future<bool> Function(String email) onSendPasswordReset;
   final VoidCallback? onContinueAsGuest;
+
+  /// Berganti antara mode terang dan gelap sebelum masuk.
+  final VoidCallback? onToggleAppearance;
   final VoidCallback onClearMessages;
 
   @override
@@ -254,35 +258,81 @@ class _AuthTemplateState extends State<AuthTemplate>
       child: Scaffold(
         backgroundColor: SakuColors.surface,
         resizeToAvoidBottomInset: true,
-        body: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 320),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, anim) {
-            final isForm = child.key == const ValueKey<String>('auth_form');
-            final slideTween = Tween<Offset>(
-              begin: Offset(isForm ? 0.08 : -0.08, 0),
-              end: Offset.zero,
-            );
-            return FadeTransition(
-              opacity: anim,
-              child: SlideTransition(
-                position: slideTween.animate(anim),
-                child: child,
-              ),
-            );
-          },
-          child: _showAuthForm
-              ? KeyedSubtree(
-                  key: const ValueKey<String>('auth_form'),
-                  child: _buildAuthFormView(),
-                )
-              : KeyedSubtree(
-                  key: const ValueKey<String>('welcome_hero'),
-                  child: _buildWelcomeLoginHero(),
+        body: _withAppearanceButton(
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 320),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, anim) {
+              final isForm = child.key == const ValueKey<String>('auth_form');
+              final slideTween = Tween<Offset>(
+                begin: Offset(isForm ? 0.08 : -0.08, 0),
+                end: Offset.zero,
+              );
+              return FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: slideTween.animate(anim),
+                  child: child,
                 ),
+              );
+            },
+            child: _showAuthForm
+                ? KeyedSubtree(
+                    key: const ValueKey<String>('auth_form'),
+                    child: _buildAuthFormView(),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey<String>('welcome_hero'),
+                    child: _buildWelcomeLoginHero(),
+                  ),
+          ),
         ),
       ),
+    );
+  }
+
+  /// Tombol tema di pojok kanan atas, sama untuk halaman sambutan dan formulir.
+  Widget _withAppearanceButton(Widget child) {
+    final onToggle = widget.onToggleAppearance;
+    if (onToggle == null) return child;
+    final isDark = AdaptiveColor.isDark;
+    final label = isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap';
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 8,
+          right: 16,
+          child: Tooltip(
+            message: label,
+            child: Semantics(
+              button: true,
+              label: label,
+              child: BouncyTap(
+                scaleDown: 0.9,
+                onTap: onToggle,
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: const BoxDecoration(
+                    color: SakuColors.softSurface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isDark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    size: 19,
+                    color: SakuColors.ink,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -519,6 +569,9 @@ class _AuthTemplateState extends State<AuthTemplate>
                       ),
                     ),
                   ),
+                // Tempat tombol tema.
+                if (widget.onToggleAppearance != null)
+                  const SizedBox(width: 44),
               ],
             ),
           ),
