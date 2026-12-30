@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 
@@ -197,7 +198,7 @@ class _HomePageState extends State<HomePage> {
           initialType: TransactionType.transfer,
           initialWalletId: _selectedWalletId,
         ),
-        onPindaiStruk: () => _goToTab(2),
+        onPindaiStruk: AppPlatform.isWeb ? null : () => _goToTab(2),
         onCatatSuara: () => VoiceExpensePage.open(
           context,
           initialWalletId: _selectedWalletId,
@@ -209,11 +210,13 @@ class _HomePageState extends State<HomePage> {
         ),
         onSusunUlang: () => ReplanRecoveryPage.open(context),
         onTargetBaru: () => SavingsGoalFormPage.open(context),
-        onPengingat: () => NotificationCenterPage.open(
-          context,
-          initialTab: NotificationCenterTab.settings,
-          onAction: _handleNotificationAction,
-        ),
+        onPengingat: AppPlatform.isWeb
+            ? null
+            : () => NotificationCenterPage.open(
+                context,
+                initialTab: NotificationCenterTab.settings,
+                onAction: _handleNotificationAction,
+              ),
         onDompet: () => _goToTab(3),
         onRiwayat: () => InsightPage.open(
           context,
