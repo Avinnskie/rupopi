@@ -13,6 +13,7 @@ import 'package:sakuflow/firebase_options.dart';
 import 'package:sakuflow/src/data/account_cleaner.dart';
 import 'package:sakuflow/src/data/user_profile_model.dart';
 import 'package:sakuflow/src/lib/auth_validators.dart';
+import 'package:sakuflow/src/lib/browser_page.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
 import 'package:sakuflow/src/lib/rupopi_avatar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -366,6 +367,7 @@ class AuthProvider extends ChangeNotifier {
       });
     } else {
       _isInitializing = false;
+      if (kIsWeb) unawaited(_reportFailedRedirect(auth));
     }
 
     _authSub = auth.authStateChanges().listen((user) async {
@@ -500,6 +502,29 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Aplikasi yang dipasang di layar utama iPhone tidak bisa diandalkan
+  /// menerima jawaban dari jendela Google, jadi Google dibuka di halaman yang
+  /// sama. Itu hanya berhasil kalau Rupopi dibuka dari alamat login Firebase,
+  /// karena Safari memisahkan simpanan tiap alamat.
+  bool get _googleOpensInPlace =>
+      isInstalledWebApp &&
+      Uri.base.host == DefaultFirebaseOptions.web.authDomain;
+
+  /// Masuk lewat halaman Google yang gagal baru diketahui setelah kembali.
+  Future<void> _reportFailedRedirect(FirebaseAuth auth) async {
+    try {
+      await auth.getRedirectResult();
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = AuthValidators.mapFirebaseAuthError(
+        e.code,
+        fallback: e.message,
+      );
+      notifyListeners();
+    } catch (_) {
+      // Tidak ada yang sedang ditunggu.
+    }
+  }
+
   Future<bool> signInWithGoogle() async {
     final auth = FirebaseBootstrap.authOrNull;
     if (auth == null) {
@@ -517,7 +542,15 @@ class AuthProvider extends ChangeNotifier {
     try {
       UserCredential credential;
       if (kIsWeb) {
-        credential = await auth.signInWithPopup(GoogleAuthProvider());
+        final google = GoogleAuthProvider()
+          ..setCustomParameters({'prompt': 'select_account'});
+        if (_googleOpensInPlace) {
+          // Halamannya berpindah ke Google. Setelah kembali, akunnya sudah
+          // masuk sejak aplikasi dibuka lagi.
+          await auth.signInWithRedirect(google);
+          return false;
+        }
+        credential = await auth.signInWithPopup(google);
       } else {
         await _ensureGoogleInitialized();
         final googleUser = await GoogleSignIn.instance.authenticate();
@@ -1064,7 +1097,14 @@ class AuthProvider extends ChangeNotifier {
       await user.reauthenticateWithCredential(credential);
       return answer.authorizationCode;
     }
-    if (hasGoogleProvider && !kIsWeb) {
+    if (hasGoogleProvider && kIsWeb) {
+      // Di web cukup yang baru saja masuk. Batas dari Firebase lima menit.
+      final signedInAt = user.metadata.lastSignInTime;
+      if (signedInAt != null &&
+          DateTime.now().difference(signedInAt).inMinutes.abs() < 4) {
+        return null;
+      }
+    } else if (hasGoogleProvider) {
       await _ensureGoogleInitialized();
       final googleUser = await GoogleSignIn.instance.authenticate();
       await user.reauthenticateWithCredential(
