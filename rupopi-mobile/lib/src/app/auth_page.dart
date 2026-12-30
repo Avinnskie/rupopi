@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 
 import '../components/atoms/index.dart';
 import '../components/providers/index.dart';
@@ -18,18 +19,24 @@ class AuthPage extends StatelessWidget {
       isFirebaseReady: auth.isFirebaseReady,
       errorMessage: auth.errorMessage,
       infoMessage: auth.infoMessage,
-      onGoogleSignIn: () async {
-        final ok = await auth.signInWithGoogle();
-        if (ok) {
-          await finance.initialize();
-        }
-      },
-      onAppleSignIn: () async {
-        final ok = await auth.signInWithApple();
-        if (ok) {
-          await finance.initialize();
-        }
-      },
+      // Jendela masuk Google belum dicoba di aplikasi web iPhone, jadi di web
+      // cukup dengan email dulu.
+      onGoogleSignIn: AppPlatform.isWeb
+          ? null
+          : () async {
+              final ok = await auth.signInWithGoogle();
+              if (ok) {
+                await finance.initialize();
+              }
+            },
+      onAppleSignIn: AppPlatform.isWeb
+          ? null
+          : () async {
+              final ok = await auth.signInWithApple();
+              if (ok) {
+                await finance.initialize();
+              }
+            },
       onEmailSignIn: (email, password) async {
         final ok = await auth.signInWithEmail(
           email: email,
@@ -61,10 +68,14 @@ class AuthPage extends StatelessWidget {
         }
         return sent;
       },
-      onContinueAsGuest: () {
-        auth.continueAsGuest();
-        finance.initialize();
-      },
+      // Safari bisa membuang isi browser yang lama tidak dibuka, jadi di web
+      // catatannya harus tersimpan di akun.
+      onContinueAsGuest: AppPlatform.isWeb
+          ? null
+          : () {
+              auth.continueAsGuest();
+              finance.initialize();
+            },
       onClearMessages: auth.clearMessages,
     );
   }
