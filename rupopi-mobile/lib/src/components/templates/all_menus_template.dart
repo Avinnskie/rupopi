@@ -120,7 +120,7 @@ class AllMenusFactory {
     required VoidCallback onIsiSaldo,
     required VoidCallback onCatat,
     required VoidCallback onTransfer,
-    required VoidCallback onPindaiStruk,
+    required VoidCallback? onPindaiStruk,
     VoidCallback? onCatatSuara,
     required VoidCallback onTabungan,
     required VoidCallback onNabung,
@@ -131,7 +131,7 @@ class AllMenusFactory {
     required VoidCallback onBudget,
     required VoidCallback onTagihan,
     required VoidCallback onTitipan,
-    required VoidCallback onPengingat,
+    required VoidCallback? onPengingat,
     required VoidCallback onDompet,
     required VoidCallback onRiwayat,
     required VoidCallback onInsight,
@@ -159,12 +159,13 @@ class AllMenusFactory {
             fallbackIcon: Icons.swap_horiz_rounded,
             onTap: onTransfer,
           ),
-          AllMenuItem(
-            label: 'Pindai struk',
-            assetPath: RupopiAssets.featPindaiStruk,
-            fallbackIcon: Icons.document_scanner_rounded,
-            onTap: onPindaiStruk,
-          ),
+          if (onPindaiStruk != null)
+            AllMenuItem(
+              label: 'Pindai struk',
+              assetPath: RupopiAssets.featPindaiStruk,
+              fallbackIcon: Icons.document_scanner_rounded,
+              onTap: onPindaiStruk,
+            ),
           if (onCatatSuara != null)
             AllMenuItem(
               label: 'Catat suara',
@@ -231,12 +232,13 @@ class AllMenusFactory {
             fallbackIcon: Icons.handshake_outlined,
             onTap: onTitipan,
           ),
-          AllMenuItem(
-            label: 'Pengingat',
-            assetPath: RupopiAssets.featPengingat,
-            fallbackIcon: Icons.notifications_none_rounded,
-            onTap: onPengingat,
-          ),
+          if (onPengingat != null)
+            AllMenuItem(
+              label: 'Pengingat',
+              assetPath: RupopiAssets.featPengingat,
+              fallbackIcon: Icons.notifications_none_rounded,
+              onTap: onPengingat,
+            ),
         ],
       ),
       AllMenuSection(
