@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 
@@ -297,9 +298,11 @@ class _TransactionsSectionState extends State<TransactionsSection> {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      const Text(
-                        'Ketuk Isi Saldo, Catat, atau Scan AI untuk mulai',
-                        style: TextStyle(
+                      Text(
+                        AppPlatform.isWeb
+                            ? 'Ketuk Isi Saldo atau Catat untuk mulai'
+                            : 'Ketuk Isi Saldo, Catat, atau Scan AI untuk mulai',
+                        style: const TextStyle(
                           color: SakuColors.inkMuted,
                           fontSize: 12,
                         ),
