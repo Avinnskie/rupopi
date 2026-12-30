@@ -17,6 +17,7 @@ export 'pin_entry_view.dart';
 export 'pin_pad.dart';
 export 'profile_highlights.dart';
 export 'purchase_verdict_card.dart';
+export 'quick_log_widget_preview.dart';
 export 'receipt_scan_analyzer_overlay.dart';
 export 'rupi_loading_view.dart';
 export 'saku_page.dart';
