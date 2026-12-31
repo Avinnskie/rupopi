@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import '../lib/formatters.dart';
+import '../lib/voice_transaction_parser.dart';
 import 'payment_link.dart';
 import 'transaction_model.dart';
+import 'wallet_model.dart';
 
 /// Satu tombol di widget Catat Cepat. Sekali sentuh, isinya langsung tercatat.
 class QuickLogItem {
@@ -88,7 +90,8 @@ class QuickLogItem {
   };
 }
 
-/// Pengeluaran yang dicatat dari widget dan menunggu dipindahkan ke catatan.
+/// Yang dicatat dari widget dan menunggu dipindahkan ke catatan. Dari tombolnya
+/// selalu pengeluaran, sedangkan dari suara bisa juga pemasukan atau top up.
 class QuickLogEntry {
   const QuickLogEntry({
     required this.id,
@@ -97,6 +100,10 @@ class QuickLogEntry {
     required this.walletId,
     required this.categoryId,
     required this.at,
+    this.type = TransactionType.expense,
+    this.destinationWalletId,
+    this.discountAmount = 0,
+    this.note,
   });
 
   final String id;
@@ -105,9 +112,29 @@ class QuickLogEntry {
   final String walletId;
   final String categoryId;
   final DateTime at;
+  final TransactionType type;
+  final String? destinationWalletId;
+  final double discountAmount;
+  final String? note;
+
+  /// Bentuk antreannya. Yang bukan bawaan saja yang ditulis, dan dibaca juga
+  /// oleh `QuickLogEntry` di `RupopiQuickLogQueue.kt`.
+  Map<String, Object> toJson({required DateTime now}) => {
+    'id': id,
+    't': title,
+    'a': amount.round(),
+    'w': walletId,
+    'c': categoryId,
+    'at': at.millisecondsSinceEpoch,
+    'made': now.millisecondsSinceEpoch,
+    if (type != TransactionType.expense) 'k': type.name,
+    'to': ?destinationWalletId,
+    if (discountAmount > 0) 'h': discountAmount.round(),
+    'n': ?note,
+  };
 
   static QuickLogEntry? _from(Object? json) => switch (json) {
-    {
+    final Map<String, Object?> map && {
       'id': final String id,
       't': final String title,
       'a': final num amount,
@@ -123,9 +150,21 @@ class QuickLogEntry {
         walletId: walletId,
         categoryId: categoryId,
         at: DateTime.fromMillisecondsSinceEpoch(at),
+        type:
+            TransactionType.values.asNameMap()[map['k']] ??
+            TransactionType.expense,
+        destinationWalletId: _textIn(map['to']),
+        discountAmount: switch (map['h']) {
+          final num discount => discount.toDouble(),
+          _ => 0,
+        },
+        note: _textIn(map['n']),
       ),
     _ => null,
   };
+
+  static String? _textIn(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
 
   /// Antrean yang ditulis widget. Isi yang rusak dilewati.
   static List<QuickLogEntry> decodeQueue(String? raw) => [
@@ -133,12 +172,67 @@ class QuickLogEntry {
   ];
 }
 
+/// Yang dibutuhkan untuk memahami ucapan dari widget tanpa membuka catatan:
+/// nama dompet dan nama belanja yang biasa. Saldonya tidak ikut.
+class QuickVoiceContext {
+  const QuickVoiceContext({this.wallets = const [], this.habits = const []});
+
+  /// Dari isi yang ditulis [QuickLogState.encode].
+  factory QuickVoiceContext.decode(String? raw) {
+    final json = _decode(raw);
+    if (json is! Map<String, Object?>) return const QuickVoiceContext();
+    return QuickVoiceContext(
+      wallets: [
+        for (final wallet in _listOf(json['wallets']))
+          if (wallet case {
+            'i': final String id,
+            'n': final String name,
+            't': final String type,
+          })
+            WalletModel(
+              id: id,
+              name: name,
+              type: WalletTypeX.fromCode(type),
+              accountSuffix: WalletModel.noSuffix,
+              balance: 0,
+              theme: WalletCardTheme.yellow,
+              isBalanceKnown: false,
+            ),
+      ],
+      habits: [
+        for (final habit in _listOf(json['habits']))
+          if (habit case {'t': final String title, 'c': final String category})
+            (
+              title: title,
+              categoryId: category,
+              isIncome: habit['in'] == true,
+            ),
+      ],
+    );
+  }
+
+  final List<WalletModel> wallets;
+  final List<SpokenHabit> habits;
+
+  static const _maxHabits = 60;
+
+  Map<String, Object> toJson() => {
+    'wallets': [
+      for (final w in wallets) {'i': w.id, 'n': w.name, 't': w.type.code},
+    ],
+    'habits': [
+      for (final h in habits.take(_maxHabits))
+        {'t': h.title, 'c': h.categoryId, if (h.isIncome) 'in': true},
+    ],
+  };
+}
+
 /// Yang perlu diketahui widget Catat Cepat supaya bisa mencatat tanpa membuka
 /// aplikasi.
 ///
 /// Disimpan di satu kunci, jadi widget tidak pernah membaca total baru dengan
 /// tanda [done] yang lama. Antreannya di kunci lain dan hanya ditulis widget.
-/// Bentuknya dibaca juga oleh `RupopiQuickLogWidgetProvider.kt`.
+/// Bentuknya dibaca juga oleh `RupopiQuickLogQueue.kt`.
 class QuickLogState {
   const QuickLogState({
     required this.day,
@@ -147,11 +241,13 @@ class QuickLogState {
     required this.monthIncome,
     required this.items,
     required this.done,
+    this.voice = const QuickVoiceContext(),
   });
 
+  /// [voice] berisi dompet yang boleh dipakai dari widget.
   factory QuickLogState.from({
     required List<TransactionModel> transactions,
-    required Set<String> walletIds,
+    required QuickVoiceContext voice,
     required Set<String> done,
     required DateTime now,
   }) {
@@ -176,10 +272,11 @@ class QuickLogState {
       monthIncome: income,
       items: QuickLogItem.frequent(
         transactions,
-        walletIds: walletIds,
+        walletIds: {for (final w in voice.wallets) w.id},
         now: now,
       ),
       done: done,
+      voice: voice,
     );
   }
 
@@ -197,6 +294,8 @@ class QuickLogState {
   /// ID di antrean yang sudah masuk ke catatan, jadi tidak dihitung lagi.
   final Set<String> done;
 
+  final QuickVoiceContext voice;
+
   String encode() => jsonEncode({
     'day': day,
     'today': todayExpense.round(),
@@ -204,6 +303,7 @@ class QuickLogState {
     'income': monthIncome.round(),
     'items': [for (final item in items) item.toJson()],
     'done': done.toList(),
+    ...voice.toJson(),
   });
 
   static Set<String> decodeDone(String? raw) => switch (_decode(raw)) {
@@ -221,7 +321,6 @@ Object? _decode(String? raw) {
   }
 }
 
-List<Object?> _listIn(String? raw) => switch (_decode(raw)) {
-  final List<Object?> list => list,
-  _ => const [],
-};
+List<Object?> _listIn(String? raw) => _listOf(_decode(raw));
+
+List<Object?> _listOf(Object? json) => json is List<Object?> ? json : const [];
