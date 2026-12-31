@@ -191,8 +191,9 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
             const SizedBox(height: 8),
             const Text(
               'Sekali sentuh langsung tercatat tanpa membuka Rupopi. Tombolnya '
-              'diisi dari pengeluaran yang paling sering kamu catat, dan '
-              'catatannya masuk ke akunmu saat Rupopi dibuka.',
+              'diisi dari pengeluaran yang paling sering kamu catat. Untuk yang '
+              'lain, sentuh Suara lalu sebutkan, misalnya "makan siang 20 '
+              'ribu". Semuanya masuk ke akunmu saat Rupopi dibuka.',
               style: TextStyle(
                 color: SakuColors.inkMuted,
                 fontSize: 12,
