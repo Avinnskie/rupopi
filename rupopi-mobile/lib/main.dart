@@ -14,6 +14,7 @@ import 'package:sakuflow/src/lib/rive_runtime_service.dart';
 import 'src/app/app_entry_gate.dart';
 import 'src/app/app_lock_gate.dart';
 import 'src/app/connection_needed_app.dart';
+import 'src/components/molecules/desktop_browser_banner.dart';
 import 'src/components/providers/index.dart';
 
 Future<void> main() async {
@@ -103,7 +104,9 @@ class RupopiApp extends StatelessWidget {
           navigatorKey: rupopiNavigatorKey,
           builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
             value: SakuTheme.overlayStyle,
-            child: AppLockGate(child: child ?? const SizedBox.shrink()),
+            child: DesktopBrowserNotice(
+              child: AppLockGate(child: child ?? const SizedBox.shrink()),
+            ),
           ),
           home: const AppEntryGate(),
         ),
