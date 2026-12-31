@@ -22,8 +22,8 @@ import {
 import type { AdminRegistration, AuditEntry, Quota } from "@/lib/early-access/types";
 
 const BUTTON = "min-h-12 cursor-pointer rounded-full px-5 text-[16px] font-semibold";
-const PRIMARY = `${BUTTON} bg-night text-white`;
-const SECONDARY = `${BUTTON} bg-mist`;
+const PRIMARY = `${BUTTON} bg-ink-fill text-white`;
+const SECONDARY = `${BUTTON} bg-mist text-ink-main`;
 
 const date = (ms: number) =>
   new Date(ms).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -132,13 +132,13 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
         <dl className="flex flex-col gap-2.5 text-[16px]">
           {facts.map(([name, value]) => (
             <div key={name} className="grid grid-cols-[9rem_1fr] gap-3">
-              <dt className="text-night-soft">{name}</dt>
+              <dt className="text-ink-soft">{name}</dt>
               <dd className="font-semibold">{value}</dd>
             </div>
           ))}
         </dl>
       ) : (
-        <p className="text-[16px] leading-relaxed text-night-soft">
+        <p className="text-[16px] leading-relaxed text-ink-soft">
           Orangnya sudah menghapus datanya, tetapi ia pernah diundang. Cabut dulu aksesnya di TestFlight atau Google Play
           beserta akun Rupopi-nya, baru bebaskan kursinya.
         </p>
@@ -146,7 +146,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
 
       <div className="flex flex-col gap-4">
         {problem && (
-          <p role="alert" className="rounded-[16px] bg-[#fde7e4] px-4 py-3 text-[15px] font-semibold">
+          <p role="alert" className="rounded-[16px] bg-danger-bg px-4 py-3 text-[15px] font-semibold text-ink-main">
             {problem}
           </p>
         )}
@@ -167,7 +167,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
           <>
             {!r.isErased && (next.includes("approved") || r.holdsSeat) && !isStuckSeat && (
               <fieldset className="flex flex-wrap items-center gap-2">
-                <legend className="mb-2 text-[15px] font-semibold text-night-soft">Batch</legend>
+                <legend className="mb-2 text-[15px] font-semibold text-ink-soft">Batch</legend>
                 {COHORTS.map((c) => (
                   <button
                     key={c.value}
@@ -177,7 +177,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
                       setCohort(c.value);
                       if (r.holdsSeat && c.value !== r.cohort) void send({ type: "cohort", cohort: c.value });
                     }}
-                    className={`${BUTTON} ${(r.holdsSeat ? r.cohort : cohort) === c.value ? "bg-rupi" : "bg-mist"}`}
+                    className={`${BUTTON} ${(r.holdsSeat ? r.cohort : cohort) === c.value ? "bg-rupi text-night" : "bg-mist text-ink-main"}`}
                   >
                     {c.label}
                   </button>
@@ -275,7 +275,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
         )}
 
         {r.status === "approved" && !r.isVerified && (
-          <p className="text-[15px] leading-relaxed text-night-soft">
+          <p className="text-[15px] leading-relaxed text-ink-soft">
             {r.isLinkPending
               ? "Menunggu peserta memastikan emailnya. Setelah itu undangannya baru bisa dikirim."
               : "Undangan baru bisa dikirim setelah peserta memastikan emailnya."}
@@ -290,7 +290,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
               rows={8}
               value={invitation(r.nickname, link)}
               aria-label="Pesan verifikasi"
-              className="w-full resize-y rounded-[14px] bg-white p-3.5 text-[15px] leading-relaxed focus:outline-3 focus:outline-night"
+              className="w-full resize-y rounded-[14px] bg-card p-3.5 text-[15px] leading-relaxed text-ink-main focus:outline-3 focus:outline-ink-main"
             />
             <div className="flex flex-wrap gap-2">
               <a
@@ -299,7 +299,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
               >
                 Tulis email
               </a>
-              <button type="button" onClick={copy} className={`${BUTTON} bg-white`}>
+              <button type="button" onClick={copy} className={`${BUTTON} bg-card text-ink-main`}>
                 {isCopied ? "Tersalin" : "Salin pesan"}
               </button>
             </div>
@@ -312,7 +312,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
               <li key={h.id}>
                 <span className="font-semibold">{ACTIONS[h.action]}</span>
                 {h.action === "status" && h.to && ` ke ${labelOf(STATUSES, h.to)}`}
-                <span className="block text-night-soft">
+                <span className="block text-ink-soft">
                   {date(h.at)}, oleh {ACTORS[h.actor] ?? "admin"}
                 </span>
               </li>
