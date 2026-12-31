@@ -59,7 +59,7 @@ export function VerifyPanel() {
     return (
       <Message title="Emailmu sudah dipastikan" mood="happy">
         <p>Undangan dan cara memasangnya kami kirim ke email yang sama.</p>
-        <div className={`${RULE} mt-7 pt-7 text-night`}>
+        <div className={`${RULE} mt-7 pt-7 text-ink-main`}>
           <PrivateLink token={result.manageToken} />
         </div>
         <p className="mt-5 text-[15px]">Tautan pribadi yang lama sudah tidak berlaku.</p>
@@ -84,11 +84,11 @@ export function VerifyPanel() {
   return (
     <Message title={person.nickname ? `Halo, ${person.nickname}` : "Halo"} mood="happy">
       <p>
-        Email <strong className="text-night">{person.emailHint}</strong> terpilih untuk Early Access Rupopi. Pastikan dulu
+        Email <strong className="text-ink-main">{person.emailHint}</strong> terpilih untuk Early Access Rupopi. Pastikan dulu
         kamu memang yang mendaftar.
       </p>
       {problem && (
-        <p role="alert" className="mt-5 rounded-[16px] bg-[#fde7e4] px-4 py-3 font-semibold text-night">
+        <p role="alert" className="mt-5 rounded-[16px] bg-danger-bg px-4 py-3 font-semibold text-ink-main">
           {problem}
         </p>
       )}
@@ -97,7 +97,7 @@ export function VerifyPanel() {
           type="button"
           aria-disabled={isBusy}
           onClick={() => answer(true)}
-          className={`${BUTTON} w-full cursor-pointer bg-night text-white`}
+          className={`${BUTTON} w-full cursor-pointer bg-ink-fill text-white`}
         >
           Ya, aku yang mendaftar
         </button>
@@ -105,7 +105,7 @@ export function VerifyPanel() {
           type="button"
           aria-disabled={isBusy}
           onClick={() => answer(false)}
-          className={`${BUTTON} w-full cursor-pointer whitespace-normal bg-mist text-night`}
+          className={`${BUTTON} w-full cursor-pointer whitespace-normal bg-mist text-ink-main`}
         >
           Bukan aku, hapus datanya
         </button>
