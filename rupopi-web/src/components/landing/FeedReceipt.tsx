@@ -142,7 +142,7 @@ export function FeedReceipt() {
     <section
       ref={root}
       id="scan"
-      className="relative grid min-h-lvh grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-8 overflow-hidden bg-white px-gutter pb-10 pt-[104px] desk:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] desk:gap-[clamp(28px,4vw,72px)] desk:pt-[60px] max-desk:live:h-lvh max-desk:live:grid-rows-[auto_minmax(0,1fr)] max-desk:live:content-stretch max-desk:live:gap-4 max-desk:live:pb-[calc(20px+var(--spacing-bar))] max-desk:live:pt-[clamp(56px,11svh,84px)]"
+      className="relative grid min-h-lvh grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-8 overflow-hidden bg-page px-gutter pb-10 pt-[104px] transition-colors duration-300 desk:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] desk:gap-[clamp(28px,4vw,72px)] desk:pt-[60px] max-desk:live:h-lvh max-desk:live:grid-rows-[auto_minmax(0,1fr)] max-desk:live:content-stretch max-desk:live:gap-4 max-desk:live:pb-[calc(20px+var(--spacing-bar))] max-desk:live:pt-[clamp(56px,11svh,84px)]"
       aria-labelledby="scan-title"
     >
       <div className="w-full desk:max-w-[480px] desk:justify-self-start">
@@ -169,7 +169,7 @@ export function FeedReceipt() {
         {/* Struk turun ke balik badan Rupi, jadi jalurnya dipotong di dalam badan */}
         <div className="lp-lane relative live:-mx-[30%] live:-mt-[30svh] live:overflow-hidden live:pb-[34%] live:pt-[30svh] max-desk:live:mx-[calc((100%-100vw)/2+var(--spacing-gutter))] max-desk:live:mt-0 max-desk:live:pt-1.5">
           <div
-            className={`lp-receipt relative mx-auto w-[78%] bg-cream px-5 pb-[26px] pt-[22px] text-[14px] leading-[1.3] live:w-[52%] max-desk:live:w-[min(17.8em,100%)] max-desk:live:px-[1.2em] max-desk:live:pb-[1.5em] max-desk:live:pt-[1.1em] max-desk:live:text-[clamp(8.5px,1.75svh,18px)] ${TORN_EDGE}`}
+            className={`lp-receipt relative mx-auto w-[78%] bg-cream px-5 pb-[26px] pt-[22px] text-[14px] leading-[1.3] text-night live:w-[52%] max-desk:live:w-[min(17.8em,100%)] max-desk:live:px-[1.2em] max-desk:live:pb-[1.5em] max-desk:live:pt-[1.1em] max-desk:live:text-[clamp(8.5px,1.75svh,18px)] ${TORN_EDGE}`}
             aria-label="Contoh struk belanja"
           >
             <p className="text-pretty text-[17px] font-bold max-desk:live:text-[1.3em]">Toko Bu Sri</p>
@@ -214,7 +214,7 @@ export function FeedReceipt() {
               >
                 <Image src={`/landing/${g.img}.webp`} alt="" width={96} height={96} className="size-full" />
               </span>
-              <span className="self-end text-[17px] text-night-soft">{g.label}</span>
+              <span className="self-end text-[17px] text-ink-soft">{g.label}</span>
               <span
                 className="self-start text-[clamp(20px,1.9vw,28px)] font-bold tracking-[-0.02em] tabular-nums"
                 data-amount={amount}
