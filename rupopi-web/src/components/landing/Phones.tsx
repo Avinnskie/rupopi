@@ -67,7 +67,7 @@ export function Phones() {
   return (
     <section
       ref={root}
-      className="bg-white px-gutter pt-[18svh] text-center"
+      className="bg-page px-gutter pt-[18svh] text-center transition-colors duration-300"
       aria-labelledby="phones-title"
     >
       <h2
@@ -78,7 +78,7 @@ export function Phones() {
       </h2>
       <div className="lp-phones__stage relative mt-[10svh] flex h-[min(118vw,700px)] items-start justify-center overflow-hidden desk:h-[min(48vw,660px)] desk:overflow-visible desk:[clip-path:inset(-20%_-100vw_0_-100vw)]">
         {SCREENS.map((s, i) => (
-          <div key={s.src} className={`lp-phone w-[min(62vw,340px)] flex-none rounded-[50px] bg-night p-[9px] desk:w-[min(26vw,340px)] ${FAN[i]}`}>
+          <div key={s.src} className={`lp-phone w-[min(62vw,340px)] flex-none rounded-[50px] bg-night p-[9px] dark:bg-[#2F2838] dark:ring-1 dark:ring-line desk:w-[min(26vw,340px)] ${FAN[i]}`}>
             <Image
               src={s.src}
               alt={s.alt}
