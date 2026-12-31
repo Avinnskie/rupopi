@@ -73,7 +73,7 @@ export function Message({ title, mood, children }: Readonly<{ title: string; moo
   return (
     <Paper mood={mood}>
       <h1 className={`${HEADING} max-w-[11em] text-balance text-[34px] tab:text-[40px]`}>{title}</h1>
-      <div className="mt-4 text-[17px] leading-relaxed text-night-soft">{children}</div>
+      <div className="mt-4 text-[17px] leading-relaxed text-ink-soft">{children}</div>
     </Paper>
   );
 }
@@ -117,7 +117,7 @@ export function ManagePanel() {
     return (
       <Message title="Datamu sudah dihapus" mood="calm">
         <p>Email, nama, dan jawabanmu sudah tidak ada di penyimpanan kami. Tautan ini juga tidak berlaku lagi.</p>
-        <Link href="/" className={`${BUTTON} mt-7 w-full bg-night text-white`}>
+        <Link href="/" className={`${BUTTON} mt-7 w-full bg-ink-fill text-white`}>
           Ke halaman utama
         </Link>
       </Message>
@@ -129,7 +129,7 @@ export function ManagePanel() {
         <p>
           Halaman ini hanya bisa dibuka lewat tautan yang muncul setelah kamu mendaftar. Kalau tautannya hilang, kontak
           pengelolanya ada di{" "}
-          <Link href="/early-access/privasi/" className="font-bold text-night underline decoration-2 underline-offset-[5px]">
+          <Link href="/early-access/privasi/" className="font-bold text-ink-main underline decoration-2 underline-offset-[5px]">
             pemberitahuan privasi
           </Link>
           .
@@ -159,45 +159,45 @@ export function ManagePanel() {
         {person.nickname && (
           <div className="flex justify-between gap-6">
             <dt>Nama</dt>
-            <dd className="font-semibold text-night">{person.nickname}</dd>
+            <dd className="font-semibold text-ink-main">{person.nickname}</dd>
           </div>
         )}
         <div className="flex justify-between gap-6">
           <dt>Email</dt>
-          <dd className="min-w-0 break-all text-right font-semibold text-night">{person.emailHint}</dd>
+          <dd className="min-w-0 break-all text-right font-semibold text-ink-main">{person.emailHint}</dd>
         </div>
         <div className="flex justify-between gap-6">
           <dt>Mendaftar</dt>
-          <dd className="font-semibold text-night">
+          <dd className="font-semibold text-ink-main">
             {new Date(person.createdAt).toLocaleDateString("id-ID", { dateStyle: "long" })}
           </dd>
         </div>
       </dl>
       <div className={`${RULE} mt-7 flex flex-col gap-3 pt-7`}>
         {problem && (
-          <p role="alert" className="rounded-[16px] bg-[#fde7e4] px-4 py-3 font-semibold text-night">
+          <p role="alert" className="rounded-[16px] bg-danger-bg px-4 py-3 font-semibold text-ink-main">
             {problem}
           </p>
         )}
         {ask ? (
           <>
-            <p className="font-semibold text-night">{ASK[ask].question}</p>
+            <p className="font-semibold text-ink-main">{ASK[ask].question}</p>
             <button
               type="button"
               autoFocus
               aria-disabled={isBusy}
               onClick={() => run(ask)}
-              className={`${BUTTON} w-full cursor-pointer bg-night text-white`}
+              className={`${BUTTON} w-full cursor-pointer bg-ink-fill text-white`}
             >
               {isBusy ? "Memproses..." : ASK[ask].confirm}
             </button>
-            <button type="button" onClick={() => setAsk(null)} className={`${BUTTON} w-full cursor-pointer bg-mist text-night`}>
+            <button type="button" onClick={() => setAsk(null)} className={`${BUTTON} w-full cursor-pointer bg-mist text-ink-main`}>
               Tidak jadi
             </button>
           </>
         ) : (
           asks.map((a) => (
-            <button key={a} type="button" onClick={() => setAsk(a)} className={`${BUTTON} w-full cursor-pointer bg-mist text-night`}>
+            <button key={a} type="button" onClick={() => setAsk(a)} className={`${BUTTON} w-full cursor-pointer bg-mist text-ink-main`}>
               {ASK[a].open}
             </button>
           ))
