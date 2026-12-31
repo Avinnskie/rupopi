@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -45,6 +47,11 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const Color _androidAccentInk = Color(0xFF29222E);
+
+  /// Daftar ajakan mencatat yang sudah terjadwal. Widget membatalkan yang tidak
+  /// perlu lagi begitu ada yang dicatat dari sana, lihat `RupopiReminders` di
+  /// `RupopiQuickLogQueue.kt`.
+  static const _widgetReminderKey = 'rupopi_log_reminders';
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -114,8 +121,8 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
         category.channelId,
         category.channelName,
         channelDescription: category.channelDescription,
-        importance: Importance.high,
-        priority: Priority.high,
+        importance: _importanceOf(category),
+        priority: category.isQuiet ? Priority.defaultPriority : Priority.high,
         playSound: true,
         enableVibration: true,
         channelShowBadge: true,
@@ -123,6 +130,14 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
         category: AndroidNotificationCategory.reminder,
         color: _androidAccentInk,
         ticker: title ?? category.channelName,
+        actions: [
+          if (category.invitesLogging)
+            AndroidNotificationAction(
+              RupopiNotificationAction.openVoice.payload,
+              'Catat suara',
+              showsUserInterface: true,
+            ),
+        ],
         styleInformation: trimmedBody.isNotEmpty
             ? BigTextStyleInformation(
                 trimmedBody,
@@ -138,6 +153,16 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
         presentBadge: true,
       ),
     );
+  }
+
+  static Importance _importanceOf(RupopiNotificationCategory category) =>
+      category.isQuiet ? Importance.defaultImportance : Importance.high;
+
+  /// Tombol yang disentuh, atau isi notifikasinya kalau yang disentuh bukan
+  /// tombol.
+  static String? _payloadOf(NotificationResponse? response) {
+    final button = response?.actionId ?? '';
+    return button.isEmpty ? response?.payload : button;
   }
 
   Future<void> _ensureAndroidChannels() async {
@@ -156,7 +181,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
             category.channelId,
             category.channelName,
             description: category.channelDescription,
-            importance: Importance.high,
+            importance: _importanceOf(category),
             playSound: true,
             enableVibration: true,
             showBadge: true,
@@ -192,7 +217,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
       await _plugin.initialize(
         settings: settings,
         onDidReceiveNotificationResponse: (response) {
-          onSelectPayload(response.payload);
+          onSelectPayload(_payloadOf(response));
         },
       );
       await _ensureAndroidChannels();
@@ -292,7 +317,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
     try {
       final details = await _plugin.getNotificationAppLaunchDetails();
       if (details?.didNotificationLaunchApp == true) {
-        return details?.notificationResponse?.payload;
+        return _payloadOf(details?.notificationResponse);
       }
     } catch (e) {
       debugPrint('[RupopiNotif] getLaunchPayload failed: $e');
@@ -413,9 +438,26 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
           }
         }
       }
+      await _shareWithWidget(plans);
     } catch (e) {
       debugPrint('[RupopiNotif] syncScheduled failed: $e');
     }
+  }
+
+  Future<void> _shareWithWidget(List<ScheduledNotificationPlan> plans) async {
+    if (!Platform.isAndroid) return;
+    await HomeWidget.saveWidgetData<String>(
+      _widgetReminderKey,
+      jsonEncode([
+        for (final plan in plans)
+          if (plan.unneededSince case final since?)
+            {
+              'id': plan.id,
+              'since': since.millisecondsSinceEpoch,
+              'at': plan.scheduledAt.millisecondsSinceEpoch,
+            },
+      ]),
+    );
   }
 
   @override
@@ -423,6 +465,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
     if (!_isMobilePlatform) return;
     try {
       await _plugin.cancelAll();
+      await _shareWithWidget(const []);
     } catch (e) {
       debugPrint('[RupopiNotif] cancelAll failed: $e');
     }
