@@ -68,10 +68,81 @@ class FinanceProvider extends ChangeNotifier {
   final SharedWalletProvider? _shared;
 
   @override
+  void notifyListeners() {
+    _invalidateDerivedCache();
+    super.notifyListeners();
+  }
+
+  @override
   void dispose() {
     _isDisposed = true;
     _shared?.removeListener(notifyListeners);
     super.dispose();
+  }
+
+  // Cache hasil turunan yang di-invalidasi otomatis setiap data berubah atau
+  // hari berganti, supaya rebuild UI tidak menyapu seluruh riwayat berulang kali.
+  int _cachedDayStamp = -1;
+  List<WalletModel>? _cachedWallets;
+  List<WalletModel>? _cachedRecordWallets;
+  List<WalletModel>? _cachedActiveWallets;
+  Map<String, WalletModel>? _cachedWalletsById;
+  List<TransactionModel>? _cachedTransactions;
+  List<KnownMerchant>? _cachedKnownMerchants;
+  List<SpokenHabit>? _cachedSpokenHabits;
+  List<TransactionModel>? _cachedCurrentMonthTransactions;
+  Map<String, double>? _cachedCurrentMonthSpendByCategory;
+  List<BudgetModel>? _cachedCurrentMonthBudgets;
+  double? _cachedTotalBalance;
+  double? _cachedTotalEntrustedHeld;
+  double? _cachedCurrentMonthExpense;
+  double? _cachedTotalAllTimeExpense;
+  double? _cachedCurrentMonthIncome;
+  double? _cachedCurrentMonthSavingsFlow;
+  double? _cachedCurrentMonthVoucherSavings;
+  double? _cachedTotalAllTimeVoucherSavings;
+  int? _cachedCurrentMonthVoucherCount;
+  SafeToSpendSummary? _cachedSafeToSpendSummary;
+  WeeklyCheckInInsight? _cachedWeeklyCheckInInsight;
+  bool _hasCachedWeeklyCheckIn = false;
+  LoggingStreakSummary? _cachedLoggingStreak;
+  List<FinanceAlert>? _cachedActiveAlerts;
+
+  void _invalidateDerivedCache() {
+    _cachedDayStamp = -1;
+    _cachedWallets = null;
+    _cachedRecordWallets = null;
+    _cachedActiveWallets = null;
+    _cachedWalletsById = null;
+    _cachedTransactions = null;
+    _cachedKnownMerchants = null;
+    _cachedSpokenHabits = null;
+    _cachedCurrentMonthTransactions = null;
+    _cachedCurrentMonthSpendByCategory = null;
+    _cachedCurrentMonthBudgets = null;
+    _cachedTotalBalance = null;
+    _cachedTotalEntrustedHeld = null;
+    _cachedCurrentMonthExpense = null;
+    _cachedTotalAllTimeExpense = null;
+    _cachedCurrentMonthIncome = null;
+    _cachedCurrentMonthSavingsFlow = null;
+    _cachedCurrentMonthVoucherSavings = null;
+    _cachedTotalAllTimeVoucherSavings = null;
+    _cachedCurrentMonthVoucherCount = null;
+    _cachedSafeToSpendSummary = null;
+    _cachedWeeklyCheckInInsight = null;
+    _hasCachedWeeklyCheckIn = false;
+    _cachedLoggingStreak = null;
+    _cachedActiveAlerts = null;
+  }
+
+  void _ensureFreshDayCache() {
+    final now = DateTime.now();
+    final stamp = now.year * 10000 + now.month * 100 + now.day;
+    if (_cachedDayStamp != stamp) {
+      _invalidateDerivedCache();
+      _cachedDayStamp = stamp;
+    }
   }
 
   final Uuid _uuid = const Uuid();
@@ -144,21 +215,27 @@ class FinanceProvider extends ChangeNotifier {
   bool get isTotalWalletBalanceHidden =>
       _hideTotalWalletBalance || areAllWalletBalancesHidden;
 
-  List<WalletModel> get wallets => List.unmodifiable(_wallets);
+  List<WalletModel> get wallets =>
+      _cachedWallets ??= List.unmodifiable(_wallets);
 
   /// Dompet yang bisa dipilih saat mencatat: milik sendiri, lalu yang bersama.
-  List<WalletModel> get recordWallets => List.unmodifiable([
+  List<WalletModel> get recordWallets => _cachedRecordWallets ??=
+      List.unmodifiable([
         ..._wallets,
         ...?_shared?.wallets.map((w) => w.toWallet()),
       ]);
 
-  List<WalletModel> get activeWallets =>
+  List<WalletModel> get activeWallets => _cachedActiveWallets ??=
       _wallets.where((w) => w.isActive).toList(growable: false);
-  List<TransactionModel> get transactions => List.unmodifiable(_transactions);
+
+  List<TransactionModel> get transactions =>
+      _cachedTransactions ??= List.unmodifiable(_transactions);
 
   /// Toko yang pernah dicatat, paling sering lebih dulu lalu yang terbaru.
   /// Nama yang baru saja kamu betulkan jadi menang atas salah baca lamanya.
   List<KnownMerchant> get knownMerchants {
+    final cached = _cachedKnownMerchants;
+    if (cached != null) return cached;
     final counts = <String, int>{};
     final latest = <String, TransactionModel>{};
     for (final t in _transactions) {
@@ -182,19 +259,21 @@ class FinanceProvider extends ChangeNotifier {
             ? byCount
             : latest[b]!.occurredAt.compareTo(latest[a]!.occurredAt);
       });
-    return [
+    return _cachedKnownMerchants = List.unmodifiable([
       for (final key in keys.take(200))
         (
           name: latest[key]!.merchant!.trim(),
           categoryId: latest[key]!.categoryId,
         ),
-    ];
+    ]);
   }
 
   /// Nama yang pernah dicatat beserta kategori terakhirnya, yang terbaru lebih
   /// dulu. Catat Suara memakainya untuk mengenali nama yang salah dengar dan
   /// mengikuti kategori yang kamu betulkan.
   List<SpokenHabit> get spokenHabits {
+    final cached = _cachedSpokenHabits;
+    if (cached != null) return cached;
     final habits = <String, SpokenHabit>{};
     for (final t in _transactions) {
       if (habits.length >= 200) break;
@@ -211,7 +290,7 @@ class FinanceProvider extends ChangeNotifier {
         );
       }
     }
-    return habits.values.toList(growable: false);
+    return _cachedSpokenHabits = habits.values.toList(growable: false);
   }
 
   List<SavingsGoalModel> get savingsGoals => List.unmodifiable(_savingsGoals);
@@ -227,9 +306,10 @@ class FinanceProvider extends ChangeNotifier {
       .where((p) => p.status == PlannedPurchaseStatus.saved)
       .toList(growable: false);
 
-  Map<String, WalletModel> get walletsById => {
+  Map<String, WalletModel> get walletsById =>
+      _cachedWalletsById ??= Map.unmodifiable({
         for (final w in recordWallets) w.id: w,
-      };
+      });
 
   /// Dompet yang saldonya sudah diisi. Yang belum tidak ikut dijumlahkan.
   Iterable<WalletModel> get _countedWallets =>
@@ -240,14 +320,18 @@ class FinanceProvider extends ChangeNotifier {
       .where((w) => w.isActive && !w.isBalanceKnown)
       .toList(growable: false);
 
-  double get totalBalance =>
-      _countedWallets.fold(0.0, (sum, w) => sum + w.balance);
+  double get totalBalance => _cachedTotalBalance ??=
+      _countedWallets.fold<double>(0.0, (sum, w) => sum + w.balance);
 
   double get totalEntrustedHeld {
+    final cached = _cachedTotalEntrustedHeld;
+    if (cached != null) return cached;
     final countedIds = _countedWallets.map((w) => w.id).toSet();
-    return _entrustedFunds
+    final value = _entrustedFunds
         .where((f) => !f.isSettled && countedIds.contains(f.walletId))
-        .fold(0.0, (sum, f) => sum + f.remainingAmount);
+        .fold<double>(0.0, (sum, f) => sum + f.remainingAmount);
+    _cachedTotalEntrustedHeld = value;
+    return value;
   }
 
   double get totalPersonalBalance => totalBalance - totalEntrustedHeld;
@@ -262,39 +346,55 @@ class FinanceProvider extends ChangeNotifier {
     return wallet.balance - entrustedAmountForWallet(walletId);
   }
 
-  double get currentMonthVoucherSavings => currentMonthTransactions
-      .where((t) => !t.isEntrusted && t.discountAmount > 0)
-      .fold(0.0, (sum, t) => sum + t.discountAmount);
+  double get currentMonthVoucherSavings {
+    _ensureFreshDayCache();
+    return _cachedCurrentMonthVoucherSavings ??= currentMonthTransactions
+        .where((t) => !t.isEntrusted && t.discountAmount > 0)
+        .fold<double>(0.0, (sum, t) => sum + t.discountAmount);
+  }
 
-  double get totalAllTimeVoucherSavings => _transactions
-      .where((t) => !t.isEntrusted && t.discountAmount > 0)
-      .fold(0.0, (sum, t) => sum + t.discountAmount);
+  double get totalAllTimeVoucherSavings =>
+      _cachedTotalAllTimeVoucherSavings ??= _transactions
+          .where((t) => !t.isEntrusted && t.discountAmount > 0)
+          .fold<double>(0.0, (sum, t) => sum + t.discountAmount);
 
-  int get currentMonthVoucherCount => currentMonthTransactions
-      .where((t) => !t.isEntrusted && t.discountAmount > 0)
-      .length;
+  int get currentMonthVoucherCount {
+    _ensureFreshDayCache();
+    return _cachedCurrentMonthVoucherCount ??= currentMonthTransactions
+        .where((t) => !t.isEntrusted && t.discountAmount > 0)
+        .length;
+  }
 
-  SafeToSpendSummary get safeToSpendSummary =>
-      FinancePlannerEngine.computeSafeToSpend(
-        wallets: _wallets,
-        entrustedFunds: _entrustedFunds,
-        billsDebts: _billsDebts,
-        currentMonthBudgets: currentMonthBudgets,
-        currentMonthSpendByCategory: currentMonthSpendByCategory,
-        nextAllowanceDate: _nextAllowanceDate,
-      );
+  SafeToSpendSummary get safeToSpendSummary {
+    _ensureFreshDayCache();
+    return _cachedSafeToSpendSummary ??= FinancePlannerEngine.computeSafeToSpend(
+      wallets: _wallets,
+      entrustedFunds: _entrustedFunds,
+      billsDebts: _billsDebts,
+      currentMonthBudgets: currentMonthBudgets,
+      currentMonthSpendByCategory: currentMonthSpendByCategory,
+      nextAllowanceDate: _nextAllowanceDate,
+    );
+  }
 
-  WeeklyCheckInInsight? get weeklyCheckInInsight =>
-      FinancePlannerEngine.computeWeeklyCheckIn(
-        transactions: _transactions,
-        currentMonthBudgets: currentMonthBudgets,
-        dismissedWeekKeys: _dismissedCheckInWeeks,
-      );
+  WeeklyCheckInInsight? get weeklyCheckInInsight {
+    _ensureFreshDayCache();
+    if (_hasCachedWeeklyCheckIn) return _cachedWeeklyCheckInInsight;
+    _hasCachedWeeklyCheckIn = true;
+    return _cachedWeeklyCheckInInsight =
+        FinancePlannerEngine.computeWeeklyCheckIn(
+          transactions: _transactions,
+          currentMonthBudgets: currentMonthBudgets,
+          dismissedWeekKeys: _dismissedCheckInWeeks,
+        );
+  }
 
-  LoggingStreakSummary get loggingStreak =>
-      FinancePlannerEngine.computeLoggingStreak(
-        transactions: _transactions,
-      );
+  LoggingStreakSummary get loggingStreak {
+    _ensureFreshDayCache();
+    return _cachedLoggingStreak ??= FinancePlannerEngine.computeLoggingStreak(
+      transactions: _transactions,
+    );
+  }
 
   double get totalSavingsCollected =>
       _savingsGoals.fold(0.0, (sum, g) => sum + g.currentAmount);
@@ -305,28 +405,43 @@ class FinanceProvider extends ChangeNotifier {
   String get currentMonthKey => SakuFormatters.monthKey(DateTime.now());
 
   List<TransactionModel> get currentMonthTransactions {
+    _ensureFreshDayCache();
+    final cached = _cachedCurrentMonthTransactions;
+    if (cached != null) return cached;
     final now = DateTime.now();
-    return _transactions
-        .where((t) =>
-            t.occurredAt.year == now.year && t.occurredAt.month == now.month)
-        .toList();
+    return _cachedCurrentMonthTransactions = List.unmodifiable(
+      _transactions.where(
+        (t) => t.occurredAt.year == now.year && t.occurredAt.month == now.month,
+      ),
+    );
   }
 
-  double get currentMonthExpense => currentMonthTransactions
-      .where((t) => t.isNetOutflow)
-      .fold(0.0, (sum, t) => sum + t.amount);
+  double get currentMonthExpense {
+    _ensureFreshDayCache();
+    return _cachedCurrentMonthExpense ??= currentMonthTransactions
+        .where((t) => t.isNetOutflow)
+        .fold<double>(0.0, (sum, t) => sum + t.amount);
+  }
 
-  double get totalAllTimeExpense => _transactions
-      .where((t) => t.isNetOutflow)
-      .fold(0.0, (sum, t) => sum + t.amount);
+  double get totalAllTimeExpense => _cachedTotalAllTimeExpense ??=
+      _transactions.where((t) => t.isNetOutflow).fold<double>(
+        0.0,
+        (sum, t) => sum + t.amount,
+      );
 
-  double get currentMonthIncome => currentMonthTransactions
-      .where((t) => t.type == TransactionType.income && !t.isEntrusted)
-      .fold(0.0, (sum, t) => sum + t.amount);
+  double get currentMonthIncome {
+    _ensureFreshDayCache();
+    return _cachedCurrentMonthIncome ??= currentMonthTransactions
+        .where((t) => t.type == TransactionType.income && !t.isEntrusted)
+        .fold<double>(0.0, (sum, t) => sum + t.amount);
+  }
 
-  double get currentMonthSavingsFlow => currentMonthTransactions
-      .where((t) => t.type == TransactionType.savings)
-      .fold(0.0, (sum, t) => sum + t.amount);
+  double get currentMonthSavingsFlow {
+    _ensureFreshDayCache();
+    return _cachedCurrentMonthSavingsFlow ??= currentMonthTransactions
+        .where((t) => t.type == TransactionType.savings)
+        .fold<double>(0.0, (sum, t) => sum + t.amount);
+  }
 
   double get monthlySavingsRate {
     if (currentMonthIncome <= 0) return 0;
@@ -336,19 +451,25 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   Map<String, double> get currentMonthSpendByCategory {
+    _ensureFreshDayCache();
+    final cached = _cachedCurrentMonthSpendByCategory;
+    if (cached != null) return cached;
     final map = <String, double>{};
     for (final tx in currentMonthTransactions) {
       if (tx.isNetOutflow) {
         map[tx.categoryId] = (map[tx.categoryId] ?? 0) + tx.amount;
       }
     }
-    return map;
+    return _cachedCurrentMonthSpendByCategory = Map.unmodifiable(map);
   }
 
   /// Budget yang berlaku bulan ini, termasuk yang diteruskan dari bulan
   /// sebelumnya. Lihat [BudgetModel.activeIn].
-  List<BudgetModel> get currentMonthBudgets =>
-      BudgetModel.activeIn(currentMonthKey, _budgets);
+  List<BudgetModel> get currentMonthBudgets {
+    _ensureFreshDayCache();
+    return _cachedCurrentMonthBudgets ??=
+        List.unmodifiable(BudgetModel.activeIn(currentMonthKey, _budgets));
+  }
 
   double get totalUnpaidBills => _billsDebts
       .where((b) =>
@@ -415,6 +536,9 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   List<FinanceAlert> get activeAlerts {
+    _ensureFreshDayCache();
+    final cached = _cachedActiveAlerts;
+    if (cached != null) return cached;
     final alerts = <FinanceAlert>[];
     final spendMap = currentMonthSpendByCategory;
 
@@ -465,7 +589,7 @@ class FinanceProvider extends ChangeNotifier {
         );
       }
     }
-    return alerts;
+    return _cachedActiveAlerts = List.unmodifiable(alerts);
   }
 
   /// Kalau [isQuiet], layar yang sedang tampil tidak diganti layar memuat.
@@ -648,6 +772,7 @@ class FinanceProvider extends ChangeNotifier {
     _billsDebts = snapshot.billsDebts;
     _entrustedFunds = snapshot.entrustedFunds;
     _plannedPurchases = snapshot.plannedPurchases;
+    _invalidateDerivedCache();
   }
 
   int _revision = 0;

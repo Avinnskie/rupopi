@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
@@ -39,11 +38,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   static const int _maxHistoryLength = 24;
 
   int _tabIndex = 0;
+  final Set<int> _visitedTabs = <int>{0};
   PlanningTab _planningInitialTab = PlanningTab.savings;
   final List<int> _tabHistory = <int>[];
   final BackInterceptController _childBackController =
       BackInterceptController();
   DateTime? _lastExitAttempt;
+  Timer? _syncDebounce;
   FinanceProvider? _financeRef;
   NotificationProvider? _notificationRef;
   AuthProvider? _authRef;
@@ -93,25 +94,33 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final cycleDay = auth.allowanceCycleDay;
     if (cycleDay != null) await finance.adoptAllowanceCycleDay(cycleDay);
     if (!mounted) return;
-    await HomeWidgetSyncService.instance.initialize();
-    await HomeWidgetSyncService.instance.syncFromFinance(
-      finance,
-      userName: auth.displayName,
-      force: true,
-    );
-    if (!mounted) return;
-    await notifications.initialize(
-      scopeKey: auth.user?.uid ?? 'guest_demo',
-      allowanceCycleDay: auth.profile?.allowanceCycleDay ?? 1,
-      requestPermissionOnInit: true,
-    );
-    if (!mounted) return;
-    await notifications.syncWithFinance(
-      finance,
-      allowanceCycleDay: auth.profile?.allowanceCycleDay ?? 1,
-      forceReschedule: true,
-      emitInstantBudgetAlerts: false,
-    );
+    // Sinkronisasi widget dan penyiapan notifikasi dijalankan paralel agar
+    // pembukaan awal terasa lebih ringan dan cepat.
+    await Future.wait<void>([
+      () async {
+        await HomeWidgetSyncService.instance.initialize();
+        if (!mounted) return;
+        await HomeWidgetSyncService.instance.syncFromFinance(
+          finance,
+          userName: auth.displayName,
+          force: true,
+        );
+      }(),
+      () async {
+        await notifications.initialize(
+          scopeKey: auth.user?.uid ?? 'guest_demo',
+          allowanceCycleDay: auth.profile?.allowanceCycleDay ?? 1,
+          requestPermissionOnInit: true,
+        );
+        if (!mounted) return;
+        await notifications.syncWithFinance(
+          finance,
+          allowanceCycleDay: auth.profile?.allowanceCycleDay ?? 1,
+          forceReschedule: true,
+          emitInstantBudgetAlerts: false,
+        );
+      }(),
+    ]);
     if (!mounted) return;
     _handleNotificationTap();
     final initialWidgetAction =
@@ -159,27 +168,39 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _handleFinanceChanged() {
     final finance = _financeRef;
-    final notifications = _notificationRef;
     if (finance == null || finance.isLoading) return;
     unawaited(_takeQuickLogs());
     final notice = finance.takeNotice();
     if (notice != null && mounted) {
-      SakuToast.warning(context, title: 'Ada yang belum tersimpan', subtitle: notice);
-    }
-    unawaited(
-      HomeWidgetSyncService.instance.syncFromFinance(
-        finance,
-        userName: _authRef?.displayName ?? 'Kamu',
-      ),
-    );
-    if (notifications != null) {
-      unawaited(
-        notifications.syncWithFinance(
-          finance,
-          allowanceCycleDay: _authRef?.profile?.allowanceCycleDay ?? 1,
-        ),
+      SakuToast.warning(
+        context,
+        title: 'Ada yang belum tersimpan',
+        subtitle: notice,
       );
     }
+    // Gabungkan pembaruan cepat berturut-turut agar plugin widget & jadwal
+    // notifikasi tidak dipanggil berulang kali dalam satu rentang singkat.
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      final activeFinance = _financeRef;
+      if (activeFinance == null || activeFinance.isLoading) return;
+      unawaited(
+        HomeWidgetSyncService.instance.syncFromFinance(
+          activeFinance,
+          userName: _authRef?.displayName ?? 'Kamu',
+        ),
+      );
+      final notifications = _notificationRef;
+      if (notifications != null) {
+        unawaited(
+          notifications.syncWithFinance(
+            activeFinance,
+            allowanceCycleDay: _authRef?.profile?.allowanceCycleDay ?? 1,
+          ),
+        );
+      }
+    });
   }
 
   /// Widget dan notifikasi tidak boleh membuka apa pun di balik layar kunci,
@@ -299,6 +320,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _syncDebounce?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _widgetClickSub?.cancel();
     _authRef?.removeListener(_handleProfileChanged);
@@ -309,16 +331,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _setTab(int index, {bool recordHistory = true}) {
     if (index == _tabIndex) return;
-    if (index == 2 && AppPlatform.isWeb) {
-      // Di web tidak ada pemindai struk, jadi belanjanya dicatat sendiri.
-      unawaited(
-        TransactionCalculatorPage.open(
-          context,
-          draft: _financeRef?.consumeScannerDraft(),
-        ),
-      );
-      return;
-    }
     setState(() {
       if (recordHistory) {
         if (_tabHistory.isEmpty || _tabHistory.last != _tabIndex) {
@@ -329,6 +341,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       }
       _tabIndex = index;
+      if (index != 2) _visitedTabs.add(index);
       _lastExitAttempt = null;
     });
   }
@@ -412,50 +425,47 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             : Stack(
                 fit: StackFit.expand,
                 children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 240),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    layoutBuilder: (currentChild, previousChildren) => Stack(
-                      alignment: Alignment.topCenter,
-                      fit: StackFit.expand,
-                      children: [
-                        ...previousChildren,
-                        ?currentChild,
-                      ],
-                    ),
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 0.025),
-                          end: Offset.zero,
-                        ).animate(anim),
-                        child: child,
+                  // Tab utama (Beranda, Rencana, Dompet, Profil) dibuat lazy
+                  // lalu dipertahankan di memori agar perpindahan tab instan
+                  // tanpa membongkar ulang state & posisi scroll.
+                  // Tab 2 (Scan) tetap on-demand agar kamera selalu dilepas saat keluar.
+                  IndexedStack(
+                    index: _tabIndex,
+                    children: [
+                      HomePage(
+                        onNavigateTab: _setTab,
+                        onOpenPlanningTab: _openPlanningTab,
+                        backController: _tabIndex == 0
+                            ? _childBackController
+                            : null,
                       ),
-                    ),
-                    child: KeyedSubtree(
-                      key: ValueKey<int>(_tabIndex),
-                      child: switch (_tabIndex) {
-                        0 => HomePage(
-                            onNavigateTab: _setTab,
-                            onOpenPlanningTab: _openPlanningTab,
-                            backController: _childBackController,
-                          ),
-                        1 => PlanningPage(
-                            onNavigateToScanner: () => _setTab(2),
-                            initialTab: _planningInitialTab,
-                            backController: _childBackController,
-                          ),
-                        2 => ScannerPage(
-                            onReceiptSaved: () => _setTab(0),
-                            onBack: _handleSystemBack,
-                            backController: _childBackController,
-                          ),
-                        3 => const WalletsPage(),
-                        _ => const AccountPage(embeddedInShell: true),
-                      },
-                    ),
+                      if (_visitedTabs.contains(1))
+                        PlanningPage(
+                          onNavigateToScanner: () => _setTab(2),
+                          initialTab: _planningInitialTab,
+                          backController: _tabIndex == 1
+                              ? _childBackController
+                              : null,
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (_tabIndex == 2)
+                        ScannerPage(
+                          onReceiptSaved: () => _setTab(0),
+                          onBack: _handleSystemBack,
+                          backController: _childBackController,
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (_visitedTabs.contains(3))
+                        const WalletsPage()
+                      else
+                        const SizedBox.shrink(),
+                      if (_visitedTabs.contains(4))
+                        const AccountPage(embeddedInShell: true)
+                      else
+                        const SizedBox.shrink(),
+                    ],
                   ),
                   if (_tabIndex != 2)
                     Positioned(
@@ -465,7 +475,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       child: FloatingNavDock(
                         currentIndex: _tabIndex,
                         onSelected: _setTab,
-                        canScan: !AppPlatform.isWeb,
                         onCenterLongPress: () => VoiceExpensePage.open(context),
                         onVoiceTap: () => VoiceExpensePage.open(context),
                       ),

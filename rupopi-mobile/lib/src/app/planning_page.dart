@@ -36,6 +36,10 @@ class _PlanningPageState extends State<PlanningPage> {
   @override
   void didUpdateWidget(covariant PlanningPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab &&
+        widget.initialTab != _activeTab) {
+      _activeTab = widget.initialTab;
+    }
     if (oldWidget.backController != widget.backController) {
       oldWidget.backController?.detach(_handleBack);
       widget.backController?.attach(_handleBack);
