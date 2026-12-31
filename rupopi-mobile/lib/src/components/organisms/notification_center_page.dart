@@ -166,11 +166,10 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                     Text(
                       AppPlatform.isWeb
                           ? 'Pengingat harian belum ada di versi web'
-                          : !prefs.enabled || !prefs.dailyNoLogReminder
+                          : prefs.activeSlots.isEmpty
                           ? 'Pengingat harian sedang dimatikan'
-                          : provider.hasLoggedToday
-                          ? 'Pengingat berikutnya besok pukul ${prefs.formattedDailyTime}'
-                          : 'Pengingat otomatis pukul ${prefs.formattedDailyTime}',
+                          : 'Pengingat berikutnya '
+                                '${provider.nextLogReminder ?? 'segera dijadwalkan'}',
                       style: const TextStyle(
                         color: SakuColors.inkMuted,
                         fontSize: 11.5,
@@ -364,46 +363,48 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
               ),
               child: Column(
                 children: [
-                  _ReminderToggleRow(
-                    title: 'Pengingat Catat Harian',
-                    subtitle: 'Ingatkan bila hari ini belum ada catatan',
-                    value: prefs.dailyNoLogReminder,
-                    trailingChip: prefs.dailyNoLogReminder
-                        ? BouncyTap(
-                            scaleDown: 0.94,
-                            onTap: () => SakuPage.open<void>(
-                              context,
-                              (_) => const _DailyReminderTimePage(),
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
+                  for (final slot in ReminderSlot.values) ...[
+                    _ReminderToggleRow(
+                      title: slot.label,
+                      subtitle: slot.hint,
+                      value: prefs.timeOf(slot).isOn,
+                      trailingChip: prefs.timeOf(slot).isOn
+                          ? BouncyTap(
+                              scaleDown: 0.94,
+                              onTap: () => SakuPage.open<void>(
+                                context,
+                                (_) => _ReminderTimePage(slot),
                               ),
-                              decoration: BoxDecoration(
-                                color: SakuColors.limeSoft,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                prefs.formattedDailyTime,
-                                style: const TextStyle(
-                                  color: SakuColors.ink,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: SakuColors.limeSoft,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  prefs.timeOf(slot).label,
+                                  style: const TextStyle(
+                                    color: SakuColors.ink,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                            ),
-                          )
-                        : null,
-                    onChanged: (v) => provider.updatePreferences(
-                      prefs.copyWith(dailyNoLogReminder: v),
+                            )
+                          : null,
+                      onChanged: (v) => provider.updatePreferences(
+                        prefs.withTime(slot, prefs.timeOf(slot).switched(v)),
+                      ),
                     ),
-                  ),
-                  const Divider(
-                    height: 1,
-                    indent: 16,
-                    color: SakuColors.border,
-                  ),
+                    const Divider(
+                      height: 1,
+                      indent: 16,
+                      color: SakuColors.border,
+                    ),
+                  ],
                   _ReminderToggleRow(
                     title: 'Jatuh Tempo Tagihan',
                     subtitle: 'Pengingat H-1 dan saat hari jatuh tempo',
@@ -915,52 +916,80 @@ class _CustomReminderRow extends StatelessWidget {
   }
 }
 
-/// Mengatur jam pengingat harian. Dipilih langsung tersimpan.
-class _DailyReminderTimePage extends StatelessWidget {
-  const _DailyReminderTimePage();
+/// Mengatur jam satu pengingat. Dipilih langsung tersimpan.
+class _ReminderTimePage extends StatelessWidget {
+  const _ReminderTimePage(this.slot);
 
-  static const _quickHours = [19, 20, 21, 22];
+  final ReminderSlot slot;
 
-  Future<void> _save(BuildContext context, int hour, int minute) async {
+  List<ReminderTime> get _choices => switch (slot) {
+    ReminderSlot.morning => const [
+      ReminderTime(6, 0),
+      ReminderTime(6, 30),
+      ReminderTime(7, 0),
+      ReminderTime(8, 0),
+    ],
+    ReminderSlot.lunch => const [
+      ReminderTime(12, 0),
+      ReminderTime(12, 30),
+      ReminderTime(13, 0),
+      ReminderTime(13, 30),
+    ],
+    ReminderSlot.afterWork => const [
+      ReminderTime(16, 0),
+      ReminderTime(17, 0),
+      ReminderTime(17, 30),
+      ReminderTime(18, 30),
+    ],
+    ReminderSlot.night => const [
+      ReminderTime(19, 0),
+      ReminderTime(20, 0),
+      ReminderTime(21, 0),
+      ReminderTime(22, 0),
+    ],
+  };
+
+  Future<void> _save(BuildContext context, ReminderTime time) async {
     final provider = context.read<NotificationProvider>();
-    await provider.updatePreferences(
-      provider.preferences.copyWith(
-        dailyReminderHour: hour,
-        dailyReminderMinute: minute,
-      ),
-    );
+    await provider.updatePreferences(provider.preferences.withTime(slot, time));
     if (context.mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _pickOther(BuildContext context) async {
-    final prefs = context.read<NotificationProvider>().preferences;
+  Future<void> _pickOther(BuildContext context, ReminderTime current) async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(
-        hour: prefs.dailyReminderHour,
-        minute: prefs.dailyReminderMinute,
-      ),
+      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
     );
     if (picked != null && context.mounted) {
-      await _save(context, picked.hour, picked.minute);
+      await _save(context, ReminderTime(picked.hour, picked.minute));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final prefs = context.watch<NotificationProvider>().preferences;
-    final isCustom =
-        prefs.dailyReminderMinute != 0 ||
-        !_quickHours.contains(prefs.dailyReminderHour);
+    final current = context
+        .watch<NotificationProvider>()
+        .preferences
+        .timeOf(slot);
+    final isCustom = !_choices.contains(current);
 
     return SakuPage(
-      title: 'Jam Pengingat Harian',
+      title: slot == ReminderSlot.night
+          ? 'Jam Pengingat Harian'
+          : 'Jam ${slot.label}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Hanya dikirim bila kamu belum mencatat transaksi hari itu.',
-            style: TextStyle(
+          Text(
+            switch (slot) {
+              ReminderSlot.morning =>
+                'Dilewati kalau kamu sudah mencatat sebelum jam ini.',
+              ReminderSlot.lunch || ReminderSlot.afterWork =>
+                'Dilewati kalau ada yang kamu catat dalam dua jam sebelumnya.',
+              ReminderSlot.night =>
+                'Hanya dikirim bila kamu belum mencatat transaksi hari itu.',
+            },
+            style: const TextStyle(
               color: SakuColors.inkMuted,
               fontSize: 14,
               height: 1.45,
@@ -970,17 +999,17 @@ class _DailyReminderTimePage extends StatelessWidget {
           FormGroup(
             indent: 16,
             children: [
-              for (final hour in _quickHours)
+              for (final time in _choices)
                 _TimeRow(
-                  label: '$hour:00',
-                  selected: !isCustom && prefs.dailyReminderHour == hour,
-                  onTap: () => _save(context, hour, 0),
+                  label: time.label,
+                  selected: time == current,
+                  onTap: () => _save(context, time),
                 ),
               _TimeRow(
                 label: 'Pilih Jam Lain',
-                value: isCustom ? prefs.formattedDailyTime : null,
+                value: isCustom ? current.label : null,
                 selected: isCustom,
-                onTap: () => _pickOther(context),
+                onTap: () => _pickOther(context, current),
               ),
             ],
           ),
