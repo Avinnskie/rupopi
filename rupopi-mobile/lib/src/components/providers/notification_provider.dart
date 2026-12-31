@@ -74,24 +74,50 @@ class NotificationProvider extends ChangeNotifier {
   /// Versi pendek untuk baris pengaturan di Profil.
   String get settingsValue {
     if (!_preferences.enabled) return 'Mati';
-    return _preferences.dailyNoLogReminder
-        ? 'Pukul ${_preferences.formattedDailyTime}'
-        : 'Aktif';
+    final slots = _preferences.activeSlots;
+    return switch (slots.length) {
+      0 => 'Aktif',
+      1 => 'Pukul ${_preferences.timeOf(slots.first).label}',
+      final count => '$count kali sehari',
+    };
+  }
+
+  /// Ajakan mencatat berikutnya, misalnya "besok pukul 07:00". Null kalau
+  /// semuanya dimatikan.
+  String? get nextLogReminder {
+    final upcoming = [
+      for (final plan in _scheduledPlans)
+        if (plan.category.invitesLogging) plan.scheduledAt,
+    ];
+    if (upcoming.isEmpty) return null;
+    final next = upcoming.reduce((a, b) => a.isBefore(b) ? a : b);
+    final now = _clock();
+    final days = DateTime(
+      next.year,
+      next.month,
+      next.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
+    final day = switch (days) {
+      0 => 'hari ini',
+      1 => 'besok',
+      _ => '$days hari lagi',
+    };
+    return '$day pukul ${SakuFormatters.clock(next)}';
   }
 
   String get settingsSummary {
     if (!_preferences.enabled) return 'Notifikasi dimatikan';
     final customActive = _customReminders.where((r) => r.isEnabled).length;
     final parts = <String>[];
-    if (_preferences.dailyNoLogReminder) {
-      parts.add('Harian ${_preferences.formattedDailyTime}');
+    final slots = _preferences.activeSlots;
+    if (slots.length == 1) {
+      parts.add('Harian ${_preferences.timeOf(slots.first).label}');
+    } else if (slots.isNotEmpty) {
+      parts.add('Paling banyak ${slots.length} ajakan sehari');
     }
-    final otherCount =
-        _preferences.activeFeatureCount -
-        (_preferences.dailyNoLogReminder ? 1 : 0) +
-        customActive;
+    final otherCount = _preferences.otherFeatureCount + customActive;
     if (otherCount > 0) {
-      parts.add('$otherCount pengingat aktif');
+      parts.add('$otherCount pengingat lain');
     }
     return parts.isEmpty ? 'Aktif' : parts.join(', ');
   }
@@ -476,7 +502,7 @@ class NotificationProvider extends ChangeNotifier {
         ? 'Notifikasi Rupopi aktif'
         : 'Belum ada catatan hari ini';
     final body = _hasLoggedToday
-        ? 'Pengingat harianmu terjadwal pukul ${_preferences.formattedDailyTime} setiap hari saat belum ada catatan.'
+        ? 'Begini tampilan pengingatmu nanti.'
         : 'Contoh pengingat harian Rupopi. Yuk catat transaksimu biar keuangan selalu terpantau.';
 
     final sent = await _client.showInstant(
