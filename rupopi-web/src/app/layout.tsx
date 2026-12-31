@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 
+import { ThemeProvider } from "@/components/providers";
 import { SITE } from "@/lib/site";
 
 import "./globals.css";
@@ -11,6 +12,9 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
   display: "swap",
 });
+
+/** Menerapkan tema tersimpan sebelum render pertama agar halaman tidak berkedip putih. */
+const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem('rupopi-web-theme');var d=m==='dark'||(m!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.dataset.theme=d?'dark':'light';r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 /** Dipakai semua halaman. Gambar pratinjau tautannya diambil dari opengraph-image.png. */
 export const metadata: Metadata = {
@@ -49,7 +53,10 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#F5F6F2",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#16121A" },
+  ],
 };
 
 export default function RootLayout({
@@ -60,11 +67,15 @@ export default function RootLayout({
   return (
     <html
       lang="id"
+      suppressHydrationWarning
       // Bilah gulir hanya disembunyikan di landing page (.lp). Halamannya tetap bisa digulir.
-      className={`${plusJakartaSans.variable} overscroll-y-none bg-canvas font-sans text-ink antialiased [-webkit-tap-highlight-color:transparent] has-[.lp]:[scrollbar-width:none] has-[.lp]:[&::-webkit-scrollbar]:hidden`}
+      className={`${plusJakartaSans.variable} overscroll-y-none bg-page font-sans text-ink-main antialiased [-webkit-tap-highlight-color:transparent] has-[.lp]:[scrollbar-width:none] has-[.lp]:[&::-webkit-scrollbar]:hidden`}
     >
-      <body className="overscroll-y-none bg-canvas selection:bg-lime-rupopi selection:text-ink">
-        {children}
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="overscroll-y-none bg-page text-ink-main selection:bg-rupi selection:text-night">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );
