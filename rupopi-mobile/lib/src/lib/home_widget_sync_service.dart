@@ -202,10 +202,13 @@ class HomeWidgetSyncService {
   /// Isi widget Catat Cepat dari catatan yang sekarang.
   QuickLogState quickLogState(FinanceProvider finance) => QuickLogState.from(
     transactions: finance.transactions,
-    walletIds: {
-      for (final w in finance.activeWallets)
-        if (!w.isFrozen) w.id,
-    },
+    voice: QuickVoiceContext(
+      wallets: [
+        for (final w in finance.activeWallets)
+          if (!w.isFrozen) w,
+      ],
+      habits: finance.spokenHabits,
+    ),
     done: _quickLogsDone,
     now: _clock(),
   );
@@ -236,14 +239,25 @@ class HomeWidgetSyncService {
         if (!finance.transactions.any((t) => t.id == entry.id)) {
           final wallet = _walletFor(entry, finance);
           if (wallet == null) break;
+          final target = finance.wallets
+              .where((w) => w.id == entry.destinationWalletId)
+              .firstOrNull;
+          // Dompet tujuannya bisa sudah dihapus sejak dicatat. Uangnya tetap
+          // keluar dari dompet asal, jadi dicatat sebagai pengeluaran.
+          final isLostTransfer =
+              entry.type == TransactionType.transfer &&
+              (target == null || target.id == wallet.id);
           await finance.addTransaction(
             id: entry.id,
             walletId: wallet.id,
+            destinationWalletId: isLostTransfer ? null : target?.id,
             title: entry.title,
             categoryId: entry.categoryId,
-            type: TransactionType.expense,
+            type: isLostTransfer ? TransactionType.expense : entry.type,
             amount: entry.amount,
+            discountAmount: entry.discountAmount,
             occurredAt: entry.at,
+            note: entry.note,
           );
           taken++;
         }
@@ -290,7 +304,7 @@ class HomeWidgetSyncService {
       ),
       QuickLogState.from(
         transactions: const [],
-        walletIds: const {},
+        voice: const QuickVoiceContext(),
         done: const {},
         now: now,
       ).encode(),
