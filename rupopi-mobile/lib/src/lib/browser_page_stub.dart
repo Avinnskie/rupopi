@@ -3,3 +3,8 @@ void reloadPage() {}
 
 /// Benar kalau versi web dibuka dari ikon di layar utama, bukan dari browser.
 bool get isInstalledWebApp => false;
+
+/// Informasi browser. Kosong di luar platform web.
+String get browserUserAgent => '';
+String get browserPlatform => '';
+int get browserMaxTouchPoints => 0;
