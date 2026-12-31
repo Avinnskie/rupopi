@@ -70,14 +70,14 @@ export default async function PrivacyPage() {
   ];
 
   return (
-    <article className="mx-auto max-w-[680px] rounded-[28px] bg-white px-5 py-9 tab:px-12 tab:py-14">
+    <article className="mx-auto max-w-[680px] rounded-[28px] bg-card px-5 py-9 text-ink-main transition-colors duration-300 tab:px-12 tab:py-14">
       {isDraft && (
-        <p className="mb-7 rounded-[16px] bg-rupi px-4 py-3 text-[15px] font-semibold">
+        <p className="mb-7 rounded-[16px] bg-rupi px-4 py-3 text-[15px] font-semibold text-night">
           Draf, belum disetujui. Pendaftaran sungguhan belum dibuka.
         </p>
       )}
       <h1 className={`${HEADING} text-balance text-[clamp(2.2rem,6vw,3.4rem)]`}>Pemberitahuan privasi penelitian</h1>
-      <p className="mt-4 text-[15px] text-night-soft">
+      <p className="mt-4 text-[15px] text-ink-soft">
         Berlaku untuk pendaftaran Early Access. Versi {NOTICE.version}, diperbarui {NOTICE.updated}.
       </p>
       {sections.map(({ title, body, items }) => (
@@ -85,7 +85,7 @@ export default async function PrivacyPage() {
           <h2 className="font-display text-[23px] font-bold tracking-[-0.01em]">{title}</h2>
           {body && <p className="mt-2 text-pretty">{body}</p>}
           {items && (
-            <ul className="mt-2 flex list-disc flex-col gap-2 pl-5 marker:text-night/40">
+            <ul className="mt-2 flex list-disc flex-col gap-2 pl-5 marker:text-ink-main/40">
               {items.map((item) => (
                 <li key={item}>{item}</li>
               ))}
