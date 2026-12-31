@@ -9,7 +9,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   maximumScale: 5,
   userScalable: true,
-  themeColor: "#FFFFFF",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#16121A" },
+  ],
 };
 
 export default function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
