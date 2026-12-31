@@ -13,6 +13,7 @@ import {
   signInWithPopup,
 } from "firebase/auth";
 
+import { ThemeToggle } from "@/components/atoms";
 import { RupiMascot } from "@/components/landing/RupiMascot";
 import { BUTTON, HEADING } from "@/components/landing/styles";
 import { ApiError, post } from "@/lib/early-access/client";
@@ -59,11 +60,14 @@ export function SignIn({ config }: Readonly<{ config: WebConfig | null }>) {
   };
 
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-6 px-gutter py-16 text-center">
+    <main className="relative flex min-h-svh flex-col items-center justify-center gap-6 px-gutter py-16 text-center">
+      <div className="absolute right-gutter top-[max(16px,env(safe-area-inset-top,0px))]">
+        <ThemeToggle variant="surface" />
+      </div>
       <RupiMascot mood={config ? "calm" : "shy"} className="w-[140px]" />
       <div className="flex max-w-[26rem] flex-col gap-3">
         <h1 className={`${HEADING} text-[clamp(2.1rem,7vw,3rem)]`}>Rupopi Control Center</h1>
-        <p className="text-[17px] leading-relaxed text-night-soft">
+        <p className="text-[17px] leading-relaxed text-ink-soft">
           {config
             ? "Khusus pengelola. Masuk dengan akun Google yang sudah didaftarkan."
             : "Penyimpanan Early Access belum disiapkan di server ini."}
@@ -74,13 +78,13 @@ export function SignIn({ config }: Readonly<{ config: WebConfig | null }>) {
           type="button"
           onClick={start}
           aria-disabled={isBusy}
-          className={`${BUTTON} cursor-pointer bg-night text-white`}
+          className={`${BUTTON} cursor-pointer bg-ink-fill text-white`}
         >
           {isBusy ? "Memeriksa..." : config.emulator ? "Masuk sebagai admin percobaan" : "Masuk dengan Google"}
         </button>
       )}
       {problem && (
-        <p role="alert" className="max-w-[26rem] text-[16px] font-semibold text-[#b3261e]">
+        <p role="alert" className="max-w-[26rem] text-[16px] font-semibold text-danger-text">
           {problem}
         </p>
       )}
