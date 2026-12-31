@@ -272,7 +272,7 @@ class _RupiInteractiveMascotState extends State<RupiInteractiveMascot>
     _boundStateMachine?.trigger('jump')?.fire();
 
     if (playAudio && widget.enableSound) {
-      SoundFeedbackService.playPop();
+      SoundFeedbackService.playRupi();
     } else if (playAudio) {
       try {
         HapticFeedback.lightImpact();
@@ -344,6 +344,7 @@ class _RupiInteractiveMascotState extends State<RupiInteractiveMascot>
   void _handlePointerDown(TapDownDetails details) {
     if (!widget.interactive) return;
     _isPressed = true;
+    if (widget.enableSound) unawaited(SoundFeedbackService.prepareRupi());
     _squishCtrl?.forward();
     _animateLookTo(_localToNormalizedLook(details.localPosition));
     _syncRiveViewModel();
