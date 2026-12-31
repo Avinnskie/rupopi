@@ -148,14 +148,14 @@ export function RegistrationForm({ isTrial }: Readonly<{ isTrial: boolean }>) {
         <h2 ref={heading} tabIndex={-1} className={`${HEADING} max-w-[9em] scroll-mt-40 text-[34px] focus:outline-none tab:text-[40px]`}>
           Pendaftaranmu masuk
         </h2>
-        <p className="mt-4 text-[17px] leading-relaxed text-night-soft">
+        <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">
           Ini belum undangan. Kami tinjau dulu, lalu yang terpilih dihubungi lewat email. Sampai saat itu belum ada
           aplikasi yang perlu diunduh.
         </p>
         <dl className={`${RULE} mt-7 flex flex-col gap-2.5 pt-6 text-[16px]`}>
           {rows.map(([name, value]) => (
             <div key={name} className="flex justify-between gap-6">
-              <dt className="shrink-0 text-night-soft">{name}</dt>
+              <dt className="shrink-0 text-ink-soft">{name}</dt>
               <dd className="min-w-0 break-words text-right font-semibold">{value}</dd>
             </div>
           ))}
@@ -163,7 +163,7 @@ export function RegistrationForm({ isTrial }: Readonly<{ isTrial: boolean }>) {
         <div className={`${RULE} mt-7 pt-7`}>
           <PrivateLink token={token} />
         </div>
-        <p className="mt-5 text-[15px] leading-relaxed text-night-soft">
+        <p className="mt-5 text-[15px] leading-relaxed text-ink-soft">
           Pernah mendaftar dengan email yang sama? Pendaftaran pertamamu yang dipakai, jadi simpan tautan yang pertama.
         </p>
       </Paper>
@@ -176,7 +176,7 @@ export function RegistrationForm({ isTrial }: Readonly<{ isTrial: boolean }>) {
     <Paper mood={mood}>
       <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-8">
         <div>
-          <p className="text-[15px] font-semibold text-night-soft">
+          <p className="text-[15px] font-semibold text-ink-soft">
             Langkah {step + 1} dari {TOTAL}
           </p>
           <h2 ref={heading} tabIndex={-1} className={`${HEADING} mt-2 scroll-mt-48 text-balance text-[30px] focus:outline-none tab:text-[36px]`}>
@@ -185,12 +185,12 @@ export function RegistrationForm({ isTrial }: Readonly<{ isTrial: boolean }>) {
         </div>
         <div className="-mt-3 flex gap-1.5" aria-hidden>
           {STEPS.map((s, i) => (
-            <span key={s.title} className={`h-2 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-night" : "bg-night/12"}`} />
+            <span key={s.title} className={`h-2 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-ink-main" : "bg-ink-main/12"}`} />
           ))}
         </div>
 
         {isTrial && (
-          <p className="rounded-[16px] bg-sky px-4 py-3 text-[15px] font-semibold">
+          <p className="rounded-[16px] bg-tint-sky px-4 py-3 text-[15px] font-semibold text-ink-main">
             Mode percobaan. Isi dengan data contoh, bukan data asli.
           </p>
         )}
@@ -337,7 +337,7 @@ export function RegistrationForm({ isTrial }: Readonly<{ isTrial: boolean }>) {
         </div>
 
         {problem && (
-          <p role="alert" className="rounded-[16px] bg-[#fde7e4] px-4 py-3 text-[16px] font-semibold">
+          <p role="alert" className="rounded-[16px] bg-danger-bg px-4 py-3 text-[16px] font-semibold text-ink-main">
             {problem}
           </p>
         )}
@@ -348,12 +348,12 @@ export function RegistrationForm({ isTrial }: Readonly<{ isTrial: boolean }>) {
               <button
                 type="button"
                 onClick={() => window.history.back()}
-                className={`${BUTTON} cursor-pointer bg-mist`}
+                className={`${BUTTON} cursor-pointer bg-mist text-ink-main`}
               >
                 Kembali
               </button>
             )}
-            <button type="submit" aria-disabled={isSending} className={`${BUTTON} flex-1 cursor-pointer bg-night text-white`}>
+            <button type="submit" aria-disabled={isSending} className={`${BUTTON} flex-1 cursor-pointer bg-ink-fill text-white`}>
               {step < TOTAL - 1 ? "Lanjut" : isSending ? "Mengirim..." : "Daftar Early Access"}
             </button>
           </div>
