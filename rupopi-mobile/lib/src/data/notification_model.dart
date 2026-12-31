@@ -1,5 +1,6 @@
 enum RupopiNotificationCategory {
   dailyReminder,
+  routineReminder,
   billDue,
   budgetAlert,
   savingsPayday,
@@ -10,6 +11,7 @@ enum RupopiNotificationCategory {
 extension RupopiNotificationCategoryX on RupopiNotificationCategory {
   String get label => switch (this) {
     RupopiNotificationCategory.dailyReminder => 'Catat Harian',
+    RupopiNotificationCategory.routineReminder => 'Catat Rutin',
     RupopiNotificationCategory.billDue => 'Tagihan',
     RupopiNotificationCategory.budgetAlert => 'Budget',
     RupopiNotificationCategory.savingsPayday => 'Tabungan',
@@ -19,6 +21,7 @@ extension RupopiNotificationCategoryX on RupopiNotificationCategory {
 
   String get channelId => switch (this) {
     RupopiNotificationCategory.dailyReminder => 'rupopi_daily_reminder_v2',
+    RupopiNotificationCategory.routineReminder => 'rupopi_routine_reminder_v2',
     RupopiNotificationCategory.billDue => 'rupopi_bill_due_v2',
     RupopiNotificationCategory.budgetAlert => 'rupopi_budget_alert_v2',
     RupopiNotificationCategory.savingsPayday => 'rupopi_savings_payday_v2',
@@ -29,6 +32,7 @@ extension RupopiNotificationCategoryX on RupopiNotificationCategory {
   /// Legacy v1 channel IDs cleaned up on Android so Settings stays tidy.
   String get legacyChannelId => switch (this) {
     RupopiNotificationCategory.dailyReminder => 'rupopi_daily_reminder',
+    RupopiNotificationCategory.routineReminder => 'rupopi_routine_reminder',
     RupopiNotificationCategory.billDue => 'rupopi_bill_due',
     RupopiNotificationCategory.budgetAlert => 'rupopi_budget_alert',
     RupopiNotificationCategory.savingsPayday => 'rupopi_savings_payday',
@@ -38,6 +42,7 @@ extension RupopiNotificationCategoryX on RupopiNotificationCategory {
 
   String get channelName => switch (this) {
     RupopiNotificationCategory.dailyReminder => 'Pengingat Catat Harian',
+    RupopiNotificationCategory.routineReminder => 'Sarapan, Siang & Pulang Kerja',
     RupopiNotificationCategory.billDue => 'Jatuh Tempo Tagihan',
     RupopiNotificationCategory.budgetAlert => 'Peringatan Budget',
     RupopiNotificationCategory.savingsPayday => 'Gajian & Tabungan',
@@ -48,6 +53,8 @@ extension RupopiNotificationCategoryX on RupopiNotificationCategory {
   String get channelDescription => switch (this) {
     RupopiNotificationCategory.dailyReminder =>
       'Mengingatkan saat hari ini belum ada transaksi tercatat',
+    RupopiNotificationCategory.routineReminder =>
+      'Pengingat ringan saat sarapan, makan siang, dan pulang kerja',
     RupopiNotificationCategory.billDue =>
       'Pengingat tagihan rutin dan hutang mendekati jatuh tempo',
     RupopiNotificationCategory.budgetAlert =>
@@ -59,10 +66,21 @@ extension RupopiNotificationCategoryX on RupopiNotificationCategory {
     RupopiNotificationCategory.customReminder =>
       'Pengingat keuangan kustom yang kamu buat sendiri',
   };
+
+  /// Muncul di panel notifikasi tanpa menutupi layar, karena bisa datang
+  /// beberapa kali sehari.
+  bool get isQuiet => this == RupopiNotificationCategory.routineReminder;
+
+  /// Mengajak mencatat, jadi notifikasinya punya tombol "Catat suara".
+  bool get invitesLogging =>
+      this == RupopiNotificationCategory.dailyReminder ||
+      this == RupopiNotificationCategory.routineReminder;
 }
 
 enum RupopiNotificationAction {
+  openHome,
   openQuickRecord,
+  openVoice,
   openBills,
   openBudgets,
   openSavings,
@@ -159,9 +177,67 @@ class NotificationItemModel {
   }
 }
 
+/// Waktu dalam sehari saat Rupopi mengajak mencatat.
+enum ReminderSlot {
+  morning('Sarapan', 'Mengawali hari dengan melihat uang yang aman dipakai'),
+  lunch('Makan Siang', 'Dilewati kalau kamu baru saja mencatat'),
+  afterWork('Pulang Kerja', 'Dilewati kalau kamu baru saja mencatat'),
+  night('Pengingat Catat Harian', 'Ingatkan bila hari ini belum ada catatan');
+
+  const ReminderSlot(this.label, this.hint);
+
+  final String label;
+  final String hint;
+}
+
+/// Jam satu pengingat, dan apakah pengingatnya menyala.
+class ReminderTime {
+  const ReminderTime(this.hour, this.minute, {this.isOn = true});
+
+  final int hour;
+  final int minute;
+  final bool isOn;
+
+  String get label =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  DateTime on(DateTime day) =>
+      DateTime(day.year, day.month, day.day, hour, minute);
+
+  ReminderTime switched(bool isOn) => ReminderTime(hour, minute, isOn: isOn);
+
+  Map<String, Object> toJson() => {'h': hour, 'm': minute, 'on': isOn};
+
+  /// [fallback] dipakai untuk pengaturan yang disimpan sebelum pengingat ini
+  /// ada.
+  static ReminderTime fromJson(Object? json, ReminderTime fallback) =>
+      switch (json) {
+        {'h': final num h, 'm': final num m, 'on': final bool isOn} =>
+          ReminderTime(
+            h.toInt().clamp(0, 23),
+            m.toInt().clamp(0, 59),
+            isOn: isOn,
+          ),
+        _ => fallback,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReminderTime &&
+      other.hour == hour &&
+      other.minute == minute &&
+      other.isOn == isOn;
+
+  @override
+  int get hashCode => Object.hash(hour, minute, isOn);
+}
+
 class NotificationPreferences {
   const NotificationPreferences({
     this.enabled = true,
+    this.morning = defaultMorning,
+    this.lunch = defaultLunch,
+    this.afterWork = defaultAfterWork,
     this.dailyNoLogReminder = true,
     this.dailyReminderHour = 20,
     this.dailyReminderMinute = 0,
@@ -171,7 +247,14 @@ class NotificationPreferences {
     this.paydaySavingsReminder = true,
   });
 
+  static const defaultMorning = ReminderTime(7, 0);
+  static const defaultLunch = ReminderTime(12, 30);
+  static const defaultAfterWork = ReminderTime(17, 30);
+
   final bool enabled;
+  final ReminderTime morning;
+  final ReminderTime lunch;
+  final ReminderTime afterWork;
   final bool dailyNoLogReminder;
   final int dailyReminderHour;
   final int dailyReminderMinute;
@@ -186,10 +269,40 @@ class NotificationPreferences {
     return '$hh:$mm';
   }
 
-  int get activeFeatureCount {
+  ReminderTime timeOf(ReminderSlot slot) => switch (slot) {
+    ReminderSlot.morning => morning,
+    ReminderSlot.lunch => lunch,
+    ReminderSlot.afterWork => afterWork,
+    ReminderSlot.night => ReminderTime(
+      dailyReminderHour,
+      dailyReminderMinute,
+      isOn: dailyNoLogReminder,
+    ),
+  };
+
+  NotificationPreferences withTime(ReminderSlot slot, ReminderTime time) =>
+      switch (slot) {
+        ReminderSlot.morning => copyWith(morning: time),
+        ReminderSlot.lunch => copyWith(lunch: time),
+        ReminderSlot.afterWork => copyWith(afterWork: time),
+        ReminderSlot.night => copyWith(
+          dailyNoLogReminder: time.isOn,
+          dailyReminderHour: time.hour,
+          dailyReminderMinute: time.minute,
+        ),
+      };
+
+  /// Pengingat mencatat yang menyala, dari pagi ke malam.
+  List<ReminderSlot> get activeSlots => [
+    if (enabled)
+      for (final slot in ReminderSlot.values)
+        if (timeOf(slot).isOn) slot,
+  ];
+
+  /// Pengingat selain ajakan mencatat.
+  int get otherFeatureCount {
     if (!enabled) return 0;
     var count = 0;
-    if (dailyNoLogReminder) count++;
     if (billReminders) count++;
     if (budgetAlerts) count++;
     if (weeklyCheckIn) count++;
@@ -199,6 +312,9 @@ class NotificationPreferences {
 
   NotificationPreferences copyWith({
     bool? enabled,
+    ReminderTime? morning,
+    ReminderTime? lunch,
+    ReminderTime? afterWork,
     bool? dailyNoLogReminder,
     int? dailyReminderHour,
     int? dailyReminderMinute,
@@ -209,6 +325,9 @@ class NotificationPreferences {
   }) {
     return NotificationPreferences(
       enabled: enabled ?? this.enabled,
+      morning: morning ?? this.morning,
+      lunch: lunch ?? this.lunch,
+      afterWork: afterWork ?? this.afterWork,
       dailyNoLogReminder: dailyNoLogReminder ?? this.dailyNoLogReminder,
       dailyReminderHour: dailyReminderHour ?? this.dailyReminderHour,
       dailyReminderMinute: dailyReminderMinute ?? this.dailyReminderMinute,
@@ -222,6 +341,9 @@ class NotificationPreferences {
 
   Map<String, dynamic> toJson() => {
     'enabled': enabled,
+    'morning': morning.toJson(),
+    'lunch': lunch.toJson(),
+    'afterWork': afterWork.toJson(),
     'dailyNoLogReminder': dailyNoLogReminder,
     'dailyReminderHour': dailyReminderHour,
     'dailyReminderMinute': dailyReminderMinute,
@@ -234,6 +356,9 @@ class NotificationPreferences {
   factory NotificationPreferences.fromJson(Map<String, dynamic> json) {
     return NotificationPreferences(
       enabled: (json['enabled'] as bool?) ?? true,
+      morning: ReminderTime.fromJson(json['morning'], defaultMorning),
+      lunch: ReminderTime.fromJson(json['lunch'], defaultLunch),
+      afterWork: ReminderTime.fromJson(json['afterWork'], defaultAfterWork),
       dailyNoLogReminder: (json['dailyNoLogReminder'] as bool?) ?? true,
       dailyReminderHour:
           ((json['dailyReminderHour'] as num?)?.toInt() ?? 20).clamp(0, 23),
@@ -326,6 +451,7 @@ class ScheduledNotificationPlan {
     this.action = RupopiNotificationAction.none,
     this.repeatDaily = false,
     this.repeatWeekly = false,
+    this.unneededSince,
   });
 
   final int id;
@@ -336,4 +462,8 @@ class ScheduledNotificationPlan {
   final RupopiNotificationAction action;
   final bool repeatDaily;
   final bool repeatWeekly;
+
+  /// Tidak perlu dikirim lagi kalau ada yang dicatat sejak waktu ini. Dipakai
+  /// widget, yang bisa mencatat tanpa membuka aplikasi.
+  final DateTime? unneededSince;
 }
