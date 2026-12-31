@@ -107,10 +107,10 @@ export function SafeToSpend() {
     <section
       ref={root}
       id="sisa-aman"
-      className="relative grid min-h-lvh place-items-center overflow-hidden bg-white px-gutter pb-[calc(60px+var(--spacing-bar))] pt-[120px] text-center"
+      className="relative grid min-h-lvh place-items-center overflow-hidden bg-page px-gutter pb-[calc(60px+var(--spacing-bar))] pt-[120px] text-center transition-colors duration-300"
       aria-labelledby="safe-title"
     >
-      <div className="lp-safe__fill absolute inset-0 bg-sky" aria-hidden />
+      <div className="lp-safe__fill absolute inset-0 bg-safe-fill transition-colors duration-300" aria-hidden />
 
       <div className="relative z-2 w-full">
         <div className="live:grid live:min-h-[7.4rem] live:place-items-center">
