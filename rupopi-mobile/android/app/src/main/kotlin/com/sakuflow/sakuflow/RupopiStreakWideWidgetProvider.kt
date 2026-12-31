@@ -10,16 +10,22 @@ import es.antonborri.home_widget.HomeWidgetProvider
 
 class RupopiStreakWideWidgetProvider : HomeWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == RupopiWidgetSupport.ACTION_POKE_RUPI) {
-            val prefs = HomeWidgetPlugin.getData(context)
-            val nextStep = (prefs.getInt(RupopiWidgetSupport.KEY_POKE_STEP, 0) + 1) % 4
-            prefs.edit().putInt(RupopiWidgetSupport.KEY_POKE_STEP, nextStep).apply()
-            RupopiWidgetSupport.refreshProviders(
-                context,
-                RupopiStreakWidgetProvider::class.java,
-                RupopiStreakWideWidgetProvider::class.java,
-            )
-            return
+        when (intent.action) {
+            RupopiWidgetSupport.ACTION_TOGGLE_THEME -> {
+                RupopiWidgetSupport.toggleThemeAndRefreshAll(context)
+                return
+            }
+            RupopiWidgetSupport.ACTION_POKE_RUPI -> {
+                val prefs = HomeWidgetPlugin.getData(context)
+                val nextStep = (prefs.getInt(RupopiWidgetSupport.KEY_POKE_STEP, 0) + 1) % 4
+                prefs.edit().putInt(RupopiWidgetSupport.KEY_POKE_STEP, nextStep).apply()
+                RupopiWidgetSupport.refreshProviders(
+                    context,
+                    RupopiStreakWidgetProvider::class.java,
+                    RupopiStreakWideWidgetProvider::class.java,
+                )
+                return
+            }
         }
         super.onReceive(context, intent)
     }

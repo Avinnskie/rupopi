@@ -65,8 +65,7 @@ class QuickVoiceActivity : FlutterActivity() {
         return isSaved
     }
 
-    private fun refresh() =
-        RupopiWidgetSupport.refreshProviders(this, RupopiQuickLogWidgetProvider::class.java)
+    private fun refresh() = RupopiWidgetSupport.refreshAll(this)
 
     companion object {
         private const val REQUEST_CODE = 4601

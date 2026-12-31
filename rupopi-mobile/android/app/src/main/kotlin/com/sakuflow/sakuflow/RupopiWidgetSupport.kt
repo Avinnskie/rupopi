@@ -10,11 +10,13 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetPlugin
 import org.json.JSONArray
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 internal object RupopiWidgetSupport {
     const val ACTION_POKE_RUPI = "com.sakuflow.sakuflow.WIDGET_ACTION_POKE_RUPI"
@@ -27,17 +29,73 @@ internal object RupopiWidgetSupport {
     const val KEY_DARK_THEME = "rupopi_widget_dark_theme"
     const val KEY_GOAL_INDEX = "rupopi_widget_goal_index"
 
-    private val POKE_REACTIONS_LOGGED = arrayOf(
-        "Hehe makasih udah colek Rupi!",
-        "Keuanganmu hari ini makin rapi!",
-        "Pertahankan ritme hebatmu ya!",
-    )
+    const val KEY_DAILY_EXPENSES_7D = "rupopi_daily_expenses_7d"
+    const val KEY_DAILY_LABELS_7D = "rupopi_daily_labels_7d"
 
-    private val POKE_REACTIONS_UNLOGGED = arrayOf(
-        "Hehe! Yuk catat 1 transaksi dulu!",
-        "Rupi siap jagain streakmu hari ini!",
-        "Cuma 5 detik buat catat transaksi!",
-    )
+    val COLOR_INK_DARK: Int = Color.parseColor("#F6F1F8")
+    val COLOR_INK_LIGHT: Int = Color.parseColor("#1D1922")
+    val COLOR_MUTED_DARK: Int = Color.parseColor("#8E8899")
+    val COLOR_MUTED_LIGHT: Int = Color.parseColor("#756E7F")
+    val COLOR_ACCENT: Int = Color.parseColor("#FFC546")
+    val COLOR_ACCENT_LIGHT_TEXT: Int = Color.parseColor("#A36A00")
+    val COLOR_DANGER_DARK: Int = Color.parseColor("#FF837A")
+    val COLOR_DANGER_LIGHT: Int = Color.parseColor("#C62828")
+
+    fun isDarkTheme(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_DARK_THEME, true)
+
+    fun toggleThemeAndRefreshAll(context: Context) {
+        val prefs = HomeWidgetPlugin.getData(context)
+        prefs.edit().putBoolean(KEY_DARK_THEME, !isDarkTheme(prefs)).apply()
+        refreshAll(context)
+    }
+
+    fun togglePrivacyAndRefreshAll(context: Context) {
+        val prefs = HomeWidgetPlugin.getData(context)
+        val current = prefs.getBoolean(KEY_LOCAL_HIDE_BALANCE, false)
+        prefs.edit().putBoolean(KEY_LOCAL_HIDE_BALANCE, !current).apply()
+        refreshAll(context)
+    }
+
+    fun refreshAll(context: Context) {
+        refreshProviders(
+            context,
+            RupopiQuickLogWidgetProvider::class.java,
+            RupopiQuickSummaryWidgetProvider::class.java,
+            RupopiGoalsBillsWidgetProvider::class.java,
+            RupopiStreakWidgetProvider::class.java,
+            RupopiStreakWideWidgetProvider::class.java,
+        )
+    }
+
+    /**
+     * Mengambil deret pengeluaran 7 hari terakhir dari Flutter, ditambah
+     * pengeluaran yang baru saja dicatat dari widget hari ini agar grafik
+     * langsung naik tanpa menunggu aplikasi dibuka.
+     */
+    fun liveDailyExpenses7d(prefs: SharedPreferences, nowMs: Long): List<Long> {
+        val base = RupopiWidgetChartRenderer.parseLongSeries(
+            prefs.getString(KEY_DAILY_EXPENSES_7D, null),
+            fallbackSize = 7,
+        ).toMutableList()
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
+        val pendingToday = QuickLogQueue.pending(prefs)
+            .filter {
+                it.kind == QuickLogEntry.EXPENSE &&
+                    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it.at)) == today
+            }
+            .sumOf { it.item.amount }
+        if (base.isNotEmpty() && pendingToday > 0L) {
+            base[base.lastIndex] = base.last() + pendingToday
+        }
+        return base
+    }
+
+    fun dailyLabels7d(prefs: SharedPreferences): List<String> =
+        RupopiWidgetChartRenderer.parseLabels(
+            prefs.getString(KEY_DAILY_LABELS_7D, null),
+            expected = 7,
+        )
 
     fun broadcastPendingIntent(
         context: Context,
@@ -105,56 +163,35 @@ internal object RupopiWidgetSupport {
         tier: StreakWidthTier,
         receiverClass: Class<*>,
     ): RemoteViews {
+        val isDark = isDarkTheme(widgetData)
         val isCompact = tier == StreakWidthTier.COMPACT
-        val isWide = !isCompact
+        val isWide = tier == StreakWidthTier.WIDE
+
         val status = widgetData.getString("rupopi_streak_status", "freshStart") ?: "freshStart"
         val headline = widgetData.getString("rupopi_streak_headline", "0 Hari") ?: "0 Hari"
-        val compactTagline = widgetData.getString("rupopi_streak_tagline", "Yuk mulai catat!") ?: "Yuk mulai catat!"
+        val compactTagline = widgetData.getString("rupopi_streak_tagline", "Yuk mulai catat") ?: "Yuk mulai catat"
         val wideTagline = widgetData.getString("rupopi_streak_wide_tagline", compactTagline) ?: compactTagline
-        val mask = widgetData.getString("rupopi_streak_days_mask", "00000") ?: "00000"
+        val rawMask = widgetData.getString("rupopi_streak_days_mask", "00000") ?: "00000"
         val labelsCsv = widgetData.getString("rupopi_streak_day_labels", "Jm,Sb,Mg,Sn,Sl") ?: "Jm,Sb,Mg,Sn,Sl"
-        val loggedToday = widgetData.getBoolean("rupopi_streak_logged_today", false)
-        val pokeStep = widgetData.getInt(KEY_POKE_STEP, 0)
+        val pendingToday = QuickLogQueue.pending(widgetData).isNotEmpty()
+        val loggedToday = widgetData.getBoolean("rupopi_streak_logged_today", false) || pendingToday
 
-        val bgRes = when (status) {
-            "onFire" -> R.drawable.widget_card_streak_fire
-            "atRisk" -> R.drawable.widget_card_streak_risk
-            "broken" -> R.drawable.widget_card_streak_broken
-            else -> R.drawable.widget_card_streak_fresh
-        }
-        val flameRes = when (status) {
-            "onFire" -> R.drawable.widget_ic_flame_fire
-            "atRisk" -> R.drawable.widget_ic_flame_alert
-            "broken" -> R.drawable.widget_ic_flame_broken
-            else -> R.drawable.widget_ic_flame_fresh
-        }
-        val checkRes = when (status) {
-            "onFire" -> R.drawable.widget_day_check_fire
-            "atRisk" -> R.drawable.widget_day_check_risk
-            "broken" -> R.drawable.widget_day_check_broken
-            else -> R.drawable.widget_day_check_fresh
-        }
-        val defaultMascotRes = when (status) {
-            "onFire" -> R.drawable.rupi_mood_fire
-            "atRisk" -> R.drawable.rupi_mood_risk
-            "broken" -> R.drawable.rupi_mood_broken
-            else -> R.drawable.rupi_mood_fresh
-        }
-        val mascotRes = if (pokeStep > 0) R.drawable.rupi_mood_fire else defaultMascotRes
-
-        val titleColor = if (status == "atRisk") Color.parseColor("#FF9B8D") else Color.WHITE
-        val subtitleColor = when (status) {
-            "onFire" -> Color.parseColor("#FFFFE9CC")
-            "atRisk" -> Color.parseColor("#FFE7B6AC")
-            "broken" -> Color.parseColor("#FFE6F3FF")
-            else -> Color.parseColor("#FFEBD9FF")
-        }
-
-        val displayTagline = if (pokeStep > 0) {
-            val pool = if (loggedToday) POKE_REACTIONS_LOGGED else POKE_REACTIONS_UNLOGGED
-            pool[(pokeStep - 1) % pool.size]
+        val mask = if (pendingToday && rawMask.length == 5 && rawMask.last() != '1') {
+            rawMask.substring(0, 4) + "1"
         } else {
-            if (isWide) wideTagline else compactTagline
+            rawMask
+        }
+
+        val cardBg = if (isDark) R.drawable.widget_minimal_card_dark else R.drawable.widget_minimal_card_light
+        val mutedColor = if (isDark) COLOR_MUTED_DARK else COLOR_MUTED_LIGHT
+        val accentColor = when {
+            status == "atRisk" && !loggedToday -> if (isDark) COLOR_DANGER_DARK else COLOR_DANGER_LIGHT
+            isDark -> COLOR_ACCENT
+            else -> COLOR_INK_LIGHT
+        }
+        val stripAccent = when {
+            status == "atRisk" && !loggedToday -> if (isDark) COLOR_DANGER_DARK else COLOR_DANGER_LIGHT
+            else -> COLOR_ACCENT
         }
 
         val layoutId = when (tier) {
@@ -167,63 +204,43 @@ internal object RupopiWidgetSupport {
         } else {
             Uri.parse("rupopi://widget/catat?homeWidget")
         }
-
-        val dotIds = intArrayOf(
-            R.id.widget_dot_0,
-            R.id.widget_dot_1,
-            R.id.widget_dot_2,
-            R.id.widget_dot_3,
-            R.id.widget_dot_4,
+        val labels = labelsCsv.split(",").map { it.trim() }
+        val stripBitmap = RupopiWidgetChartRenderer.drawStreakStrip(
+            context = context,
+            mask = mask,
+            labels = labels,
+            showLabels = !isCompact,
+            isDark = isDark,
+            accentColor = stripAccent,
+            widthDp = if (isCompact) 140 else 280,
+            heightDp = if (isCompact) 22 else 46,
         )
 
         return RemoteViews(context.packageName, layoutId).apply {
-            setInt(R.id.widget_streak_root, "setBackgroundResource", bgRes)
-            setViewVisibility(
-                R.id.widget_streak_dune,
-                if (status == "broken") View.VISIBLE else View.GONE,
-            )
-            setImageViewResource(R.id.widget_streak_flame, flameRes)
+            setInt(R.id.widget_streak_root, "setBackgroundResource", cardBg)
+            setTextColor(R.id.widget_streak_label, mutedColor)
             setTextViewText(R.id.widget_streak_days, headline)
-            setTextColor(R.id.widget_streak_days, titleColor)
-            setTextViewText(R.id.widget_streak_tagline, displayTagline)
-            setTextColor(R.id.widget_streak_tagline, subtitleColor)
-            setImageViewResource(R.id.widget_streak_mascot, mascotRes)
-
-            for (i in dotIds.indices) {
-                val done = i < mask.length && mask[i] == '1'
-                val isToday = i == dotIds.lastIndex
-                val res = when {
-                    done -> checkRes
-                    isToday -> R.drawable.widget_day_today_ring
-                    else -> R.drawable.widget_day_pending
-                }
-                setImageViewResource(dotIds[i], res)
-            }
+            setTextColor(R.id.widget_streak_days, accentColor)
+            setTextViewText(R.id.widget_streak_tagline, if (isWide) wideTagline else compactTagline)
+            setTextColor(R.id.widget_streak_tagline, mutedColor)
+            setImageViewBitmap(R.id.widget_streak_strip, stripBitmap)
 
             if (isWide) {
-                val labels = labelsCsv.split(",")
-                val labelIds = intArrayOf(
-                    R.id.widget_day_label_0,
-                    R.id.widget_day_label_1,
-                    R.id.widget_day_label_2,
-                    R.id.widget_day_label_3,
-                    R.id.widget_day_label_4,
+                setImageViewResource(
+                    R.id.widget_streak_theme,
+                    if (isDark) R.drawable.widget_ic_theme_to_light else R.drawable.widget_ic_theme_to_dark,
                 )
-                for (i in labelIds.indices) {
-                    val label = if (i < labels.size && labels[i].isNotBlank()) labels[i].trim() else "-"
-                    setTextViewText(labelIds[i], label)
-                    setTextColor(
-                        labelIds[i],
-                        if (i == labelIds.lastIndex) Color.WHITE else subtitleColor,
-                    )
-                }
-                setTextViewText(
-                    R.id.widget_streak_quick_log,
-                    if (loggedToday) "+ Catat" else "Catat",
+                setOnClickPendingIntent(
+                    R.id.widget_streak_theme,
+                    broadcastPendingIntent(
+                        context = context,
+                        receiverClass = receiverClass,
+                        action = ACTION_TOGGLE_THEME,
+                        requestCode = 4103,
+                    ),
                 )
             }
 
-            // Root tap opens streak detail or quick record
             setOnClickPendingIntent(
                 R.id.widget_streak_root,
                 HomeWidgetLaunchIntent.getActivity(
@@ -232,26 +249,10 @@ internal object RupopiWidgetSupport {
                     cardTargetUri,
                 ),
             )
-
-            // Quick-log button always jumps straight to Catat
+            // Sentuh tombol mikrofon untuk langsung mencatat pengeluaran lewat suara.
             setOnClickPendingIntent(
-                R.id.widget_streak_quick_log,
-                HomeWidgetLaunchIntent.getActivity(
-                    context,
-                    MainActivity::class.java,
-                    Uri.parse("rupopi://widget/catat?homeWidget"),
-                ),
-            )
-
-            // Tapping Rupi pokes Rupi right on the home screen (no app launch!)
-            setOnClickPendingIntent(
-                R.id.widget_streak_mascot,
-                broadcastPendingIntent(
-                    context = context,
-                    receiverClass = receiverClass,
-                    action = ACTION_POKE_RUPI,
-                    requestCode = if (isWide) 4102 else 4101,
-                ),
+                R.id.widget_streak_voice,
+                QuickVoiceActivity.pendingIntent(context),
             )
         }
     }

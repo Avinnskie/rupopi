@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Color
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
@@ -31,15 +30,7 @@ class RupopiGoalsBillsWidgetProvider : HomeWidgetProvider() {
                 return
             }
             RupopiWidgetSupport.ACTION_TOGGLE_THEME -> {
-                val prefs = HomeWidgetPlugin.getData(context)
-                val currentDark = prefs.getBoolean(RupopiWidgetSupport.KEY_DARK_THEME, false)
-                prefs.edit().putBoolean(RupopiWidgetSupport.KEY_DARK_THEME, !currentDark).apply()
-                RupopiWidgetSupport.refreshProviders(
-                    context,
-                    RupopiQuickSummaryWidgetProvider::class.java,
-                    RupopiGoalsBillsWidgetProvider::class.java,
-                    RupopiQuickLogWidgetProvider::class.java,
-                )
+                RupopiWidgetSupport.toggleThemeAndRefreshAll(context)
                 return
             }
         }
@@ -55,7 +46,7 @@ class RupopiGoalsBillsWidgetProvider : HomeWidgetProvider() {
         val globalHidden = widgetData.getBoolean("rupopi_hide_balance", false)
         val localHidden = widgetData.getBoolean(RupopiWidgetSupport.KEY_LOCAL_HIDE_BALANCE, false)
         val isHidden = globalHidden || localHidden
-        val isDark = widgetData.getBoolean(RupopiWidgetSupport.KEY_DARK_THEME, false)
+        val isDark = RupopiWidgetSupport.isDarkTheme(widgetData)
 
         val goals = RupopiWidgetSupport.parseSavingsGoals(widgetData)
         val goalIndex = widgetData.getInt(RupopiWidgetSupport.KEY_GOAL_INDEX, 0)
@@ -68,8 +59,11 @@ class RupopiGoalsBillsWidgetProvider : HomeWidgetProvider() {
             activeGoal.title
         }
         val savingsPct = activeGoal.pct
-        val savingsCollected = if (isHidden) "Rp ---" else activeGoal.collected
-        val savingsTarget = if (isHidden) "$savingsPct% tercapai" else activeGoal.target
+        val savingsSummary = when {
+            isHidden -> "$savingsPct% tercapai"
+            activeGoal.target.isNotBlank() -> "${activeGoal.collected} ${activeGoal.target}"
+            else -> activeGoal.collected
+        }
 
         val billTitle = widgetData.getString("rupopi_bill_title", "Tagihan") ?: "Tagihan"
         val rawBillDue = widgetData.getString("rupopi_bill_due_text", "Semua tagihan aman") ?: "Semua tagihan aman"
@@ -90,81 +84,50 @@ class RupopiGoalsBillsWidgetProvider : HomeWidgetProvider() {
         }
         val budgetWarning = widgetData.getBoolean("rupopi_budget_is_warning", false)
 
-        val cardBg = if (isDark) R.drawable.widget_card_goals_dark else R.drawable.widget_card_goals_light
-        val circleBg = if (isDark) R.drawable.widget_circle_dark else R.drawable.widget_circle_light
-        val primaryTextColor = if (isDark) Color.WHITE else Color.parseColor("#29222E")
-        val accentTextColor = if (isDark) Color.parseColor("#FFC546") else Color.parseColor("#8A5A00")
-        val mutedTextColor = if (isDark) Color.parseColor("#B9ADBF") else Color.parseColor("#716878")
+        val cardBg = if (isDark) R.drawable.widget_minimal_card_dark else R.drawable.widget_minimal_card_light
+        val tileBg = if (isDark) R.drawable.widget_minimal_pill_dark else R.drawable.widget_minimal_pill_light
+        val primaryTextColor = if (isDark) RupopiWidgetSupport.COLOR_INK_DARK else RupopiWidgetSupport.COLOR_INK_LIGHT
+        val mutedTextColor = if (isDark) RupopiWidgetSupport.COLOR_MUTED_DARK else RupopiWidgetSupport.COLOR_MUTED_LIGHT
+        val accentTextColor = if (isDark) RupopiWidgetSupport.COLOR_ACCENT else RupopiWidgetSupport.COLOR_ACCENT_LIGHT_TEXT
+        val dangerColor = if (isDark) RupopiWidgetSupport.COLOR_DANGER_DARK else RupopiWidgetSupport.COLOR_DANGER_LIGHT
+
         val chevronIcon = if (isDark) R.drawable.widget_ic_chevron_white else R.drawable.widget_ic_chevron_ink
         val themeIcon = if (isDark) R.drawable.widget_ic_theme_to_light else R.drawable.widget_ic_theme_to_dark
-        val goalIconRes = RupopiWidgetSupport.goalIconDrawableRes(activeGoal.iconKey)
 
-        val billTileBg = when {
-            billUrgent && isDark -> R.drawable.widget_tile_danger_dark
-            billUrgent && !isDark -> R.drawable.widget_pill_danger_soft
-            isDark -> R.drawable.widget_tile_bill_dark
-            else -> R.drawable.widget_tile_bill_light
-        }
-        val billDueColor = when {
-            billUrgent && isDark -> Color.parseColor("#FCA5A5")
-            billUrgent -> Color.parseColor("#DC2626")
-            else -> mutedTextColor
-        }
-
-        val budgetTileBg = when {
-            budgetWarning && isDark -> R.drawable.widget_tile_warning_dark
-            budgetWarning && !isDark -> R.drawable.widget_tile_warning_light
-            isDark -> R.drawable.widget_tile_budget_dark
-            else -> R.drawable.widget_tile_budget_light
-        }
-        val budgetSubColor = when {
-            budgetWarning && isDark -> Color.parseColor("#FCD34D")
-            budgetWarning -> Color.parseColor("#D97706")
-            else -> mutedTextColor
-        }
-
-        val displayProgress = if (savingsPct <= 0) 4 else savingsPct.coerceIn(5, 100)
+        val gaugeBitmap = RupopiWidgetChartRenderer.drawArcGauge(
+            context = context,
+            percent = savingsPct,
+            isDark = isDark,
+            accentColor = RupopiWidgetSupport.COLOR_ACCENT,
+            sizeDp = 96,
+        )
 
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_rupopi_goals_bills).apply {
                 setInt(R.id.widget_goals_root, "setBackgroundResource", cardBg)
-                setImageViewResource(R.id.widget_savings_icon, goalIconRes)
+                setImageViewBitmap(R.id.widget_savings_gauge, gaugeBitmap)
 
                 setTextViewText(R.id.widget_savings_title, savingsTitle)
                 setTextColor(R.id.widget_savings_title, primaryTextColor)
-                setTextViewText(R.id.widget_savings_pct, "$savingsPct%")
-                setTextViewText(R.id.widget_savings_collected, savingsCollected)
-                setTextColor(R.id.widget_savings_collected, accentTextColor)
-                setTextViewText(R.id.widget_savings_target, savingsTarget)
-                setTextColor(R.id.widget_savings_target, mutedTextColor)
-
-                setViewVisibility(R.id.widget_savings_progress, if (isDark) View.GONE else View.VISIBLE)
-                setViewVisibility(R.id.widget_savings_progress_dark, if (isDark) View.VISIBLE else View.GONE)
-                setProgressBar(R.id.widget_savings_progress, 100, displayProgress, false)
-                setProgressBar(R.id.widget_savings_progress_dark, 100, displayProgress, false)
+                setTextViewText(R.id.widget_savings_collected, savingsSummary)
+                setTextColor(R.id.widget_savings_collected, mutedTextColor)
 
                 setViewVisibility(R.id.widget_btn_next_goal, if (goals.size > 1) View.VISIBLE else View.GONE)
-                setInt(R.id.widget_btn_next_goal, "setBackgroundResource", circleBg)
                 setImageViewResource(R.id.widget_btn_next_goal, chevronIcon)
-
-                setInt(R.id.widget_btn_goals_theme, "setBackgroundResource", circleBg)
                 setImageViewResource(R.id.widget_btn_goals_theme, themeIcon)
 
-                // Left Bento: Tagihan
-                setInt(R.id.widget_bill_section, "setBackgroundResource", billTileBg)
+                setInt(R.id.widget_bill_section, "setBackgroundResource", tileBg)
                 setTextViewText(R.id.widget_bill_title, billTitle)
                 setTextColor(R.id.widget_bill_title, primaryTextColor)
                 setTextViewText(R.id.widget_bill_due, billDue)
-                setTextColor(R.id.widget_bill_due, billDueColor)
+                setTextColor(R.id.widget_bill_due, if (billUrgent) dangerColor else mutedTextColor)
 
-                // Right Bento: Budget
-                setInt(R.id.widget_budget_section, "setBackgroundResource", budgetTileBg)
+                setInt(R.id.widget_budget_section, "setBackgroundResource", tileBg)
                 setTextViewText(R.id.widget_budget_title, budgetTitle)
                 setTextColor(R.id.widget_budget_title, primaryTextColor)
                 setTextViewText(R.id.widget_budget_subtitle, budgetSub)
-                setTextColor(R.id.widget_budget_subtitle, budgetSubColor)
+                setTextColor(R.id.widget_budget_subtitle, if (budgetWarning) accentTextColor else mutedTextColor)
 
-                // Interactive in-widget controls
                 setOnClickPendingIntent(
                     R.id.widget_btn_next_goal,
                     RupopiWidgetSupport.broadcastPendingIntent(
@@ -183,8 +146,11 @@ class RupopiGoalsBillsWidgetProvider : HomeWidgetProvider() {
                         requestCode = 4302,
                     ),
                 )
+                setOnClickPendingIntent(
+                    R.id.widget_goals_voice,
+                    QuickVoiceActivity.pendingIntent(context),
+                )
 
-                // Deep-link targets
                 setOnClickPendingIntent(
                     R.id.widget_savings_section,
                     HomeWidgetLaunchIntent.getActivity(

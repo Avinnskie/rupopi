@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -15,12 +14,9 @@ import es.antonborri.home_widget.HomeWidgetProvider
 import java.util.Locale
 
 /**
- * Catat Cepat: pengeluaran yang paling sering dicatat jadi tombol, dan sekali
- * sentuh langsung tercatat tanpa membuka aplikasi. Yang lain cukup diucapkan,
- * lihat [QuickVoiceActivity].
- *
- * Yang dicatat masuk [QuickLogQueue] di HP. Aplikasi memindahkannya ke catatan
- * saat dibuka, lihat `HomeWidgetSyncService.takeQuickLogs`.
+ * Catat Cepat Minimalis: satu angka pengeluaran hari ini, grafik tren 7 hari
+ * yang bergerak langsung mengikuti catatan, tombol Voice menyala untuk
+ * mencatat lewat suara tanpa membuka aplikasi, dan 3 pintasan tersering.
  */
 class RupopiQuickLogWidgetProvider : HomeWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -41,7 +37,7 @@ class RupopiQuickLogWidgetProvider : HomeWidgetProvider() {
                 return
             }
         }
-        RupopiWidgetSupport.refreshProviders(context, RupopiQuickLogWidgetProvider::class.java)
+        RupopiWidgetSupport.refreshAll(context)
     }
 
     override fun onUpdate(
@@ -59,44 +55,48 @@ class RupopiQuickLogWidgetProvider : HomeWidgetProvider() {
     private fun buildViews(context: Context, prefs: SharedPreferences): RemoteViews {
         val isHidden = prefs.getBoolean("rupopi_hide_balance", false) ||
             prefs.getBoolean(RupopiWidgetSupport.KEY_LOCAL_HIDE_BALANCE, false)
-        val isDark = prefs.getBoolean(RupopiWidgetSupport.KEY_DARK_THEME, false)
+        val isDark = RupopiWidgetSupport.isDarkTheme(prefs)
 
         val now = System.currentTimeMillis()
         val state = QuickLogQueue.state(prefs)
         val pending = QuickLogQueue.pending(prefs)
         val totals = QuickLogTotals.of(state, pending, now)
         val items = QuickLogItem.listIn(state)
-        // Pesan "tercatat" cukup sebentar, lalu kembali ke total bulan ini.
         val latest = pending.lastOrNull()?.takeIf { now - it.made in 0..MESSAGE_MS }
 
-        val ink = Color.parseColor("#29222E")
-        val textColor = if (isDark) Color.WHITE else ink
-        val mutedColor = Color.parseColor(if (isDark) "#B9ADBF" else "#716878")
-        val accentText = if (isDark) Color.parseColor("#FFC546") else ink
-        val circleBg = if (isDark) R.drawable.widget_circle_dark else R.drawable.widget_circle_light
-        val pillBg = if (isDark) R.drawable.widget_pill_dark_subtle else R.drawable.widget_pill_lime_soft
-        val tileBg = if (isDark) R.drawable.widget_action_tile_soft_dark else R.drawable.widget_action_tile_soft_light
+        val textColor = if (isDark) RupopiWidgetSupport.COLOR_INK_DARK else RupopiWidgetSupport.COLOR_INK_LIGHT
+        val mutedColor = if (isDark) RupopiWidgetSupport.COLOR_MUTED_DARK else RupopiWidgetSupport.COLOR_MUTED_LIGHT
+        val accentTextColor = if (isDark) RupopiWidgetSupport.COLOR_ACCENT else RupopiWidgetSupport.COLOR_ACCENT_LIGHT_TEXT
+        val cardBg = if (isDark) R.drawable.widget_minimal_card_dark else R.drawable.widget_minimal_card_light
+        val pillBg = if (isDark) R.drawable.widget_minimal_pill_dark else R.drawable.widget_minimal_pill_light
 
         val detail = when {
             latest != null && isHidden -> "${latest.item.title} tercatat"
             latest != null -> "${latest.item.title} ${rupiah(latest.item.amount)} tercatat"
             isHidden -> "Nominal disembunyikan"
-            else -> "Bulan ini masuk ${compactRupiah(totals.income)}, keluar ${compactRupiah(totals.month)}"
+            else -> "Bulan ini keluar ${compactRupiah(totals.month)} · masuk ${compactRupiah(totals.income)}"
         }
 
+        val chartBitmap = RupopiWidgetChartRenderer.drawExpenseSparkline(
+            context = context,
+            values = RupopiWidgetSupport.liveDailyExpenses7d(prefs, now),
+            labels = RupopiWidgetSupport.dailyLabels7d(prefs),
+            isDark = isDark,
+            isHidden = isHidden,
+            accentColor = RupopiWidgetSupport.COLOR_ACCENT,
+            widthDp = 290,
+            heightDp = 50,
+        )
+
         return RemoteViews(context.packageName, R.layout.widget_rupopi_quick_log).apply {
-            setInt(
-                R.id.widget_quick_root,
-                "setBackgroundResource",
-                if (isDark) R.drawable.widget_card_summary_dark else R.drawable.widget_card_summary_light,
-            )
+            setInt(R.id.widget_quick_root, "setBackgroundResource", cardBg)
             setTextColor(R.id.widget_quick_title, mutedColor)
             setTextViewText(R.id.widget_quick_today, if (isHidden) "Rp ------" else rupiah(totals.today))
             setTextColor(R.id.widget_quick_today, textColor)
             setTextViewText(R.id.widget_quick_detail, detail)
-            setTextColor(R.id.widget_quick_detail, mutedColor)
+            setTextColor(R.id.widget_quick_detail, if (latest != null) accentTextColor else mutedColor)
+            setImageViewBitmap(R.id.widget_quick_chart, chartBitmap)
 
-            setInt(R.id.widget_quick_privacy, "setBackgroundResource", circleBg)
             setImageViewResource(
                 R.id.widget_quick_privacy,
                 when {
@@ -106,12 +106,10 @@ class RupopiQuickLogWidgetProvider : HomeWidgetProvider() {
                     else -> R.drawable.widget_ic_eye_open_ink
                 },
             )
-            setInt(R.id.widget_quick_theme, "setBackgroundResource", circleBg)
             setImageViewResource(
                 R.id.widget_quick_theme,
                 if (isDark) R.drawable.widget_ic_theme_to_light else R.drawable.widget_ic_theme_to_dark,
             )
-            // Pilihannya sama dengan widget saldo, jadi memakai penerima yang sama.
             setOnClickPendingIntent(
                 R.id.widget_quick_privacy,
                 toggle(context, RupopiWidgetSupport.ACTION_TOGGLE_PRIVACY, 4201),
@@ -121,15 +119,29 @@ class RupopiQuickLogWidgetProvider : HomeWidgetProvider() {
                 toggle(context, RupopiWidgetSupport.ACTION_TOGGLE_THEME, 4202),
             )
 
+            // Akses langsung Voice dari widget untuk mencatat pengeluaran
+            setOnClickPendingIntent(
+                R.id.widget_quick_voice,
+                QuickVoiceActivity.pendingIntent(context),
+            )
+
             setInt(R.id.widget_quick_other, "setBackgroundResource", pillBg)
-            setTextColor(R.id.widget_quick_other, accentText)
+            setImageViewResource(
+                R.id.widget_quick_other_icon,
+                if (isDark) R.drawable.widget_ic_plus_white else R.drawable.widget_ic_plus_ink,
+            )
+            setContentDescription(R.id.widget_quick_other, "Catat nominal lain")
             setOnClickPendingIntent(R.id.widget_quick_other, openPage(context, "catat"))
             setOnClickPendingIntent(R.id.widget_quick_root, openPage(context, "home"))
 
             setViewVisibility(R.id.widget_quick_undo, if (latest != null) View.VISIBLE else View.GONE)
             if (latest != null) {
-                setInt(R.id.widget_quick_undo, "setBackgroundResource", pillBg)
-                setTextColor(R.id.widget_quick_undo, accentText)
+                setInt(
+                    R.id.widget_quick_undo,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.widget_minimal_chip_accent_dark else R.drawable.widget_minimal_chip_accent_light,
+                )
+                setTextColor(R.id.widget_quick_undo, accentTextColor)
                 setOnClickPendingIntent(
                     R.id.widget_quick_undo,
                     RupopiWidgetSupport.broadcastPendingIntent(
@@ -144,83 +156,80 @@ class RupopiQuickLogWidgetProvider : HomeWidgetProvider() {
 
             setViewVisibility(R.id.widget_quick_hint, if (items.isEmpty()) View.VISIBLE else View.GONE)
             setTextColor(R.id.widget_quick_hint, mutedColor)
-            for ((index, tile) in TILES.withIndex()) {
-                val item = items.getOrNull(index)
-                setViewVisibility(tile.root, if (item != null) View.VISIBLE else View.GONE)
+            for (i in BUTTONS.indices) {
+                val ids = BUTTONS[i]
+                val item = items.getOrNull(i)
+                setViewVisibility(ids.box, if (item != null) View.VISIBLE else View.GONE)
                 if (item == null) continue
-                setInt(tile.root, "setBackgroundResource", tileBg)
-                setTextViewText(tile.title, item.title)
-                setTextColor(tile.title, textColor)
-                setTextViewText(tile.amount, rupiah(item.amount))
-                setTextColor(tile.amount, mutedColor)
-                setViewVisibility(tile.amount, if (isHidden) View.GONE else View.VISIBLE)
-                setContentDescription(
-                    tile.root,
-                    if (isHidden) "Catat ${item.title}" else "Catat ${item.title} ${rupiah(item.amount)}",
-                )
+                setInt(ids.box, "setBackgroundResource", pillBg)
+                setTextViewText(ids.title, item.title)
+                setTextColor(ids.title, textColor)
+                setTextViewText(ids.amount, if (isHidden) "---" else shortAmount(item.amount))
+                setTextColor(ids.amount, mutedColor)
+                setContentDescription(ids.box, "Catat ${item.title} ${rupiah(item.amount)}")
                 setOnClickPendingIntent(
-                    tile.root,
+                    ids.box,
                     RupopiWidgetSupport.broadcastPendingIntent(
                         context = context,
                         receiverClass = RupopiQuickLogWidgetProvider::class.java,
                         action = ACTION_LOG,
-                        requestCode = 4501 + index,
+                        requestCode = 4510 + i,
                         payload = item.toBundle(),
                     ),
                 )
             }
-
-            setInt(
-                R.id.widget_quick_voice,
-                "setBackgroundResource",
-                if (isDark) R.drawable.widget_action_tile_lime_dark else R.drawable.widget_action_tile_lime,
-            )
-            setImageViewResource(
-                R.id.widget_quick_voice_icon,
-                if (isDark) R.drawable.widget_ic_mic_badge_dark else R.drawable.widget_ic_mic_badge_light,
-            )
-            setTextColor(R.id.widget_quick_voice_label, accentText)
-            setOnClickPendingIntent(R.id.widget_quick_voice, QuickVoiceActivity.pendingIntent(context))
         }
     }
 
-    private fun openPage(context: Context, page: String) = HomeWidgetLaunchIntent.getActivity(
-        context,
-        MainActivity::class.java,
-        Uri.parse("rupopi://widget/$page?homeWidget"),
-    )
-
-    private fun toggle(context: Context, action: String, requestCode: Int) =
+    private fun toggle(context: Context, action: String, code: Int) =
         RupopiWidgetSupport.broadcastPendingIntent(
             context = context,
             receiverClass = RupopiQuickSummaryWidgetProvider::class.java,
             action = action,
-            requestCode = requestCode,
+            requestCode = code,
         )
 
-    private class Tile(val root: Int, val title: Int, val amount: Int)
+    private fun openPage(context: Context, page: String) =
+        HomeWidgetLaunchIntent.getActivity(
+            context,
+            MainActivity::class.java,
+            Uri.parse("rupopi://widget/$page?homeWidget"),
+        )
 
-    private companion object {
+    private data class ButtonIds(val box: Int, val title: Int, val amount: Int)
+
+    companion object {
         const val ACTION_LOG = "com.sakuflow.sakuflow.WIDGET_ACTION_QUICK_LOG"
         const val ACTION_UNDO = "com.sakuflow.sakuflow.WIDGET_ACTION_QUICK_LOG_UNDO"
-        const val EXTRA_ID = "id"
-        const val MESSAGE_MS = 10 * 60 * 1000L
+        private const val EXTRA_ID = "id"
+        private const val MESSAGE_MS = 10 * 60 * 1000L
 
-        val TILES = listOf(
-            Tile(R.id.widget_quick_item_0, R.id.widget_quick_item_0_title, R.id.widget_quick_item_0_amount),
-            Tile(R.id.widget_quick_item_1, R.id.widget_quick_item_1_title, R.id.widget_quick_item_1_amount),
-            Tile(R.id.widget_quick_item_2, R.id.widget_quick_item_2_title, R.id.widget_quick_item_2_amount),
+        private val BUTTONS = listOf(
+            ButtonIds(R.id.widget_quick_item_0, R.id.widget_quick_item_0_title, R.id.widget_quick_item_0_amount),
+            ButtonIds(R.id.widget_quick_item_1, R.id.widget_quick_item_1_title, R.id.widget_quick_item_1_amount),
+            ButtonIds(R.id.widget_quick_item_2, R.id.widget_quick_item_2_title, R.id.widget_quick_item_2_amount),
         )
 
-        fun rupiah(amount: Long): String =
-            "Rp " + String.format(Locale.US, "%,d", amount).replace(',', '.')
-
-        /** Sama dengan `SakuFormatters.compactRupiah`. */
-        fun compactRupiah(amount: Long): String = when {
-            amount >= 1_000_000_000L -> "Rp " + String.format(Locale.US, "%.1fM", amount / 1e9)
-            amount >= 1_000_000L -> "Rp " + String.format(Locale.US, "%.1fjt", amount / 1e6)
-            amount >= 1_000L -> "Rp " + String.format(Locale.US, "%.0frb", amount / 1e3)
-            else -> "Rp $amount"
+        private fun rupiah(amount: Long): String {
+            val digits = amount.toString()
+            val grouped = digits.reversed().chunked(3).joinToString(".").reversed()
+            return "Rp $grouped"
         }
+
+        private fun compactRupiah(amount: Long): String = when {
+            amount >= 1_000_000_000L -> "Rp ${decimal(amount / 1_000_000_000.0)}M"
+            amount >= 1_000_000L -> "Rp ${decimal(amount / 1_000_000.0)}jt"
+            amount >= 1_000L -> "Rp ${amount / 1_000L}rb"
+            else -> rupiah(amount)
+        }
+
+        private fun shortAmount(amount: Long): String = when {
+            amount >= 1_000_000L -> "${decimal(amount / 1_000_000.0)}jt"
+            amount >= 1_000L -> "${amount / 1_000L}rb"
+            else -> "$amount"
+        }
+
+        private fun decimal(value: Double): String =
+            String.format(Locale.US, "%.1f", value).removeSuffix(".0")
     }
 }
