@@ -24,11 +24,11 @@ function Closed() {
   return (
     <Paper mood="shy">
       <h2 className={`${HEADING} max-w-[8em] text-[34px] tab:text-[40px]`}>Pendaftaran belum dibuka</h2>
-      <p className="mt-4 text-[17px] leading-relaxed text-night-soft">
+      <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">
         Kami masih menyiapkan tempat menyimpan data dan pemberitahuan privasinya. Setelah siap, formulirnya muncul di
         halaman ini.
       </p>
-      <Link href="/" className={`${BUTTON} mt-7 w-full bg-night text-white`}>
+      <Link href="/" className={`${BUTTON} mt-7 w-full bg-ink-fill text-white`}>
         Lihat Rupopi dulu
       </Link>
     </Paper>
@@ -50,7 +50,7 @@ export default async function EarlyAccessPage() {
         <ul className="mt-6 flex max-w-[30rem] flex-col gap-3 text-[17px] leading-relaxed">
           {FACTS.map((fact) => (
             <li key={fact} className="flex gap-3">
-              <span className="mt-[0.55em] size-2.5 shrink-0 rounded-full bg-rupi ring-2 ring-night" aria-hidden />
+              <span className="mt-[0.55em] size-2.5 shrink-0 rounded-full bg-rupi ring-2 ring-ink-main" aria-hidden />
               {fact}
             </li>
           ))}
