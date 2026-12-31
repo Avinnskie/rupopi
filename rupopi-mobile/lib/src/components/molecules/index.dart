@@ -2,6 +2,7 @@ export 'bill_debt_card.dart';
 export 'budget_progress_card.dart';
 export 'calculator_keypad.dart';
 export 'camera_viewfinder_overlay.dart';
+export 'desktop_browser_banner.dart';
 export 'digital_wallet_card.dart';
 export 'entrusted_fund_card.dart';
 export 'form_fields.dart';
