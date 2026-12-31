@@ -34,23 +34,33 @@ function Scenery() {
       aria-hidden
     >
       <g className="lp-halo">
-        <circle cx="800" cy="640" r="700" fill="#B9EDFF" />
-        <circle cx="800" cy="640" r="520" fill="#C9F2FF" />
-        <circle cx="800" cy="640" r="360" fill="#DBF7FF" />
+        <circle cx="800" cy="640" r="700" fill="var(--sky-halo-1)" />
+        <circle cx="800" cy="640" r="520" fill="var(--sky-halo-2)" />
+        <circle cx="800" cy="640" r="360" fill="var(--sky-halo-3)" />
+      </g>
+      <g className="opacity-0 transition-opacity duration-300 dark:opacity-75" fill="#FBF2E2">
+        <circle cx="190" cy="140" r="4" />
+        <circle cx="340" cy="95" r="2.5" />
+        <circle cx="520" cy="175" r="3" />
+        <circle cx="1120" cy="110" r="3.5" />
+        <circle cx="1290" cy="185" r="2.5" />
+        <circle cx="1430" cy="120" r="4" />
+        <circle cx="1010" cy="240" r="2" />
+        <circle cx="265" cy="260" r="2.5" />
       </g>
       <g className="lp-hill lp-hill--back">
         <path
           d="M0 640C130 560 330 540 520 610C700 676 900 690 1080 610C1260 530 1450 540 1600 610V900H0Z"
-          fill="#A5D84A"
+          fill="var(--hill-back)"
         />
-        <g fill="#7DB52F">
-          <rect x="452" y="560" width="9" height="46" rx="4" fill="#5E8F1E" />
+        <g fill="var(--tree-leaf)">
+          <rect x="452" y="560" width="9" height="46" rx="4" fill="var(--tree-trunk)" />
           <ellipse cx="456" cy="536" rx="30" ry="40" />
-          <rect x="1168" y="528" width="9" height="46" rx="4" fill="#5E8F1E" />
+          <rect x="1168" y="528" width="9" height="46" rx="4" fill="var(--tree-trunk)" />
           <ellipse cx="1172" cy="500" rx="34" ry="46" />
-          <rect x="1236" y="528" width="8" height="34" rx="4" fill="#5E8F1E" />
+          <rect x="1236" y="528" width="8" height="34" rx="4" fill="var(--tree-trunk)" />
           <ellipse cx="1240" cy="514" rx="24" ry="31" />
-          <rect x="92" y="548" width="9" height="46" rx="4" fill="#5E8F1E" />
+          <rect x="92" y="548" width="9" height="46" rx="4" fill="var(--tree-trunk)" />
           <ellipse cx="96" cy="528" rx="32" ry="42" />
         </g>
       </g>
@@ -69,7 +79,7 @@ function Scenery() {
       <g className="lp-hill lp-hill--mid">
         <path
           d="M0 670C150 580 360 566 560 660C720 734 880 744 1040 690C1220 628 1420 600 1600 676V900H0Z"
-          fill="#BDE95A"
+          fill="var(--hill-mid)"
         />
       </g>
     </svg>
@@ -273,7 +283,7 @@ export function Hero() {
   };
 
   return (
-    <section ref={root} className="relative h-lvh min-h-[600px] overflow-hidden bg-sky" aria-labelledby="hero-title">
+    <section ref={root} className="relative h-lvh min-h-[600px] overflow-hidden bg-sky-scene transition-colors duration-300" aria-labelledby="hero-title">
       <div className="lp-scene absolute inset-0">
         <div data-intro className="absolute inset-0 intro:invisible">
           <Scenery />
@@ -282,7 +292,7 @@ export function Hero() {
         <div className="absolute inset-0" aria-hidden>
           {Object.entries(CLOUDS).map(([k, place]) => (
             <svg key={k} data-intro className={`lp-cloud absolute overflow-visible intro:invisible ${place}`} viewBox="-20 0 182 80">
-              <path d={CLOUD} fill="#fff" />
+              <path d={CLOUD} fill="var(--cloud-fill)" />
             </svg>
           ))}
         </div>
@@ -312,11 +322,11 @@ export function Hero() {
         >
           <path
             d="M0 66C170 38 330 52 470 146C570 208 1030 208 1130 146C1270 52 1430 38 1600 66V260H0Z"
-            fill="#D4F872"
+            fill="var(--hill-front)"
           />
         </svg>
         {/* Tanah di bawah layar, terlihat sesaat ketika kamera mulai mendekat */}
-        <div className="absolute inset-x-[-5%] top-full h-[40svh] bg-grass" aria-hidden />
+        <div className="absolute inset-x-[-5%] top-full h-[40svh] bg-grass-scene" aria-hidden />
       </div>
 
       <div className="lp-hero__title pointer-events-none absolute inset-x-0 top-0 px-gutter pt-[max(88px,10.4svh)] text-center">
@@ -342,7 +352,7 @@ export function Hero() {
         <div data-intro className="pointer-events-auto flex flex-wrap gap-2.5 intro:invisible">
           <MainCta
             download="Download aplikasinya"
-            className={`${BUTTON} bg-night text-white max-desk:min-h-13 max-desk:px-5 max-desk:text-[16px]`}
+            className={`${BUTTON} bg-night text-white dark:bg-rupi dark:text-night max-desk:min-h-13 max-desk:px-5 max-desk:text-[16px]`}
           />
         </div>
       </div>
