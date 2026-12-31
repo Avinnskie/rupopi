@@ -7,7 +7,7 @@
     <string name="widget_summary_label">Rupopi Saldo &amp; Pintasan (4x2)</string>
     <string name="widget_summary_desc">Lihat total saldo, mode privasi, tema gelap/terang, dan akses cepat Catat, Scan, Suara, Top Up</string>
     <string name="widget_quick_log_label">Rupopi Catat Cepat (4x2)</string>
-    <string name="widget_quick_log_desc">Catat pengeluaran yang paling sering sekali sentuh tanpa buka aplikasi, plus total hari ini dan bulan ini</string>
+    <string name="widget_quick_log_desc">Catat sekali sentuh atau lewat suara tanpa buka aplikasi, plus total hari ini dan bulan ini</string>
     <string name="widget_goals_label">Rupopi Target &amp; Tagihan (4x2)</string>
     <string name="widget_goals_desc">Pantau target tabungan (bisa digeser langsung), tagihan jatuh tempo, dan budget bulanan</string>
 </resources>
