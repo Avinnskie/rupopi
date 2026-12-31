@@ -88,7 +88,7 @@ export function Inside() {
   return (
     <section
       ref={root}
-      className="relative overflow-hidden bg-rupi px-gutter pb-[30svh] pt-[24svh]"
+      className="relative overflow-hidden bg-rupi px-gutter pb-[30svh] pt-[24svh] text-night"
       aria-label="Kenapa Rupopi"
     >
       <Note className="left-[-2%] top-[20%] w-[clamp(80px,13vw,200px)]" />
