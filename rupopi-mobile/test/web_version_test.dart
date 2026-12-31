@@ -17,7 +17,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     AppPlatform.debugIsWeb = true;
   });
-  tearDown(() => AppPlatform.debugIsWeb = null);
+  tearDown(() {
+    AppPlatform.debugIsWeb = null;
+    AppPlatform.debugWebDevice = null;
+  });
 
   void usePhone(WidgetTester tester) {
     tester.view.physicalSize = const Size(1170, 2532);
@@ -163,5 +166,111 @@ void main() {
     await tester.tap(find.text('Coba Lagi'));
     expect(retries, 1);
     await tester.pump(const Duration(milliseconds: 600));
+  });
+
+  group('deteksi perangkat web', () {
+    test('membedakan iPhone, iPad, Android, dan komputer desktop', () {
+      final iphone = WebDeviceInfo.detect(
+        userAgent:
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
+        platform: 'iPhone',
+        maxTouchPoints: 5,
+      );
+      expect(iphone.kind, WebDeviceKind.ios);
+      expect(iphone.label, 'iPhone');
+      expect(iphone.isDesktop, isFalse);
+      expect(iphone.isMobile, isTrue);
+
+      final ipad = WebDeviceInfo.detect(
+        userAgent:
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+        platform: 'MacIntel',
+        maxTouchPoints: 5,
+      );
+      expect(ipad.kind, WebDeviceKind.ios);
+      expect(ipad.label, 'iPad');
+      expect(ipad.isDesktop, isFalse);
+
+      final android = WebDeviceInfo.detect(
+        userAgent:
+            'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36',
+        platform: 'Linux armv8l',
+        maxTouchPoints: 5,
+      );
+      expect(android.kind, WebDeviceKind.android);
+      expect(android.label, 'Android');
+      expect(android.isDesktop, isFalse);
+
+      final mac = WebDeviceInfo.detect(
+        userAgent:
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+        platform: 'MacIntel',
+        maxTouchPoints: 0,
+      );
+      expect(mac.kind, WebDeviceKind.desktop);
+      expect(mac.label, 'macOS');
+      expect(mac.isDesktop, isTrue);
+
+      final windows = WebDeviceInfo.detect(
+        userAgent:
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+        platform: 'Win32',
+      );
+      expect(windows.kind, WebDeviceKind.desktop);
+      expect(windows.label, 'Windows');
+      expect(windows.isDesktop, isTrue);
+
+      final linux = WebDeviceInfo.detect(
+        userAgent:
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+        platform: 'Linux x86_64',
+      );
+      expect(linux.kind, WebDeviceKind.desktop);
+      expect(linux.label, 'Linux');
+      expect(linux.isDesktop, isTrue);
+
+      final chromebook = WebDeviceInfo.detect(
+        userAgent:
+            'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+      );
+      expect(chromebook.kind, WebDeviceKind.desktop);
+      expect(chromebook.label, 'Chromebook');
+      expect(chromebook.isDesktop, isTrue);
+    });
+
+    testWidgets('menampilkan peringatan desktop dan bisa ditutup', (
+      tester,
+    ) async {
+      usePhone(tester);
+      AppPlatform.debugWebDevice = const WebDeviceInfo(
+        kind: WebDeviceKind.desktop,
+        label: 'macOS',
+      );
+
+      await tester.pumpWidget(const RupopiApp());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('komputer (macOS)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('desktop_notice_close')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('komputer (macOS)'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tidak menampilkan peringatan desktop saat dibuka di iPhone', (
+      tester,
+    ) async {
+      usePhone(tester);
+      AppPlatform.debugWebDevice = const WebDeviceInfo(
+        kind: WebDeviceKind.ios,
+        label: 'iPhone',
+      );
+
+      await tester.pumpWidget(const RupopiApp());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('di komputer'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
