@@ -11,7 +11,7 @@ function Seats({ used, capacity }: Readonly<{ used: number; capacity: number }>)
   return (
     <span className="flex flex-wrap gap-1.5" aria-hidden>
       {Array.from({ length: Math.max(capacity, used) }, (_, i) => (
-        <span key={i} className={`size-5 rounded-full ${i < used ? "bg-rupi" : "bg-night/10"}`} />
+        <span key={i} className={`size-5 rounded-full ${i < used ? "bg-rupi" : "bg-ink-main/10"}`} />
       ))}
     </span>
   );
@@ -28,7 +28,7 @@ function NumberInput({ label, value, max, onChange }: Readonly<{ label: string; 
         max={max}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-12 w-28 rounded-[14px] bg-mist px-4 text-[17px] focus:outline-3 focus:outline-night"
+        className="min-h-12 w-28 rounded-[14px] bg-mist px-4 text-[17px] text-ink-main focus:outline-3 focus:outline-ink-main"
       />
     </label>
   );
@@ -58,7 +58,7 @@ export function QuotaPanel({ quota, onChange }: Readonly<{ quota: Quota; onChang
   };
 
   return (
-    <section aria-label="Kuota peserta" className="rounded-[24px] bg-white px-5 py-6 desk:px-7">
+    <section aria-label="Kuota peserta" className="rounded-[24px] bg-card px-5 py-6 text-ink-main desk:px-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[20px] font-bold">
           {used} dari {quota.total} kursi terpakai
@@ -73,7 +73,7 @@ export function QuotaPanel({ quota, onChange }: Readonly<{ quota: Quota; onChang
                 "batch-2": String(quota.capacity["batch-2"]),
               })
             }
-            className="min-h-11 cursor-pointer rounded-full bg-mist px-5 text-[15px] font-semibold"
+            className="min-h-11 cursor-pointer rounded-full bg-mist px-5 text-[15px] font-semibold text-ink-main"
           >
             Ubah kuota
           </button>
@@ -94,17 +94,17 @@ export function QuotaPanel({ quota, onChange }: Readonly<{ quota: Quota; onChang
               />
             ))}
           </div>
-          <p className="text-[15px] text-night-soft">Paling banyak {quota.ceiling}. Batas ini hanya bisa diubah di pengaturan server.</p>
+          <p className="text-[15px] text-ink-soft">Paling banyak {quota.ceiling}. Batas ini hanya bisa diubah di pengaturan server.</p>
           {problem && (
-            <p role="alert" className="text-[15px] font-semibold text-[#b3261e]">
+            <p role="alert" className="text-[15px] font-semibold text-danger-text">
               {problem}
             </p>
           )}
           <div className="flex gap-2">
-            <button type="submit" aria-disabled={isBusy} className="min-h-12 cursor-pointer rounded-full bg-night px-6 font-semibold text-white">
+            <button type="submit" aria-disabled={isBusy} className="min-h-12 cursor-pointer rounded-full bg-ink-fill px-6 font-semibold text-white">
               Simpan kuota
             </button>
-            <button type="button" onClick={() => setDraft(null)} className="min-h-12 cursor-pointer rounded-full bg-mist px-6 font-semibold">
+            <button type="button" onClick={() => setDraft(null)} className="min-h-12 cursor-pointer rounded-full bg-mist px-6 font-semibold text-ink-main">
               Batal
             </button>
           </div>
@@ -115,7 +115,7 @@ export function QuotaPanel({ quota, onChange }: Readonly<{ quota: Quota; onChang
             <div key={c.value} className="flex flex-col gap-2.5">
               <p className="text-[15px] font-semibold">
                 {c.label}{" "}
-                <span className="font-medium text-night-soft">
+                <span className="font-medium text-ink-soft">
                   {quota.used[c.value]} dari {quota.capacity[c.value]}
                 </span>
               </p>
