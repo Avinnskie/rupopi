@@ -17,8 +17,8 @@ const RANGE = [
   "absolute inset-0 -ml-[22px] h-11 w-[calc(100%+44px)] cursor-grab appearance-none bg-transparent active:cursor-grabbing",
   "[&::-webkit-slider-runnable-track]:h-11 [&::-webkit-slider-runnable-track]:bg-transparent",
   "[&::-moz-range-track]:h-11 [&::-moz-range-track]:bg-transparent",
-  "[&::-webkit-slider-thumb]:mt-0 [&::-webkit-slider-thumb]:size-11 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[9px] [&::-webkit-slider-thumb]:border-solid [&::-webkit-slider-thumb]:border-night [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-none",
-  "[&::-moz-range-thumb]:size-[26px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[9px] [&::-moz-range-thumb]:border-solid [&::-moz-range-thumb]:border-night [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-none",
+  "[&::-webkit-slider-thumb]:mt-0 [&::-webkit-slider-thumb]:size-11 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[9px] [&::-webkit-slider-thumb]:border-solid [&::-webkit-slider-thumb]:border-ink-main [&::-webkit-slider-thumb]:bg-page [&::-webkit-slider-thumb]:shadow-none",
+  "[&::-moz-range-thumb]:size-[26px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[9px] [&::-moz-range-thumb]:border-solid [&::-moz-range-thumb]:border-ink-main [&::-moz-range-thumb]:bg-page [&::-moz-range-thumb]:shadow-none",
 ].join(" ");
 
 export function TryFirst() {
@@ -111,7 +111,7 @@ export function TryFirst() {
     <section
       ref={root}
       id="coba-dulu"
-      className="relative flex min-h-svh flex-col items-center justify-center bg-white px-gutter pb-[18svh] pt-[16svh] text-center"
+      className="relative flex min-h-svh flex-col items-center justify-center bg-page px-gutter pb-[18svh] pt-[16svh] text-center transition-colors duration-300"
       aria-labelledby="try-title"
     >
       <h2 id="try-title" className={`${HEADING} ${HEADING_SIZE} text-balance ${WORD_MASK}`}>
@@ -135,12 +135,12 @@ export function TryFirst() {
           }
         >
           <span
-            className="absolute inset-x-0 inset-y-3 rounded-full bg-mist bg-[linear-gradient(var(--color-rupi),var(--color-rupi))] bg-size-[var(--fill)_100%] bg-no-repeat data-[over=true]:bg-[linear-gradient(#ffb59b,#ffb59b)]"
+            className="absolute inset-x-0 inset-y-3 rounded-full bg-mist bg-[linear-gradient(var(--color-rupi),var(--color-rupi))] bg-size-[var(--fill)_100%] bg-no-repeat data-[over=true]:bg-[linear-gradient(var(--over-bar),var(--over-bar))]"
             aria-hidden
             data-over={!sim.isAffordable}
           />
           <span
-            className="absolute left-(--safe) top-11 -translate-x-1/2 pt-2 text-[14px] text-night-soft before:absolute before:-top-9 before:left-1/2 before:-ml-[1.5px] before:h-9 before:w-[3px] before:rounded-xs before:bg-night"
+            className="absolute left-(--safe) top-11 -translate-x-1/2 pt-2 text-[14px] text-ink-soft before:absolute before:-top-9 before:left-1/2 before:-ml-[1.5px] before:h-9 before:w-[3px] before:rounded-xs before:bg-ink-main"
             aria-hidden
           >
             batas aman
@@ -160,12 +160,12 @@ export function TryFirst() {
 
         <div className="mt-16 min-h-[5.6rem]" role="status" aria-live="polite">
           <p
-            className="text-pretty text-[clamp(20px,2.2vw,28px)] font-bold tracking-[-0.02em] data-[over=true]:text-[#b93815]"
+            className="text-pretty text-[clamp(20px,2.2vw,28px)] font-bold tracking-[-0.02em] data-[over=true]:text-over-text"
             data-over={!sim.isAffordable}
           >
             {headline}
           </p>
-          <p className="mt-1.5 text-pretty text-[17px] text-night-soft">{detail}</p>
+          <p className="mt-1.5 text-pretty text-[17px] text-ink-soft">{detail}</p>
         </div>
 
         <div className="mt-[18px] flex flex-wrap justify-center gap-2">
@@ -174,7 +174,7 @@ export function TryFirst() {
               key={p.label}
               type="button"
               data-press
-              className="min-h-12 cursor-pointer rounded-full bg-mist px-5 text-[16px] font-medium"
+              className="min-h-12 cursor-pointer rounded-full bg-mist px-5 text-[16px] font-medium text-ink-main ring-1 ring-line/70 transition-colors duration-200"
               onClick={() => glideTo(p.price)}
             >
               {p.label}
