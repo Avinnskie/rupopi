@@ -1,6 +1,8 @@
 .DS_Store
 
-# Cadangan, paket pemasangan, dan file kerja lokal
+# Cadangan, dokumentasi internal, paket pemasangan, dan file kerja lokal
+/backup/
+/docs/
 /_backup*/
 /_hapus_saja_file_sementara/
 /Claude outputs/
