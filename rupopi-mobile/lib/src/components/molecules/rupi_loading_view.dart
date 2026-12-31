@@ -59,7 +59,7 @@ class _RupiLoadingViewState extends State<RupiLoadingView>
   }
 
   void _handlePoke() {
-    SoundFeedbackService.playPop();
+    SoundFeedbackService.playRupi();
     SoundFeedbackService.hapticTick();
     _mascotCtrl.jump();
     _pokeCtrl.forward(from: 0);
