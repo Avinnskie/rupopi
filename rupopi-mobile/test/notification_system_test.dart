@@ -97,6 +97,9 @@ void main() {
         final now = DateTime(2026, 12, 19, 14, 0); // 14:00, before 20:00 slot
         const prefs = NotificationPreferences(
           enabled: true,
+          morning: ReminderTime(7, 0, isOn: false),
+          lunch: ReminderTime(12, 30, isOn: false),
+          afterWork: ReminderTime(17, 30, isOn: false),
           dailyNoLogReminder: true,
           dailyReminderHour: 20,
           dailyReminderMinute: 0,
@@ -124,7 +127,8 @@ void main() {
           customReminders: const [],
           now: now,
         );
-        expect(plansNoLog.length, 3);
+        // Tujuh hari berturut-turut, lalu dua ajakan kembali.
+        expect(plansNoLog.length, 9);
         expect(plansNoLog.first.scheduledAt, DateTime(2026, 12, 19, 20, 0));
         expect(plansNoLog.first.title, contains('4 hari'));
 
@@ -147,7 +151,7 @@ void main() {
           customReminders: const [],
           now: now,
         );
-        expect(plansAfterLog.length, 3);
+        expect(plansAfterLog.length, 8);
         expect(plansAfterLog.first.scheduledAt, DateTime(2026, 12, 20, 20, 0));
       },
     );
@@ -158,6 +162,9 @@ void main() {
         final now = DateTime(2026, 12, 19, 10, 0); // Saturday
         const prefs = NotificationPreferences(
           enabled: true,
+          morning: ReminderTime(7, 0, isOn: false),
+          lunch: ReminderTime(12, 30, isOn: false),
+          afterWork: ReminderTime(17, 30, isOn: false),
           dailyNoLogReminder: false,
           billReminders: true,
           weeklyCheckIn: true,
@@ -241,6 +248,168 @@ void main() {
         );
       },
     );
+  });
+
+  group('ajakan mencatat dalam sehari', () {
+    const quietStreak = LoggingStreakSummary(
+      currentStreakDays: 0,
+      longestStreakDays: 0,
+      totalActiveDays: 0,
+      loggedToday: false,
+      recentDays: [],
+      status: LoggingStreakStatus.freshStart,
+      tagline: '',
+    );
+
+    // 6 Januari 2027 jatuh di hari Rabu.
+    final wednesday = DateTime(2027, 1, 6);
+
+    TransactionModel logged(DateTime at) => TransactionModel(
+      id: 'tx_$at',
+      walletId: 'w1',
+      title: 'Kopi',
+      categoryId: 'food',
+      type: TransactionType.expense,
+      amount: 15000,
+      occurredAt: at,
+    );
+
+    List<ScheduledNotificationPlan> plan(
+      DateTime now, {
+      List<TransactionModel> transactions = const [],
+      NotificationPreferences preferences = const NotificationPreferences(),
+    }) => [
+      for (final p in RupopiNotificationPlanner.buildScheduledPlans(
+        preferences: preferences,
+        transactions: transactions,
+        billsDebts: const [],
+        streak: quietStreak,
+        allowanceCycleDay: 25,
+        customReminders: const [],
+        now: now,
+      ))
+        if (p.category.invitesLogging) p,
+    ];
+
+    List<String> timesOn(List<ScheduledNotificationPlan> plans, int day) => [
+      for (final p in plans)
+        if (DateUtils.isSameDay(
+          p.scheduledAt,
+          DateTime(wednesday.year, wednesday.month, wednesday.day + day),
+        ))
+          '${p.scheduledAt.hour}.${p.scheduledAt.minute}',
+    ];
+
+    test('sarapan, makan siang, pulang kerja, dan malam', () {
+      final plans = plan(wednesday.add(const Duration(hours: 5)));
+      expect(timesOn(plans, 0), ['7.0', '12.30', '17.30', '20.0']);
+      expect(plans.first.action, RupopiNotificationAction.openHome);
+      expect(plans[1].action, RupopiNotificationAction.openQuickRecord);
+      // Yang datang beberapa kali sehari tidak menutupi layar.
+      expect([for (final p in plans.take(4)) p.category.isQuiet], [
+        true,
+        true,
+        true,
+        false,
+      ]);
+    });
+
+    test('yang baru mencatat tidak diingatkan lagi', () {
+      final atLunch = wednesday.add(const Duration(hours: 12));
+      expect(
+        timesOn(
+          plan(
+            atLunch,
+            transactions: [
+              logged(wednesday.add(const Duration(hours: 11, minutes: 50))),
+            ],
+          ),
+          0,
+        ),
+        ['17.30'],
+      );
+      // Catatan pagi tidak menghapus ajakan makan siang.
+      expect(
+        timesOn(
+          plan(
+            atLunch,
+            transactions: [logged(wednesday.add(const Duration(hours: 8)))],
+          ),
+          0,
+        ),
+        ['12.30', '17.30'],
+      );
+    });
+
+    test('makin lama tidak dibuka, makin jarang', () {
+      final plans = plan(wednesday.add(const Duration(hours: 5)));
+      final perDay = [
+        for (var day = 0; day < 20; day++) timesOn(plans, day).length,
+      ];
+      expect(perDay, [4, 4, 4, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
+      expect({for (final p in plans) p.id}, hasLength(plans.length));
+      expect(plans.every((p) => p.id >= 1000 && p.id < 2000), isTrue);
+      expect(
+        plans.every((p) => p.unneededSince!.isBefore(p.scheduledAt)),
+        isTrue,
+      );
+    });
+
+    test('jam dan pilihannya tersimpan, pengaturan lama tetap terbaca', () {
+      final changed = const NotificationPreferences()
+          .withTime(ReminderSlot.lunch, const ReminderTime(13, 15))
+          .withTime(ReminderSlot.morning, const ReminderTime(7, 0, isOn: false))
+          .withTime(ReminderSlot.night, const ReminderTime(21, 0));
+      final restored = NotificationPreferences.fromJson(changed.toJson());
+      expect(restored.lunch, const ReminderTime(13, 15));
+      expect(restored.morning.isOn, isFalse);
+      expect(restored.formattedDailyTime, '21:00');
+      expect(restored.activeSlots, [
+        ReminderSlot.lunch,
+        ReminderSlot.afterWork,
+        ReminderSlot.night,
+      ]);
+
+      final old = NotificationPreferences.fromJson(const {
+        'enabled': true,
+        'dailyNoLogReminder': false,
+        'dailyReminderHour': 19,
+      });
+      expect(old.afterWork, NotificationPreferences.defaultAfterWork);
+      expect(old.timeOf(ReminderSlot.night).isOn, isFalse);
+    });
+
+    testWidgets('jamnya bisa diganti satu per satu', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      final provider = NotificationProvider(
+        client: _FakeLocalNotificationClient(),
+      );
+      await provider.initialize(scopeKey: 'jam_test');
+      await tester.pumpWidget(
+        ChangeNotifierProvider<NotificationProvider>.value(
+          value: provider,
+          child: const MaterialApp(
+            home: NotificationCenterPage(
+              initialTab: NotificationCenterTab.settings,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(provider.settingsValue, '4 kali sehari');
+      expect(find.text('Sarapan'), findsOneWidget);
+      await tester.tap(find.text('12:30'));
+      await tester.pumpAndSettle();
+      expect(find.text('Jam Makan Siang'), findsOneWidget);
+      await tester.tap(find.text('13:00'));
+      await tester.pumpAndSettle();
+      expect(provider.preferences.lunch, const ReminderTime(13, 0));
+      expect(find.text('13:00'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('NotificationProvider & NotificationCenterPage UI', () {
