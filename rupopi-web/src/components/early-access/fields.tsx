@@ -7,7 +7,7 @@ import type { Choice } from "@/lib/early-access/options";
 
 export function FieldError({ id, children }: Readonly<{ id: string; children?: string }>) {
   return (
-    <p id={id} role={children ? "alert" : undefined} className="text-[15px] font-semibold text-[#b3261e] empty:hidden">
+    <p id={id} role={children ? "alert" : undefined} className="text-[15px] font-semibold text-danger-text empty:hidden">
       {children}
     </p>
   );
@@ -46,7 +46,7 @@ export function Choices({ legend, hint, choices, value, max = 1, columns = 1, er
     >
       <legend className="float-left mb-3 w-full text-pretty text-[18px] font-bold leading-snug">
         {legend}
-        {hint && <span className="mt-1 block text-[15px] font-medium text-night-soft">{hint}</span>}
+        {hint && <span className="mt-1 block text-[15px] font-medium text-ink-soft">{hint}</span>}
       </legend>
       <div className={`grid gap-2 ${columns === 2 ? "grid-cols-2" : ""}`}>
         {choices.map((c) => {
@@ -56,10 +56,10 @@ export function Choices({ legend, hint, choices, value, max = 1, columns = 1, er
               key={c.value}
               className={[
                 "flex min-h-[52px] cursor-pointer items-center justify-between rounded-[16px] py-2.5 text-[16px] font-semibold transition-colors duration-150",
-                "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-night",
+                "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink-main",
                 columns === 2 ? "gap-1.5 px-3.5" : "gap-3 px-4",
-                isOn ? "bg-rupi" : "bg-mist",
-                isFull && !isOn ? "cursor-default text-night-soft" : "",
+                isOn ? "bg-rupi text-night" : "bg-mist text-ink-main",
+                isFull && !isOn ? "cursor-default text-ink-soft" : "",
               ].join(" ")}
             >
               <input
@@ -73,7 +73,11 @@ export function Choices({ legend, hint, choices, value, max = 1, columns = 1, er
               />
               <span>
                 {c.label}
-                {c.hint && <span className="block text-[14px] font-medium text-night-soft">{c.hint}</span>}
+                {c.hint && (
+                  <span className={`block text-[14px] font-medium ${isOn ? "text-night/75" : "text-ink-soft"}`}>
+                    {c.hint}
+                  </span>
+                )}
               </span>
               <Check className={`size-4 shrink-0 ${isOn ? "" : "invisible"}`} strokeWidth={3.5} aria-hidden />
             </label>
@@ -101,7 +105,7 @@ export function TextField({ label, hint, value, error, onChange, ...rest }: Read
         {label}
       </label>
       {hint && (
-        <p id={`${id}-hint`} className="-mt-1 text-[15px] font-medium text-night-soft">
+        <p id={`${id}-hint`} className="-mt-1 text-[15px] font-medium text-ink-soft">
           {hint}
         </p>
       )}
@@ -113,7 +117,7 @@ export function TextField({ label, hint, value, error, onChange, ...rest }: Read
         aria-invalid={error ? true : undefined}
         data-invalid={error ? "" : undefined}
         aria-describedby={`${hint ? `${id}-hint ` : ""}${id}-error`}
-        className="min-h-[56px] w-full rounded-[16px] bg-mist px-4 text-[17px] font-medium placeholder:text-night-soft/70 focus:outline-3 focus:outline-night aria-invalid:outline-2 aria-invalid:outline-[#b3261e]"
+        className="min-h-[56px] w-full rounded-[16px] bg-mist px-4 text-[17px] font-medium text-ink-main placeholder:text-ink-soft/70 focus:outline-3 focus:outline-ink-main aria-invalid:outline-2 aria-invalid:outline-danger-text"
       />
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </div>
@@ -139,9 +143,9 @@ export function Consent({
             aria-invalid={error ? true : undefined}
             aria-describedby={`${id}-error`}
             data-invalid={error ? "" : undefined}
-            className="peer absolute inset-0 cursor-pointer appearance-none rounded-[9px] bg-mist ring-2 ring-night/35 checked:bg-rupi checked:ring-night focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-night"
+            className="peer absolute inset-0 cursor-pointer appearance-none rounded-[9px] bg-mist ring-2 ring-ink-main/35 checked:bg-rupi checked:ring-rupi focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ink-main"
           />
-          <Check className="pointer-events-none relative size-4 opacity-0 peer-checked:opacity-100" strokeWidth={3.5} aria-hidden />
+          <Check className="pointer-events-none relative size-4 text-night opacity-0 peer-checked:opacity-100" strokeWidth={3.5} aria-hidden />
         </span>
         <span>{children}</span>
       </label>
