@@ -79,7 +79,7 @@ export function Team() {
     <section
       ref={root}
       id="tim"
-      className="overflow-hidden bg-white py-24 live:flex live:h-lvh live:items-center live:pb-bar live:pt-0"
+      className="overflow-hidden bg-page py-24 transition-colors duration-300 live:flex live:h-lvh live:items-center live:pb-bar live:pt-0"
       aria-labelledby="team-title"
     >
       <ul className="lp-team__rail grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-4 px-gutter live:flex live:w-max live:items-center live:gap-[clamp(14px,1.6vw,26px)]">
@@ -87,7 +87,7 @@ export function Team() {
           <h2 id="team-title" className={`${HEADING} ${HEADING_SIZE} max-w-[7.5em] text-balance`}>
             Rupi tidak kerja sendirian.
           </h2>
-          <p className="mt-[22px] text-pretty text-[clamp(17px,1.5vw,22px)] text-night-soft">
+          <p className="mt-[22px] text-pretty text-[clamp(17px,1.5vw,22px)] text-ink-soft">
             Tiap urusan uang ada yang pegang.
           </p>
         </li>
