@@ -19,6 +19,12 @@ external String? get _platform;
 @JS('window.navigator.maxTouchPoints')
 external int? get _maxTouchPoints;
 
+@JS('rupopiInstall.canOffer')
+external bool _canOfferInstall();
+
+@JS('rupopiInstall.open')
+external void _openInstall();
+
 extension type _MediaQueryList._(JSObject _) implements JSObject {
   external bool get matches;
 }
@@ -30,6 +36,20 @@ void reloadPage() => _reload();
 bool get isInstalledWebApp =>
     _isStandalone == true ||
     _matchMedia('(display-mode: standalone)').matches;
+
+/// Benar kalau Rupopi dibuka dari browser HP dan belum dipasang. Yang
+/// mengaturnya `web/install.js`.
+bool get canInstallWebApp {
+  try {
+    return _canOfferInstall();
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Memasang Rupopi ke layar utama, atau membuka panduannya kalau browsernya
+/// tidak bisa memasang langsung.
+void installWebApp() => _openInstall();
 
 /// Informasi perangkat yang dilaporkan browser untuk membedakan HP dan komputer.
 String get browserUserAgent => _userAgent ?? '';

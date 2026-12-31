@@ -201,7 +201,7 @@ class _HomePageState extends State<HomePage> {
           initialType: TransactionType.transfer,
           initialWalletId: _selectedWalletId,
         ),
-        onPindaiStruk: AppPlatform.isWeb ? null : () => _goToTab(2),
+        onPindaiStruk: () => _goToTab(2),
         onCatatSuara: () => VoiceExpensePage.open(
           context,
           initialWalletId: _selectedWalletId,

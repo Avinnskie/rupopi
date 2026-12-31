@@ -57,6 +57,7 @@ class AccountTemplate extends StatelessWidget {
     this.onOpenVouchers,
     this.onOpenNotifications,
     this.onOpenWidgets,
+    this.onInstall,
     this.onOpenAppLock,
     this.onOpenAppearance,
     this.onOpenOnboarding,
@@ -113,6 +114,9 @@ class AccountTemplate extends StatelessWidget {
   final VoidCallback? onOpenVouchers;
   final VoidCallback? onOpenNotifications;
   final VoidCallback? onOpenWidgets;
+
+  /// Memasang versi web ke layar utama. Kosong kalau sudah dipasang.
+  final VoidCallback? onInstall;
   final VoidCallback? onOpenAppLock;
   final VoidCallback? onOpenAppearance;
   final VoidCallback? onOpenOnboarding;
@@ -390,6 +394,12 @@ class AccountTemplate extends StatelessWidget {
   ];
 
   List<Widget> _appRows() => [
+    if (onInstall != null)
+      SettingsRow(
+        icon: Icons.install_mobile_rounded,
+        title: 'Pasang di HP',
+        onTap: onInstall,
+      ),
     if (onOpenNotifications != null)
       SettingsRow(
         icon: Icons.notifications_none_rounded,

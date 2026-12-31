@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
@@ -101,7 +99,7 @@ class ReceiptReviewView extends StatelessWidget {
             InteractiveViewer(
               minScale: 0.8,
               maxScale: 4.5,
-              child: Center(child: Image.file(File(path), fit: BoxFit.contain)),
+              child: Center(child: ReceiptPhoto(path, fit: BoxFit.contain)),
             ),
             Positioned(
               top: 0,
@@ -136,8 +134,7 @@ class ReceiptReviewView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasImage =
-        result.imagePath != null && File(result.imagePath!).existsSync();
+    final hasImage = ReceiptPhoto.exists(result.imagePath);
     final discountValue = SakuFormatters.parseRupiahInput(
       discountController.text,
     );
@@ -670,9 +667,8 @@ class ReceiptReviewView extends StatelessWidget {
                                 child: SizedBox(
                                   width: 48,
                                   height: 48,
-                                  child: Image.file(
-                                    File(result.imagePath!),
-                                    fit: BoxFit.cover,
+                                  child: ReceiptPhoto(
+                                    result.imagePath!,
                                     cacheWidth: 240,
                                   ),
                                 ),

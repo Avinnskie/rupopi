@@ -11,6 +11,7 @@ import 'receipt_header_reader.dart';
 import 'receipt_image_enhancer.dart';
 import 'receipt_layout.dart';
 import 'receipt_parser.dart';
+import 'receipt_text_reader.dart';
 import 'receipt_total_finder.dart';
 
 class ReceiptOcrService {
@@ -23,6 +24,8 @@ class ReceiptOcrService {
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   Future<String?> pickImagePath(ImageSource source) async {
+    // Di browser fotonya dikecilkan saat dibaca, jadi tidak perlu dua kali.
+    if (kIsWeb) return (await _imagePicker.pickImage(source: source))?.path;
     final picked = await _imagePicker.pickImage(
       source: source,
       imageQuality: 92,
@@ -36,6 +39,10 @@ class ReceiptOcrService {
   /// yang berbeda membuat huruf yang tadinya salah sering terbaca benar.
   static const _retryWidths = [1200, 800];
 
+  /// Lebar kertas saat struk dibaca di browser. Pembacanya lebih teliti di
+  /// ukuran kecil, jadi yang kecil dibaca lebih dulu.
+  static const _browserWidths = [800, 1000, 1200];
+
   /// Membaca struk dari foto. Foto aslinya dibaca lebih dulu. Kalau totalnya
   /// belum terbukti, versi yang sudah dijernihkan ikut dibaca lalu semua
   /// hasilnya digabung.
@@ -46,6 +53,7 @@ class ReceiptOcrService {
     String imagePath, {
     List<KnownMerchant> known = const [],
   }) async {
+    if (kIsWeb) return _scanInBrowser(imagePath, known);
     if (!isNativeMlKitSupported) {
       throw UnsupportedError(
         'Google ML Kit OCR berjalan on-device di Android & iOS. Gunakan Mode Simulasi Struk untuk uji di desktop/emulator.',
@@ -94,6 +102,29 @@ class ReceiptOcrService {
         await workspace.delete(recursive: true).catchError((_) => workspace!);
       }
     }
+  }
+
+  Future<ReceiptScanResult> _scanInBrowser(
+    String url,
+    List<KnownMerchant> known,
+  ) async {
+    final readings = <List<ReceiptRow>>[];
+    ReceiptScanResult combine() =>
+        ReceiptParser.parseReadings(readings, imagePath: url, known: known);
+
+    for (final width in _browserWidths) {
+      try {
+        final pieces = await readReceiptInBrowser(url, width: width);
+        readings.add(ReceiptLayout.rows(OcrPiece.decode(pieces)));
+      } catch (error) {
+        // Hasil baca yang sudah ada tetap dipakai.
+        if (readings.isEmpty) rethrow;
+        debugPrint('Pembacaan ulang struk dilewati: $error');
+        break;
+      }
+      if (_isConvincing(combine())) break;
+    }
+    return combine();
   }
 
   /// Totalnya terbukti oleh angka lain dan rincian barangnya ikut terbaca, atau

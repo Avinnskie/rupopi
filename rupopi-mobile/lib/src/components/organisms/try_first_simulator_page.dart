@@ -441,18 +441,16 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
                     Navigator.of(context).pop();
                     widget.onContinueToScan();
                   },
-                  icon: Icon(
-                    AppPlatform.isWeb
-                        ? Icons.add_rounded
-                        : Icons.document_scanner_outlined,
+                  icon: const Icon(
+                    Icons.document_scanner_outlined,
                     size: 16,
                     color: SakuColors.lime,
                   ),
-                  label: Text(
-                    AppPlatform.isWeb ? 'Catat Belanja' : 'Scan Struk',
+                  label: const Text(
+                    'Scan Struk',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                     ),

@@ -1,9 +1,22 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 /// Satu potongan teks hasil OCR beserta keempat sudutnya, searah jarum jam dari
 /// kiri atas.
 class OcrPiece {
   const OcrPiece(this.text, this.corners);
+
+  /// Hasil baca di browser, lihat `web/ocr/receipt_ocr.js`.
+  static List<OcrPiece> decode(String json) => [
+    for (final piece in (jsonDecode(json) as List).cast<Map<String, dynamic>>())
+      OcrPiece(piece['text'] as String, [
+        for (final corner in (piece['corners'] as List).cast<List<dynamic>>())
+          math.Point(
+            (corner[0] as num).toDouble(),
+            (corner[1] as num).toDouble(),
+          ),
+      ]),
+  ];
 
   final String text;
   final List<math.Point<double>> corners;

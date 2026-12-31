@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/auth_validators.dart';
 
@@ -387,12 +386,10 @@ class _AuthTemplateState extends State<AuthTemplate>
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Text(
-                              AppPlatform.isWeb
-                                  ? 'Catat pengeluaran, pisahkan titipan, dan wujudkan tabunganmu bareng Rupi.'
-                                  : 'Catat pengeluaran secepat foto & suara, pisahkan titipan, dan wujudkan tabunganmu bareng Rupi.',
+                            const Text(
+                              'Catat pengeluaran secepat foto & suara, pisahkan titipan, dan wujudkan tabunganmu bareng Rupi.',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: SakuColors.inkMuted,
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,

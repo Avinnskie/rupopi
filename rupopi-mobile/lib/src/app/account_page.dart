@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/data/transaction_model.dart';
 import 'package:sakuflow/src/lib/app_platform.dart';
+import 'package:sakuflow/src/lib/browser_page.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
@@ -110,6 +111,7 @@ class AccountPage extends StatelessWidget {
               initialTab: NotificationCenterTab.settings,
             ),
       onOpenWidgets: isWeb ? null : () => HomeWidgetSettingsPage.open(context),
+      onInstall: AppPlatform.canInstall ? installWebApp : null,
       onOpenAppLock: () => _openAppLock(context, appLock),
       onOpenAppearance: appearance == null
           ? null

@@ -23,7 +23,7 @@ class DefaultFirebaseOptions {
   }
 
   static FirebaseOptions? get currentPlatformOrNull {
-    if (kIsWeb) return web;
+    if (kIsWeb) return webAt(Uri.base.host);
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
@@ -61,6 +61,21 @@ class DefaultFirebaseOptions {
     iosClientId: iosGoogleClientId,
     iosBundleId: 'com.sakuflow.sakuflow',
   );
+
+  /// Alamat resmi versi web.
+  static const String webDomain = 'app.rupopi.com';
+
+  /// Pengaturan versi web yang dibuka dari [host].
+  ///
+  /// Di alamat resmi, login Google memakai alamat itu juga. Safari dan Chrome
+  /// memisahkan simpanan tiap alamat, jadi jawaban Google yang mendarat di
+  /// alamat lain tidak pernah sampai ke aplikasi. Selain di sana, termasuk
+  /// `localhost`, yang dipakai tetap alamat bawaan Firebase.
+  static FirebaseOptions webAt(String host) =>
+      host == webDomain ? web.copyWith(authDomain: webDomain) : web;
+
+  /// Benar kalau [host] juga alamat login Google-nya.
+  static bool isAuthHost(String host) => webAt(host).authDomain == host;
 
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyCoO2mcMyQiUiSu22hLNLmAJ1ebINWYJKI',

@@ -27,16 +27,12 @@ class FloatingNavDock extends StatelessWidget {
     required this.onSelected,
     this.onCenterLongPress,
     this.onVoiceTap,
-    this.canScan = true,
   });
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
   final VoidCallback? onCenterLongPress;
   final VoidCallback? onVoiceTap;
-
-  /// Tanpa pemindai struk, tombol tengahnya menjadi tombol mencatat.
-  final bool canScan;
 
   static const List<FloatingNavItem> items = [
     FloatingNavItem(
@@ -96,13 +92,12 @@ class FloatingNavDock extends StatelessWidget {
 
           if (item.isCenterAction) {
             final centerSize = hasVoiceButton ? 44.0 : 50.0;
-            final label = canScan ? item.label : 'Catat';
             return Semantics(
-              label: label,
+              label: item.label,
               selected: isSelected,
               button: true,
               child: Tooltip(
-                message: label,
+                message: item.label,
                 child: BouncyTap(
                   onTap: () => onSelected(index),
                   onLongPress: onCenterLongPress,
@@ -127,11 +122,7 @@ class FloatingNavDock extends StatelessWidget {
                       ],
                     ),
                     child: Icon(
-                      !canScan
-                          ? Icons.add_rounded
-                          : isSelected
-                          ? item.activeIcon
-                          : item.icon,
+                      isSelected ? item.activeIcon : item.icon,
                       size: hasVoiceButton ? 20 : 22,
                       color: isSelected ? SakuColors.lime : SakuColors.onRupi,
                     ),

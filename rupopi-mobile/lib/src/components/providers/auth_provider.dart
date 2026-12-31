@@ -504,11 +504,10 @@ class AuthProvider extends ChangeNotifier {
 
   /// Aplikasi yang dipasang di layar utama iPhone tidak bisa diandalkan
   /// menerima jawaban dari jendela Google, jadi Google dibuka di halaman yang
-  /// sama. Itu hanya berhasil kalau Rupopi dibuka dari alamat login Firebase,
+  /// sama. Itu hanya berhasil kalau Rupopi dibuka dari alamat login Google-nya,
   /// karena Safari memisahkan simpanan tiap alamat.
   bool get _googleOpensInPlace =>
-      isInstalledWebApp &&
-      Uri.base.host == DefaultFirebaseOptions.web.authDomain;
+      isInstalledWebApp && DefaultFirebaseOptions.isAuthHost(Uri.base.host);
 
   /// Masuk lewat halaman Google yang gagal baru diketahui setelah kembali.
   Future<void> _reportFailedRedirect(FirebaseAuth auth) async {

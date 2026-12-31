@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/finance_planner_engine.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
@@ -421,9 +420,9 @@ class _PlannedPurchaseRow extends StatelessWidget {
                 color: SakuColors.lime,
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: Text(
-                AppPlatform.isWeb ? 'Catat' : 'Scan',
-                style: const TextStyle(
+              child: const Text(
+                'Scan',
+                style: TextStyle(
                   color: SakuColors.onRupi,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,

@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/receipt_ocr_service.dart';
+import 'package:sakuflow/src/lib/receipt_text_reader.dart';
 
 import '../../data/category_catalog.dart';
 import '../../data/cloud_sender.dart';
@@ -64,6 +66,9 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
   ReceiptScanResult? _pendingScanResult;
   String? _analyzingImagePath;
   bool _isCompletingScan = false;
+
+  /// Struk pertama di web menunggu pembacanya terunduh, sekitar 2 MB.
+  bool _isScanSlow = false;
   bool _animateReviewReveal = false;
   bool _showScanSuccessConfetti = false;
   int _reviewRevealEpoch = 0;
@@ -93,6 +98,7 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
       _initLiveCamera();
     } else {
       _cameraState = _CameraViewState.unavailable;
+      if (AppPlatform.isWeb) warmUpReceiptReader();
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -325,7 +331,8 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     final ctrl = _cameraController;
     if (ctrl == null || !ctrl.value.isInitialized) {
       await _scanFromDevice(
-        _cameraState == _CameraViewState.unavailable
+        // Di web tombolnya membuka kamera bawaan HP.
+        _cameraState == _CameraViewState.unavailable && !AppPlatform.isWeb
             ? ImageSource.gallery
             : ImageSource.camera,
       );
@@ -369,8 +376,14 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
       _isScanning = true;
       _analyzingImagePath = imagePath;
       _isCompletingScan = false;
+      _isScanSlow = false;
       _pendingScanResult = null;
       _statusMessage = null;
+    });
+    final slowTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted && _analyzingImagePath == imagePath) {
+        setState(() => _isScanSlow = true);
+      }
     });
 
     final minSweepFuture = Future<void>.delayed(
@@ -398,10 +411,14 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     } catch (_) {
       if (!mounted || _analyzingImagePath != imagePath) return;
       _abortAnalyzingWithError(
-        _failedScanAttempts + 1 >= 2
+        AppPlatform.isWeb
+            ? 'Struknya belum bisa dibaca. Cek internetmu lalu coba lagi, atau gunakan Input Manual.'
+            : _failedScanAttempts + 1 >= 2
             ? 'Scan gagal beberapa kali. Gunakan Input Manual untuk mencatat struk ini.'
             : 'Gagal memindai foto struk. Coba ulangi atau gunakan Input Manual.',
       );
+    } finally {
+      slowTimer.cancel();
     }
   }
 
@@ -907,6 +924,7 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
       return ReceiptScanAnalyzerOverlay(
         imagePath: _analyzingImagePath,
         isCompleting: _isCompletingScan,
+        statusLabel: _isScanSlow ? 'Sebentar lagi...' : 'Memindai struk...',
         onWipeComplete: _finishScanWipe,
         onCancel: _cancelAnalyzing,
       );
@@ -1067,44 +1085,48 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
                                   ),
                                 ),
                               ),
-                              Tooltip(
-                                message: _flashMode == FlashMode.torch
-                                    ? 'Matikan lampu kilat'
-                                    : 'Nyalakan lampu kilat',
-                                child: BouncyTap(
-                                  onTap: isCameraReady ? _toggleFlash : null,
-                                  child: Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      color: _flashMode == FlashMode.torch
-                                          ? SakuColors.lime
-                                          : Colors.white.withValues(
-                                              alpha: 0.10,
-                                            ),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
+                              // Di web lampu kilatnya diatur kamera bawaan HP.
+                              if (AppPlatform.isWeb)
+                                const SizedBox(width: 38, height: 38)
+                              else
+                                Tooltip(
+                                  message: _flashMode == FlashMode.torch
+                                      ? 'Matikan lampu kilat'
+                                      : 'Nyalakan lampu kilat',
+                                  child: BouncyTap(
+                                    onTap: isCameraReady ? _toggleFlash : null,
+                                    child: Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
                                         color: _flashMode == FlashMode.torch
-                                            ? Colors.transparent
+                                            ? SakuColors.lime
                                             : Colors.white.withValues(
-                                                alpha: 0.14,
+                                                alpha: 0.10,
                                               ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: _flashMode == FlashMode.torch
+                                              ? Colors.transparent
+                                              : Colors.white.withValues(
+                                                  alpha: 0.14,
+                                                ),
+                                        ),
                                       ),
-                                    ),
-                                    child: Icon(
-                                      _flashMode == FlashMode.torch
-                                          ? Icons.flash_on_rounded
-                                          : Icons.flash_off_rounded,
-                                      size: 18,
-                                      color: _flashMode == FlashMode.torch
-                                          ? SakuColors.onRupi
-                                          : isCameraReady
-                                          ? Colors.white
-                                          : Colors.white38,
+                                      child: Icon(
+                                        _flashMode == FlashMode.torch
+                                            ? Icons.flash_on_rounded
+                                            : Icons.flash_off_rounded,
+                                        size: 18,
+                                        color: _flashMode == FlashMode.torch
+                                            ? SakuColors.onRupi
+                                            : isCameraReady
+                                            ? Colors.white
+                                            : Colors.white38,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                           if (_activeDraft != null) ...[
@@ -1355,6 +1377,7 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     }
 
     final isDenied = _cameraState == _CameraViewState.permissionDenied;
+    final isWeb = AppPlatform.isWeb;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1375,6 +1398,8 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
             child: Icon(
               isDenied
                   ? Icons.no_photography_rounded
+                  : isWeb
+                  ? Icons.receipt_long_rounded
                   : Icons.photo_library_outlined,
               color: Colors.white,
               size: 22,
@@ -1382,7 +1407,11 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
           ),
           const SizedBox(height: 12),
           Text(
-            isDenied ? 'Izin Kamera Diperlukan' : 'Kamera Tidak Tersedia',
+            isDenied
+                ? 'Izin Kamera Diperlukan'
+                : isWeb
+                ? 'Foto strukmu'
+                : 'Kamera Tidak Tersedia',
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
@@ -1394,6 +1423,8 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
           Text(
             isDenied
                 ? 'Izinkan akses kamera untuk memotret struk langsung, atau pilih foto dari Galeri.'
+                : isWeb
+                ? 'Letakkan di tempat terang, lalu foto seluruh kertasnya. Fotonya dibaca di perangkat ini dan tidak dikirim ke mana-mana.'
                 : 'Pilih foto struk dari Galeri untuk dipindai otomatis, atau catat manual.',
             textAlign: TextAlign.center,
             style: const TextStyle(
@@ -1415,6 +1446,14 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
                   variant: PillButtonVariant.light,
                   compact: true,
                   onPressed: _initLiveCamera,
+                ),
+              if (isWeb)
+                PillButton(
+                  label: 'Ambil Foto',
+                  icon: Icons.photo_camera_rounded,
+                  variant: PillButtonVariant.lime,
+                  compact: true,
+                  onPressed: () => _scanFromDevice(ImageSource.camera),
                 ),
               PillButton(
                 label: 'Pilih Galeri',

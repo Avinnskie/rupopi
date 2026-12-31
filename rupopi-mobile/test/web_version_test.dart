@@ -1,14 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:sakuflow/firebase_options.dart';
 import 'package:sakuflow/main.dart';
 import 'package:sakuflow/src/app/connection_needed_app.dart';
 import 'package:sakuflow/src/components/organisms/floating_nav_dock.dart';
-import 'package:sakuflow/src/components/organisms/transaction_calculator_page.dart';
-import 'package:sakuflow/src/components/providers/index.dart';
+import 'package:sakuflow/src/components/organisms/receipt_review_view.dart';
 import 'package:sakuflow/src/components/templates/index.dart';
 import 'package:sakuflow/src/lib/app_platform.dart';
+import 'package:sakuflow/src/lib/receipt_layout.dart';
+import 'package:sakuflow/src/lib/receipt_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Versi web menyembunyikan fitur yang hanya ada di aplikasi HP.
@@ -20,6 +23,7 @@ void main() {
   tearDown(() {
     AppPlatform.debugIsWeb = null;
     AppPlatform.debugWebDevice = null;
+    AppPlatform.debugCanInstall = null;
   });
 
   void usePhone(WidgetTester tester) {
@@ -42,6 +46,51 @@ void main() {
     expect(web.authDomain, isNotEmpty);
   });
 
+  group('alamat versi web', () {
+    const old = 'sakuflow-42219.firebaseapp.com';
+
+    test('di alamat resmi, login Google memakai alamat itu juga', () {
+      final live = DefaultFirebaseOptions.webAt('app.rupopi.com');
+      expect(live.authDomain, 'app.rupopi.com');
+      expect(DefaultFirebaseOptions.isAuthHost('app.rupopi.com'), isTrue);
+      // Akun dan catatannya tetap di proyek yang sama.
+      expect(
+        live.copyWith(authDomain: old),
+        DefaultFirebaseOptions.web.copyWith(authDomain: old),
+      );
+    });
+
+    test('di komputer pengembang dan alamat lain tidak berubah', () {
+      for (final host in [
+        'localhost',
+        'sakuflow-42219.web.app',
+        'www.rupopi.com',
+        'app.rupopi.com.contoh.id',
+        '',
+      ]) {
+        expect(DefaultFirebaseOptions.webAt(host).authDomain, old);
+        expect(DefaultFirebaseOptions.isAuthHost(host), isFalse, reason: host);
+      }
+      expect(DefaultFirebaseOptions.isAuthHost(old), isTrue);
+    });
+
+    test('aplikasi Android dan iPhone tidak ikut memakai alamat web', () {
+      expect(DefaultFirebaseOptions.android.authDomain, isNull);
+      expect(DefaultFirebaseOptions.ios.authDomain, isNull);
+    });
+
+    test('halaman pembuka hanya menyebut alamat baru', () {
+      final page = File('web/index.html').readAsStringSync();
+      final shown = page.substring(
+        page.indexOf('<body>'),
+        page.indexOf('<script>', page.indexOf('<body>')),
+      );
+      expect(shown, contains(DefaultFirebaseOptions.webDomain));
+      expect(shown, isNot(contains('sakuflow-42219')));
+      expect(page, contains("'https://${DefaultFirebaseOptions.webDomain}'"));
+    });
+  });
+
   testWidgets('masuk dengan email atau Google, tanpa mode tamu', (
     tester,
   ) async {
@@ -61,7 +110,6 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1600));
     expect(find.text('Coba dulu tanpa akun'), findsNothing);
-    expect(find.textContaining('foto'), findsNothing);
 
     await tester.tap(find.text('Sudah punya akun? Masuk'));
     await tester.pump();
@@ -102,27 +150,45 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('tombol tengah mencatat, dan Profil tanpa fitur HP', (
+  testWidgets('tombol tengah memindai struk dari kamera atau galeri', (
     tester,
   ) async {
     usePhone(tester);
     await tester.pumpWidget(const RupopiApp());
     await tester.pumpAndSettle();
 
-    Finder dock(String label) => find.descendant(
-      of: find.byType(FloatingNavDock),
-      matching: find.byTooltip(label),
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FloatingNavDock),
+        matching: find.byTooltip('Scan AI'),
+      ),
     );
-    expect(dock('Scan AI'), findsNothing);
-    await tester.tap(dock('Catat'));
-    await settle(tester);
-    expect(find.byType(TransactionCalculatorPage), findsOneWidget);
-    await tester.tap(find.byTooltip('Kembali'));
-    await settle(tester);
-    expect(find.byType(TransactionCalculatorPage), findsNothing);
-
-    await tester.tap(dock('Profil'));
     await tester.pumpAndSettle();
+    expect(find.text('Foto strukmu'), findsOneWidget);
+    expect(find.text('Ambil Foto'), findsOneWidget);
+    expect(find.text('Pilih Galeri'), findsOneWidget);
+    expect(find.text('Kamera Tidak Tersedia'), findsNothing);
+    expect(find.byTooltip('Nyalakan lampu kilat'), findsNothing);
+
+    await tester.tap(find.text('Input Manual'));
+    await settle(tester);
+    expect(find.byType(ReceiptReviewView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Profil tanpa fitur HP, dengan pilihan memasang', (tester) async {
+    usePhone(tester);
+    AppPlatform.debugCanInstall = true;
+    await tester.pumpWidget(const RupopiApp());
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FloatingNavDock),
+        matching: find.byTooltip('Profil'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pasang di HP', skipOffstage: false), findsOneWidget);
     expect(find.text('Tampilan', skipOffstage: false), findsOneWidget);
     expect(find.text('Widget Homescreen', skipOffstage: false), findsNothing);
     expect(
@@ -132,30 +198,62 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('barang yang jadi dibeli sudah terisi saat dicatat', (
-    tester,
-  ) async {
+  testWidgets('yang sudah dipasang tidak ditawari memasang', (tester) async {
     usePhone(tester);
-    final finance = FinanceProvider();
-    await finance.initialize();
-    await tester.pumpWidget(
-      ChangeNotifierProvider<FinanceProvider>.value(
-        value: finance,
-        child: const MaterialApp(
-          home: TransactionCalculatorPage(
-            draft: ScannerPrefillDraft(
-              title: 'Sepatu lari',
-              categoryId: 'shopping',
-              expectedPrice: 250000,
-            ),
-          ),
-        ),
+    AppPlatform.debugCanInstall = false;
+    await tester.pumpWidget(const RupopiApp());
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FloatingNavDock),
+        matching: find.byTooltip('Profil'),
       ),
     );
-    await settle(tester);
-    expect(find.text('Sepatu lari'), findsOneWidget);
-    expect(find.textContaining('250.000'), findsWidgets);
-    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(find.text('Tampilan', skipOffstage: false), findsOneWidget);
+    expect(find.text('Pasang di HP', skipOffstage: false), findsNothing);
+  });
+
+  // Isi berkasnya hasil baca `web/ocr/receipt_ocr.js` di Chrome, dari foto
+  // struk tiruan toko karangan.
+  group('struk yang dibaca di browser', () {
+    List<List<ReceiptRow>> readings(String name) => [
+      for (final json
+          in (jsonDecode(
+                    File('test/fixtures/web_receipts.json').readAsStringSync(),
+                  )
+                  as Map<String, dynamic>)[name]
+              as List)
+        ReceiptLayout.rows(OcrPiece.decode(jsonEncode(json))),
+    ];
+
+    test('nama barang dan harganya menyatu di satu baris', () {
+      final rows = readings('swalayan_miring').first.map((r) => r.text);
+      expect(rows, contains('INDOMIE GORENG 5 PCS  15.500'));
+      expect(rows, contains('TOTAL  100.900'));
+    });
+
+    for (final (name, total) in [
+      ('swalayan_miring', 100900.0),
+      ('kafe_gelap', 83600.0),
+      ('kafe_miring', 83600.0),
+      ('apotek_pudar', 80000.0),
+      ('warung_bagus', 25000.0),
+    ]) {
+      test('$name: total dan rinciannya terbaca', () {
+        final result = ReceiptParser.parseReadings(
+          readings(name),
+          now: DateTime(2026, 12, 31, 18),
+        );
+        expect(result.totalAmount, total);
+        expect(result.items, isNotEmpty);
+      });
+    }
+
+    test('bukti bayar dari layar bermode gelap', () {
+      final result = ReceiptParser.parseReadings(readings('layar_gelap'));
+      expect(result.totalAmount, 45500);
+    });
   });
 
   testWidgets('tanpa sambungan tidak membuka contoh data', (tester) async {

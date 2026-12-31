@@ -52,7 +52,7 @@
     }
     html, body { margin: 0; min-height: 100%; background: var(--latar); }
     #pembuka {
-      position: fixed; inset: 0; z-index: 1; overflow-y: auto;
+      position: fixed; inset: 0; z-index: 2; overflow-y: auto; touch-action: pan-y;
       display: flex; background: var(--latar); color: var(--tinta);
       font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-text-size-adjust: 100%;
@@ -98,8 +98,36 @@
       font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline;
       text-underline-offset: 3px; cursor: pointer;
     }
-    .layar-info button:focus-visible { outline: 3px solid #FFC546; }
+    .layar-info button:focus-visible, #ajakan-pasang button:focus-visible {
+      outline: 3px solid #FFC546; outline-offset: 2px;
+    }
+    #ajakan-pasang {
+      position: fixed; z-index: 1; left: 10px; right: 10px;
+      top: calc(10px + env(safe-area-inset-top)); max-width: 440px; margin: 0 auto;
+      display: grid; grid-template-columns: 46px 1fr; gap: 0 12px; align-items: center;
+      box-sizing: border-box; padding: 14px; border: 1px solid var(--garis);
+      border-radius: 24px; background: var(--latar); color: var(--tinta);
+      box-shadow: 0 14px 40px rgba(22, 18, 26, .22);
+      font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      animation: turun .38s cubic-bezier(.2, .9, .3, 1.15);
+    }
+    #ajakan-pasang img { width: 46px; height: 46px; border-radius: 14px; }
+    #ajakan-pasang b { display: block; font-size: 15.5px; letter-spacing: -.01em; }
+    #ajakan-pasang span { display: block; color: var(--redup); }
+    #ajakan-pasang .aksi {
+      grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;
+    }
+    #ajakan-pasang button {
+      min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px;
+      font: inherit; font-weight: 700; cursor: pointer;
+    }
+    #ajakan-pasang .nanti { background: var(--kartu); color: var(--tinta); }
+    #ajakan-pasang .pasang { background: #FFC546; color: #29222E; }
+    @keyframes turun { from { transform: translateY(-130%); } }
+    @media (prefers-reduced-motion: reduce) { #ajakan-pasang { animation: none; } }
   </style>
+  <script src="install.js"></script>
+  <script src="ocr/receipt_ocr.js" defer></script>
 </head>
 <body>
   <div id="pembuka">
@@ -123,7 +151,7 @@
         <li>
           <div>
             Pilih <b>Tambah ke Layar Utama</b>
-            <small>Atau <span lang="en">Add to Home Screen</span>.</small>
+            <small>Atau <span lang="en">Add to Home Screen</span>. Kalau ada pilihan <span lang="en">Open as Web App</span>, biarkan menyala.</small>
           </div>
         </li>
         <li>
@@ -137,6 +165,61 @@
       <button type="button" id="lewati">Buka di browser saja</button>
     </div>
 
+    <div id="pasang-android" class="layar-info" hidden>
+      <img src="icons/Icon-192.png" alt="">
+      <h1>Pasang Rupopi di HP-mu</h1>
+      <p>Tidak lewat Play Store, cukup dari menu browser.</p>
+      <ol>
+        <li>
+          <div>
+            Ketuk <b>titik tiga</b> di pojok browser
+            <small>Biasanya di kanan atas atau kanan bawah.</small>
+          </div>
+        </li>
+        <li>
+          <div>
+            Pilih <b>Tambahkan ke layar utama</b>
+            <small>Atau <b>Instal aplikasi</b>.</small>
+          </div>
+        </li>
+        <li>
+          <div>
+            Buka Rupopi dari ikonnya
+            <small>Tidak perlu masuk lagi.</small>
+          </div>
+        </li>
+      </ol>
+      <button type="button" id="tutup-android">Kembali ke Rupopi</button>
+    </div>
+
+    <div id="pindah" class="layar-info" hidden>
+      <img src="icons/Icon-192.png" alt="">
+      <h1>Rupopi pindah alamat</h1>
+      <p>Akun dan catatanmu tetap sama. Hanya ikonnya yang perlu diganti.</p>
+      <ol>
+        <li>
+          <div>
+            Buka <b>app.rupopi.com</b>
+            <small>Di iPhone pakai Safari, di Android pakai Chrome.</small>
+          </div>
+        </li>
+        <li>
+          <div>
+            Pasang ke Layar Utama, lalu masuk
+            <small>Pakai akun yang sama seperti sebelumnya.</small>
+          </div>
+        </li>
+        <li>
+          <div>
+            Hapus ikon yang lama
+            <small>Yaitu ikon yang baru saja kamu buka ini.</small>
+          </div>
+        </li>
+      </ol>
+      <p>Sempat mencatat tanpa internet? Buka yang lama sekali lagi sampai catatannya terkirim.</p>
+      <button type="button" id="buka-lama">Buka yang lama dulu</button>
+    </div>
+
     <div id="desktop" class="layar-info" hidden>
       <img src="icons/Icon-192.png" alt="">
       <div>
@@ -148,7 +231,7 @@
         <li>
           <div>
             Pakai <b>iPhone</b>?
-            <small>Buka <b>sakuflow-42219.firebaseapp.com</b> di Safari, lalu pilih Tambah ke Layar Utama.</small>
+            <small>Buka <b>app.rupopi.com</b> di Safari, lalu pilih Tambah ke Layar Utama.</small>
           </div>
         </li>
         <li>
@@ -168,11 +251,21 @@
       var opener = document.getElementById('pembuka');
       var loading = document.getElementById('memuat');
       var guide = document.getElementById('pasang');
+      var androidGuide = document.getElementById('pasang-android');
+      var skipGuide = document.getElementById('lewati');
+      var hasStarted = false;
+      var movedNotice = document.getElementById('pindah');
       var desktopNotice = document.getElementById('desktop');
       var deviceBadge = document.getElementById('info-perangkat');
 
       function start() {
+        if (hasStarted) {
+          opener.hidden = true;
+          return;
+        }
+        hasStarted = true;
         guide.hidden = true;
+        movedNotice.hidden = true;
         desktopNotice.hidden = true;
         loading.hidden = false;
         var script = document.createElement('script');
@@ -188,12 +281,26 @@
       window.addEventListener('flutter-first-frame', function () {
         opener.hidden = true;
       });
-      document.getElementById('lewati').addEventListener('click', start);
+      skipGuide.addEventListener('click', start);
+      document.getElementById('tutup-android').addEventListener('click', start);
+      document.getElementById('buka-lama').addEventListener('click', start);
       document.getElementById('lanjut-desktop').addEventListener('click', start);
 
-      // Login Google hanya bisa diandalkan di alamat yang satunya.
-      if (location.hostname === 'sakuflow-42219.web.app') {
-        location.replace('https://sakuflow-42219.firebaseapp.com' + location.pathname);
+      var isInstalled = navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches;
+
+      // Dua alamat bawaan Firebase, dari sebelum ada app.rupopi.com. Alamat di
+      // bawah `/__/` dipakai Firebase sendiri untuk login dan tautan email.
+      var isOldAddress = location.hostname === 'sakuflow-42219.firebaseapp.com' ||
+        location.hostname === 'sakuflow-42219.web.app';
+      if (isOldAddress && location.pathname.indexOf('/__/') !== 0) {
+        if (isInstalled) {
+          // Dari ikon, alamat lain terbuka sebagai browser di dalam aplikasi.
+          loading.hidden = true;
+          movedNotice.hidden = false;
+        } else {
+          location.replace('https://app.rupopi.com' + location.pathname + location.search + location.hash);
+        }
         return;
       }
       // Di lokal, Firebase mengizinkan `localhost` tetapi menolak `127.0.0.1`.
@@ -227,8 +334,20 @@
       }
 
       var device = detectDevice();
-      var isInstalled = navigator.standalone === true ||
-        window.matchMedia('(display-mode: standalone)').matches;
+
+      if (window.rupopiInstall) window.rupopiInstall.setup({
+        kind: device.kind,
+        isInstalled: isInstalled,
+        // Dibuka lagi dari dalam aplikasi, jadi tombolnya kembali ke sana.
+        showGuide: function () {
+          loading.hidden = true;
+          guide.hidden = device.kind !== 'ios';
+          androidGuide.hidden = device.kind === 'ios';
+          skipGuide.textContent = 'Kembali ke Rupopi';
+          opener.hidden = false;
+          opener.scrollTop = 0;
+        },
+      });
 
       if (device.kind === 'ios' && !isInstalled) {
         // Belum dipasang di iPhone/iPad, jadi belum perlu mengunduh aplikasinya.

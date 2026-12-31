@@ -9,6 +9,7 @@ export 'form_validation_banner.dart';
 export 'glass_surface.dart';
 export 'pill_button.dart';
 export 'pin_dots.dart';
+export 'receipt_photo.dart';
 export 'rupi_rive_mascot.dart';
 export 'saku_logo.dart';
 export 'saku_toast.dart';

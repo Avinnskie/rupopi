@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 
@@ -128,10 +126,7 @@ class _ReceiptScanAnalyzerOverlayState extends State<ReceiptScanAnalyzerOverlay>
       curve: Curves.easeInOutCubic,
     );
 
-    final hasValidFile =
-        widget.imagePath != null &&
-        widget.imagePath!.isNotEmpty &&
-        File(widget.imagePath!).existsSync();
+    final hasValidFile = ReceiptPhoto.exists(widget.imagePath);
 
     return ColoredBox(
       color: const Color(0xFF14181F),
@@ -153,11 +148,7 @@ class _ReceiptScanAnalyzerOverlayState extends State<ReceiptScanAnalyzerOverlay>
                       Colors.black.withValues(alpha: 0.72),
                       BlendMode.darken,
                     ),
-                    child: Image.file(
-                      File(widget.imagePath!),
-                      fit: BoxFit.cover,
-                      cacheWidth: 720,
-                    ),
+                    child: ReceiptPhoto(widget.imagePath!, cacheWidth: 720),
                   ),
                 )
               else
@@ -295,9 +286,8 @@ class _ReceiptScanAnalyzerOverlayState extends State<ReceiptScanAnalyzerOverlay>
                                         fit: StackFit.expand,
                                         children: [
                                           if (hasValidFile)
-                                            Image.file(
-                                              File(widget.imagePath!),
-                                              fit: BoxFit.cover,
+                                            ReceiptPhoto(
+                                              widget.imagePath!,
                                               cacheWidth: 1080,
                                             )
                                           else

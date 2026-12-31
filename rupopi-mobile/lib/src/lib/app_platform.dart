@@ -90,8 +90,8 @@ class WebDeviceInfo {
 /// Tempat Rupopi sedang dibuka.
 ///
 /// Versi web dipakai lewat browser, misalnya dipasang ke Layar Utama iPhone.
-/// Pemindai struk, widget, pengingat, dan foto dari HP tidak ada di sana, jadi
-/// pintu masuknya disembunyikan daripada gagal saat disentuh.
+/// Widget, pengingat, dan foto profil dari HP tidak ada di sana, jadi pintu
+/// masuknya disembunyikan daripada gagal saat disentuh.
 class AppPlatform {
   AppPlatform._();
 
@@ -103,7 +103,15 @@ class AppPlatform {
   @visibleForTesting
   static WebDeviceInfo? debugWebDevice;
 
+  /// Meniru versi web yang belum dipasang. Hanya untuk tes.
+  @visibleForTesting
+  static bool? debugCanInstall;
+
   static bool get isWeb => debugIsWeb ?? kIsWeb;
+
+  /// Versi web yang masih dibuka dari browser HP, jadi bisa dipasang ke layar
+  /// utama.
+  static bool get canInstall => debugCanInstall ?? canInstallWebApp;
 
   static WebDeviceInfo get webDevice {
     final override = debugWebDevice;
