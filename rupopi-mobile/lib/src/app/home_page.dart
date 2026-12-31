@@ -93,6 +93,8 @@ class _HomePageState extends State<HomePage> {
 
   void _handleNotificationAction(RupopiNotificationAction action) {
     switch (action) {
+      case RupopiNotificationAction.openVoice:
+        VoiceExpensePage.open(context, initialWalletId: _selectedWalletId);
       case RupopiNotificationAction.openQuickRecord:
         TransactionCalculatorPage.open(
           context,
@@ -107,6 +109,7 @@ class _HomePageState extends State<HomePage> {
         _goToPlanning(PlanningTab.savings);
       case RupopiNotificationAction.openInsight:
         InsightPage.open(context, initialTab: InsightTab.statistics);
+      case RupopiNotificationAction.openHome:
       case RupopiNotificationAction.none:
         break;
     }
