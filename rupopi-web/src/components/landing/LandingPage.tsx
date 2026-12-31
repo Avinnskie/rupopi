@@ -35,11 +35,11 @@ export function LandingPage() {
     <div
       ref={root}
       className={[
-        "lp overflow-x-clip bg-white text-night",
+        "lp overflow-x-clip bg-page text-ink-main transition-colors duration-300",
         "[&_:where(a,button,input[type=range]):focus-visible]:rounded-full",
         "[&_:where(a,button,input[type=range]):focus-visible]:outline-3",
         "[&_:where(a,button,input[type=range]):focus-visible]:outline-offset-4",
-        "[&_:where(a,button,input[type=range]):focus-visible]:outline-night",
+        "[&_:where(a,button,input[type=range]):focus-visible]:outline-ink-main",
       ].join(" ")}
       onPointerOver={(e) => press(e, 1.05)}
       onPointerOut={(e) => press(e, 1)}
