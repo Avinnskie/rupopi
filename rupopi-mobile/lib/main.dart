@@ -9,11 +9,15 @@ import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/browser_page.dart';
 import 'package:sakuflow/src/lib/device_data_guard.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:sakuflow/src/lib/quick_voice_host.dart';
 import 'package:sakuflow/src/lib/rive_runtime_service.dart';
+import 'package:sakuflow/src/lib/voice_speech_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'src/app/app_entry_gate.dart';
 import 'src/app/app_lock_gate.dart';
 import 'src/app/connection_needed_app.dart';
+import 'src/app/quick_voice_app.dart';
 import 'src/components/molecules/desktop_browser_banner.dart';
 import 'src/components/providers/index.dart';
 
@@ -49,6 +53,33 @@ Future<void> main() async {
   await appLock.load();
 
   runApp(RupopiApp(appLock: appLock, appearance: appearance));
+}
+
+/// Catat Suara dari widget Android, dipanggil `QuickVoiceActivity.kt`.
+///
+/// Sengaja tanpa Firebase dan tanpa data keuangan: yang ditunggu orang di sini
+/// adalah mikrofonnya menyala.
+@pragma('vm:entry-point')
+Future<void> quickVoiceMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppearanceProvider().load();
+
+  const localeKey = 'rupopi_voice_locale_v1';
+  SharedPreferences? prefs;
+  try {
+    prefs = await SharedPreferences.getInstance();
+  } catch (_) {
+    // Bahasanya dicari ulang, jadi mikrofon hanya sedikit lebih lama menyala.
+  }
+  runApp(
+    QuickVoiceApp(
+      host: const WidgetQuickVoiceHost(),
+      speech: DeviceVoiceSpeechClient(
+        knownLocale: prefs?.getString(localeKey),
+        onLocaleFound: (id) => unawaited(prefs?.setString(localeKey, id)),
+      ),
+    ),
+  );
 }
 
 typedef SakuFlowApp = RupopiApp;
