@@ -170,11 +170,7 @@ class RupopiQuickSummaryWidgetProvider : HomeWidgetProvider() {
                 )
                 setOnClickPendingIntent(
                     R.id.widget_btn_suara,
-                    HomeWidgetLaunchIntent.getActivity(
-                        context,
-                        MainActivity::class.java,
-                        Uri.parse("rupopi://widget/suara?homeWidget"),
-                    ),
+                    QuickVoiceActivity.pendingIntent(context),
                 )
                 setOnClickPendingIntent(
                     R.id.widget_btn_isi_saldo,
