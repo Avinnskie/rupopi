@@ -7,3 +7,4 @@ export { CurrencyInput } from "./CurrencyInput";
 export { AppInput } from "./AppInput";
 export { CircleActionButton } from "./CircleActionButton";
 export { ToastBanner } from "./ToastBanner";
+export { ThemeToggle } from "./ThemeToggle";
