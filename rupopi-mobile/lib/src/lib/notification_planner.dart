@@ -7,6 +7,7 @@ import '../data/transaction_model.dart';
 import 'finance_planner_engine.dart';
 import 'formatters.dart';
 import 'payday.dart';
+import 'reminder_copy.dart';
 
 /// Pure deterministic planner that computes:
 /// 1. OS-level scheduled local notifications (smart no-log daily reminders,
@@ -15,39 +16,134 @@ import 'payday.dart';
 class RupopiNotificationPlanner {
   const RupopiNotificationPlanner._();
 
-  static const int dailyReminderBaseId = 1001;
+  /// Nomor pengingat mencatat: seribu, hari ke berapa, lalu waktunya.
+  static const int logReminderBaseId = 1000;
   static const int billReminderBaseId = 2000;
   static const int weeklyCheckInId = 3001;
   static const int paydayReminderId = 4001;
   static const int customReminderBaseId = 5000;
+
+  /// Dihitung dari hari Rupopi terakhir dibuka: semua waktu pengingat dipakai
+  /// di hari-hari pertama, lalu sekali sehari sampai [_dailyDays].
+  static const _everySlotDays = 3;
+  static const _dailyDays = 7;
+
+  /// Sesudah itu hanya dua ajakan kembali. Yang mengabaikan pengingat selama
+  /// seminggu lebih mungkin menghapus aplikasinya kalau terus diingatkan.
+  static const _comebackDays = [9, 13];
 
   /// Returns true when the user has logged at least one regular transaction
   /// (expense, income, transfer, or savings) on [day].
   static bool hasLoggedTransactionOnDay(
     List<TransactionModel> transactions,
     DateTime day,
-  ) {
-    for (final tx in transactions) {
-      if (tx.isEntrusted) continue;
-      if (tx.occurredAt.year == day.year &&
-          tx.occurredAt.month == day.month &&
-          tx.occurredAt.day == day.day) {
-        return true;
+  ) => _hasLoggedBetween(
+    transactions,
+    DateTime(day.year, day.month, day.day),
+    DateTime(day.year, day.month, day.day + 1),
+  );
+
+  static bool _hasLoggedBetween(
+    List<TransactionModel> transactions,
+    DateTime from,
+    DateTime until,
+  ) => transactions.any(
+    (tx) =>
+        !tx.isEntrusted &&
+        !tx.occurredAt.isBefore(from) &&
+        tx.occurredAt.isBefore(until),
+  );
+
+  /// Ajakan mencatat saat sarapan, makan siang, pulang kerja, dan malam.
+  ///
+  /// Makin lama Rupopi tidak dibuka, makin jarang. Yang baru saja mencatat
+  /// tidak diingatkan lagi untuk waktu itu.
+  static List<ScheduledNotificationPlan> _logReminders({
+    required NotificationPreferences preferences,
+    required List<TransactionModel> transactions,
+    required LoggingStreakSummary streak,
+    required DateTime now,
+  }) {
+    final slots = preferences.activeSlots;
+    if (slots.isEmpty) return const [];
+    final plans = <ScheduledNotificationPlan>[];
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+
+    void add(
+      int offset,
+      ReminderSlot slot,
+      (String, String) Function(DateTime day) copy, {
+      Duration? quietFor,
+    }) {
+      final day = DateTime(now.year, now.month, now.day + offset);
+      final at = preferences.timeOf(slot).on(day);
+      if (!at.isAfter(now)) return;
+      final since = quietFor == null ? day : at.subtract(quietFor);
+      if (_hasLoggedBetween(transactions, since, tomorrow)) return;
+      final (title, body) = copy(day);
+      plans.add(
+        ScheduledNotificationPlan(
+          id: logReminderBaseId + offset * 10 + slot.index,
+          title: title,
+          body: body,
+          scheduledAt: at,
+          category: slot == ReminderSlot.night
+              ? RupopiNotificationCategory.dailyReminder
+              : RupopiNotificationCategory.routineReminder,
+          action: slot == ReminderSlot.morning
+              ? RupopiNotificationAction.openHome
+              : RupopiNotificationAction.openQuickRecord,
+          unneededSince: since,
+        ),
+      );
+    }
+
+    for (var offset = 0; offset < _everySlotDays; offset++) {
+      for (final slot in slots) {
+        final protectsStreak =
+            slot == ReminderSlot.night &&
+            offset == 0 &&
+            streak.currentStreakDays > 0;
+        add(
+          offset,
+          slot,
+          (day) => protectsStreak
+              ? (
+                  'Jaga streak ${streak.currentStreakDays} harimu',
+                  'Kamu belum mencatat transaksi hari ini. Catat 1 transaksi '
+                      'singkat biar streakmu tetap aman.',
+                )
+              : ReminderCopy.of(slot, day),
+          quietFor: switch (slot) {
+            ReminderSlot.lunch ||
+            ReminderSlot.afterWork => const Duration(hours: 2),
+            _ => null,
+          },
+        );
       }
     }
-    return false;
+
+    // Waktu paling akhir dalam sehari, saat pengeluarannya sudah lengkap.
+    final last = slots.last;
+    for (var offset = _everySlotDays; offset < _dailyDays; offset++) {
+      add(offset, last, ReminderCopy.quieter);
+    }
+    for (final (index, offset) in _comebackDays.indexed) {
+      add(
+        offset,
+        last,
+        (_) => ReminderCopy.comeback(index),
+        quietFor: const Duration(days: 3),
+      );
+    }
+    return plans;
   }
 
-  /// Computes all upcoming OS local notifications to schedule.
+  /// Semua notifikasi HP yang perlu dijadwalkan sekarang.
   ///
-  /// For the daily no-log reminder, schedules 3 consecutive exact one-shot
-  /// notifications instead of a blind repeating trigger so that:
-  /// - If the user has NOT logged today and the reminder time hasn't passed,
-  ///   today's reminder fires on schedule.
-  /// - As soon as the user logs ANY transaction today, today's reminder is
-  ///   skipped automatically and starts cleanly from tomorrow.
-  /// - If the user doesn't open the app for a couple of days, reminders still
-  ///   fire on following days.
+  /// Dijadwalkan satu per satu, bukan berulang, supaya pengingat hari ini bisa
+  /// dilewati begitu ada yang dicatat. Dihitung ulang setiap catatannya
+  /// berubah.
   static List<ScheduledNotificationPlan> buildScheduledPlans({
     required NotificationPreferences preferences,
     required List<TransactionModel> transactions,
@@ -61,41 +157,15 @@ class RupopiNotificationPlanner {
 
     final plans = <ScheduledNotificationPlan>[];
 
-    // 1. Smart Daily No-Log Reminder (3-day rolling window, skips today if already logged)
-    if (preferences.dailyNoLogReminder) {
-      final loggedToday = hasLoggedTransactionOnDay(transactions, now);
-      final todaySlot = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        preferences.dailyReminderHour,
-        preferences.dailyReminderMinute,
-      );
-      final startDayOffset = (!loggedToday && todaySlot.isAfter(now)) ? 0 : 1;
-
-      for (var i = 0; i < 3; i++) {
-        final targetDate = todaySlot.add(Duration(days: startDayOffset + i));
-        final isTodaySlot = startDayOffset == 0 && i == 0;
-        final hasStreak = streak.currentStreakDays > 0;
-        final title = isTodaySlot && hasStreak
-            ? 'Jaga streak ${streak.currentStreakDays} harimu'
-            : 'Belum ada catatan hari ini';
-        final body = isTodaySlot && hasStreak
-            ? 'Kamu belum mencatat transaksi hari ini. Catat 1 transaksi singkat biar streakmu tetap aman.'
-            : 'Yuk luangkan 10 detik untuk catat pengeluaran atau pemasukanmu hari ini di Rupopi.';
-
-        plans.add(
-          ScheduledNotificationPlan(
-            id: dailyReminderBaseId + i,
-            title: title,
-            body: body,
-            scheduledAt: targetDate,
-            category: RupopiNotificationCategory.dailyReminder,
-            action: RupopiNotificationAction.openQuickRecord,
-          ),
-        );
-      }
-    }
+    // 1. Ajakan mencatat
+    plans.addAll(
+      _logReminders(
+        preferences: preferences,
+        transactions: transactions,
+        streak: streak,
+        now: now,
+      ),
+    );
 
     // 2. Upcoming Bill & Debt Due Reminders (H-1 at 09:00 and Due Day at 08:30)
     if (preferences.billReminders) {
