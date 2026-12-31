@@ -10,6 +10,7 @@ import 'package:sakuflow/src/data/bill_debt_model.dart';
 import 'package:sakuflow/src/data/budget_model.dart';
 import 'package:sakuflow/src/data/home_widget_snapshot.dart';
 import 'package:sakuflow/src/data/savings_goal_model.dart';
+import 'package:sakuflow/src/data/transaction_model.dart';
 import 'package:sakuflow/src/lib/finance_planner_engine.dart';
 import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -164,6 +165,27 @@ void main() {
           ),
         ];
 
+        final txs = [
+          TransactionModel(
+            id: 't1',
+            walletId: 'w1',
+            title: 'Kopi',
+            categoryId: 'food',
+            type: TransactionType.expense,
+            amount: 25000,
+            occurredAt: DateTime(2026, 12, 19, 9, 0),
+          ),
+          TransactionModel(
+            id: 't2',
+            walletId: 'w1',
+            title: 'Makan',
+            categoryId: 'food',
+            type: TransactionType.expense,
+            amount: 40000,
+            occurredAt: DateTime(2026, 12, 17, 12, 0),
+          ),
+        ];
+
         final visible = HomeWidgetSnapshot.fromFinance(
           userName: 'Abin Pratama',
           totalBalance: 2450000,
@@ -176,6 +198,7 @@ void main() {
           billsDebts: bills,
           currentMonthBudgets: budgets,
           spendByCategory: const {'food': 850000},
+          transactions: txs,
           now: now,
         );
         expect(visible.userName, 'Abin');
@@ -190,6 +213,12 @@ void main() {
         expect(visible.billIsUrgent, isTrue);
         expect(visible.budgetUsedPct, 85);
         expect(visible.budgetIsWarning, isTrue);
+        expect(visible.dailyExpenses7d, [0, 0, 0, 0, 40000, 0, 25000]);
+        expect(visible.dailyLabels7d, 'Mg,Sn,Sl,Rb,Km,Jm,Sb');
+        expect(
+          visible.toStorageMap()['rupopi_daily_expenses_7d'],
+          '[0,0,0,0,40000,0,25000]',
+        );
 
         final hidden = HomeWidgetSnapshot.fromFinance(
           userName: 'Abin Pratama',
@@ -200,11 +229,13 @@ void main() {
           streak: streak,
           savingsGoals: goals,
           billsDebts: bills,
+          transactions: txs,
           now: now,
         );
         expect(hidden.totalBalanceText, 'Rp ------');
         expect(hidden.safeToSpendText, 'Saldo disembunyikan');
         expect(hidden.savingsCollectedText, 'Rp ---');
+        expect(hidden.dailyExpenses7d, [0, 0, 0, 0, 0, 0, 0]);
         expect(hidden.toStorageMap().values.any((v) => '$v'.contains('•')), isFalse);
       },
     );
@@ -323,17 +354,20 @@ void main() {
         expect(find.text('Suara'), findsNWidgets(2));
         expect(find.text('Top Up'), findsOneWidget);
 
-        // Toggle privacy switch -> live preview masks balance & Rupi turns shy
+        // Toggle privacy switch -> live preview masks balance
         await tester.tap(find.byType(Switch));
         await tester.pumpAndSettle();
         expect(find.text('Rp ------'), findsNWidgets(2));
 
-        // Toggle dark preview theme on quick summary widget -> renders cleanly with zero overflow
-        final darkToggle = find.byIcon(Icons.dark_mode_rounded).first;
-        await tester.ensureVisible(darkToggle);
-        await tester.tap(darkToggle);
+        // Default preview theme is dark -> switch to Terang and verify sync
+        await tester.tap(find.text('Terang'));
         await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.wb_sunny_rounded), findsWidgets);
+        expect(bridge.storage['rupopi_widget_dark_theme'], isFalse);
+        expect(find.byIcon(Icons.dark_mode_rounded), findsWidgets);
+
+        await tester.tap(find.text('Gelap'));
+        await tester.pumpAndSettle();
+        expect(bridge.storage['rupopi_widget_dark_theme'], isTrue);
 
         // Tap sync button
         await tester.ensureVisible(find.text('Perbarui Widget Sekarang'));
@@ -342,6 +376,36 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
         expect(bridge.updates, isNotEmpty);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    test(
+      'FinanceProvider caches derived summaries until data changes',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final finance = FinanceProvider();
+        await finance.initialize();
+
+        final firstSafe = finance.safeToSpendSummary;
+        final secondSafe = finance.safeToSpendSummary;
+        expect(identical(firstSafe, secondSafe), isTrue);
+
+        final firstStreak = finance.loggingStreak;
+        expect(identical(firstStreak, finance.loggingStreak), isTrue);
+
+        final firstSpend = finance.currentMonthSpendByCategory;
+        expect(identical(firstSpend, finance.currentMonthSpendByCategory), isTrue);
+
+        final wallet = finance.activeWallets.first;
+        await finance.addTransaction(
+          walletId: wallet.id,
+          title: 'Kopi Pagi',
+          categoryId: 'food',
+          type: TransactionType.expense,
+          amount: 15000,
+        );
+        expect(identical(firstSafe, finance.safeToSpendSummary), isFalse);
+        expect(identical(firstSpend, finance.currentMonthSpendByCategory), isFalse);
       },
     );
   });

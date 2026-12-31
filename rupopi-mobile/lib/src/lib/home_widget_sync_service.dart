@@ -108,12 +108,15 @@ class HomeWidgetSyncService {
   static final HomeWidgetSyncService instance = HomeWidgetSyncService();
 
   static const _hideBalancePrefKey = 'rupopi_home_widget_hide_balance_v1';
+  static const _darkThemePrefKey = 'rupopi_home_widget_dark_theme_v1';
+  static const _nativeDarkThemeKey = 'rupopi_widget_dark_theme';
 
   final HomeWidgetBridge _bridge;
   final DateTime Function() _clock;
 
   bool _initialized = false;
   bool _hideBalanceOnWidget = false;
+  bool _darkThemeOnWidget = true;
   String? _lastFingerprint;
   String? _lastQuickLog;
 
@@ -123,6 +126,7 @@ class HomeWidgetSyncService {
   HomeWidgetSnapshot? _lastSnapshot;
 
   bool get hideBalanceOnWidget => _hideBalanceOnWidget;
+  bool get darkThemeOnWidget => _darkThemeOnWidget;
   HomeWidgetSnapshot? get lastSnapshot => _lastSnapshot;
 
   Future<void> initialize() async {
@@ -131,6 +135,7 @@ class HomeWidgetSyncService {
       await _bridge.setAppGroupId(HomeWidgetSnapshot.appGroupId);
       final prefs = await SharedPreferences.getInstance();
       _hideBalanceOnWidget = prefs.getBool(_hideBalancePrefKey) ?? false;
+      _darkThemeOnWidget = prefs.getBool(_darkThemePrefKey) ?? true;
       final done = QuickLogState.decodeDone(
         await _bridge.readData(QuickLogState.stateKey),
       );
@@ -140,6 +145,27 @@ class HomeWidgetSyncService {
       // Keep safe defaults in tests or unsupported desktop platforms.
     }
     _initialized = true;
+  }
+
+  Future<void> setDarkThemeOnWidget(
+    bool isDark, {
+    FinanceProvider? finance,
+    String? userName,
+  }) async {
+    _darkThemeOnWidget = isDark;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_darkThemePrefKey, isDark);
+      await _bridge.saveData(_nativeDarkThemeKey, isDark);
+    } catch (_) {}
+
+    if (finance != null) {
+      await syncFromFinance(
+        finance,
+        userName: userName ?? _lastSnapshot?.userName ?? 'Kamu',
+        force: true,
+      );
+    }
   }
 
   Future<void> setHideBalanceOnWidget(
@@ -185,6 +211,7 @@ class HomeWidgetSyncService {
       billsDebts: finance.billsDebts,
       currentMonthBudgets: finance.currentMonthBudgets,
       spendByCategory: finance.currentMonthSpendByCategory,
+      transactions: finance.transactions,
       now: now,
     );
     final quickLog = quickLogState(finance).encode();

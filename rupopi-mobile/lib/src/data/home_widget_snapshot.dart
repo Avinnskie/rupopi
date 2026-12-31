@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sakuflow/src/data/bill_debt_model.dart';
 import 'package:sakuflow/src/data/budget_model.dart';
 import 'package:sakuflow/src/data/savings_goal_model.dart';
+import 'package:sakuflow/src/data/transaction_model.dart';
 import 'package:sakuflow/src/lib/finance_planner_engine.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 
@@ -119,6 +120,8 @@ class HomeWidgetSnapshot {
     required this.budgetSubtitleText,
     required this.budgetIsWarning,
     required this.updatedAtText,
+    this.dailyExpenses7d = const [0, 0, 0, 0, 0, 0, 0],
+    this.dailyLabels7d = 'S,S,R,K,J,S,M',
   });
 
   static const String appGroupId = 'group.com.sakuflow.sakuflow';
@@ -173,9 +176,15 @@ class HomeWidgetSnapshot {
   final bool budgetIsWarning;
 
   final String updatedAtText;
+  final List<int> dailyExpenses7d;
+  final String dailyLabels7d;
 
   String get savingsGoalsJson =>
       jsonEncode(savingsGoals.map((g) => g.toJson()).toList());
+
+  String get dailyExpenses7dJson => jsonEncode(dailyExpenses7d);
+
+  static const _weekdayShort = ['Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb', 'Mg'];
 
   factory HomeWidgetSnapshot.fromFinance({
     required String userName,
@@ -191,6 +200,7 @@ class HomeWidgetSnapshot {
     required List<BillDebtModel> billsDebts,
     List<BudgetModel> currentMonthBudgets = const [],
     Map<String, double> spendByCategory = const {},
+    List<TransactionModel> transactions = const [],
     DateTime? now,
   }) {
     final ref = now ?? DateTime.now();
@@ -351,6 +361,29 @@ class HomeWidgetSnapshot {
           : '$budgetPct% dari ${SakuFormatters.compactRupiah(totalLimit)}';
     }
 
+    // 6. Pengeluaran harian 7 hari terakhir untuk grafik garis di widget.
+    final todayDay = DateTime(ref.year, ref.month, ref.day);
+    final windowStart = todayDay.subtract(const Duration(days: 6));
+    final dailyTotals = List<int>.filled(7, 0);
+    if (!hideBalance) {
+      for (final tx in transactions) {
+        if (!tx.isNetOutflow || tx.amount <= 0) continue;
+        final txDay = DateTime(
+          tx.occurredAt.year,
+          tx.occurredAt.month,
+          tx.occurredAt.day,
+        );
+        final idx = txDay.difference(windowStart).inDays;
+        if (idx >= 0 && idx < 7) {
+          dailyTotals[idx] += tx.amount.round();
+        }
+      }
+    }
+    final dailyLabels = [
+      for (var i = 0; i < 7; i++)
+        _weekdayShort[(windowStart.add(Duration(days: i)).weekday - 1) % 7],
+    ].join(',');
+
     final hh = ref.hour.toString().padLeft(2, '0');
     final mm = ref.minute.toString().padLeft(2, '0');
 
@@ -387,6 +420,8 @@ class HomeWidgetSnapshot {
       budgetSubtitleText: budgetSubtitle,
       budgetIsWarning: budgetWarning,
       updatedAtText: '$hh:$mm',
+      dailyExpenses7d: dailyTotals,
+      dailyLabels7d: dailyLabels,
     );
   }
 
@@ -423,6 +458,8 @@ class HomeWidgetSnapshot {
     'rupopi_budget_title_text': budgetTitleText,
     'rupopi_budget_subtitle_text': budgetSubtitleText,
     'rupopi_budget_is_warning': budgetIsWarning,
+    'rupopi_daily_expenses_7d': dailyExpenses7dJson,
+    'rupopi_daily_labels_7d': dailyLabels7d,
     'rupopi_updated_at': updatedAtText,
   };
 
@@ -433,5 +470,6 @@ class HomeWidgetSnapshot {
       '$streakDays|$streakLongestDays|$streakStatus|$streakLoggedToday|$streakDaysMask|$streakDayLabels|'
       '$hasSavingsGoal|$savingsTitle|$savingsIconKey|$savingsProgressPct|$savingsCollectedText|$savingsTargetText|$savingsGoalsJson|'
       '$hasUpcomingBill|$billTitle|$billDueText|$billIsUrgent|'
-      '$hasBudgets|$budgetUsedPct|$budgetTitleText|$budgetSubtitleText|$budgetIsWarning';
+      '$hasBudgets|$budgetUsedPct|$budgetTitleText|$budgetSubtitleText|$budgetIsWarning|'
+      '$dailyExpenses7dJson|$dailyLabels7d';
 }

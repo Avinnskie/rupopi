@@ -20,3 +20,4 @@ export 'try_saving.dart';
 export 'user_avatar.dart';
 export 'voice_wave_halo.dart';
 export 'wallet_buddy.dart';
+export 'widget_minimal_charts.dart';
