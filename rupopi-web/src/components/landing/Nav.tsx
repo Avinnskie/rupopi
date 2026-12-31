@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 
+import { ThemeToggle } from "@/components/atoms";
 import { MainCta } from "./MainCta";
 import { RupiMascot } from "./RupiMascot";
 import { gsap, MEDIA, ScrollTrigger, useGSAP } from "./gsap";
@@ -40,7 +41,7 @@ export function Nav() {
   return (
     <header
       ref={root}
-      className="fixed left-1/2 top-[max(16px,env(safe-area-inset-top,0px))] z-60 ml-[calc(min(100vw-32px,720px)/-2)] flex w-[min(100vw-32px,720px)] max-w-[calc(100vw-32px)] items-center justify-between gap-3 rounded-full bg-white py-1.5 pl-4 pr-1.5"
+      className="fixed left-1/2 top-[max(16px,env(safe-area-inset-top,0px))] z-60 ml-[calc(min(100vw-32px,760px)/-2)] flex w-[min(100vw-32px,760px)] max-w-[calc(100vw-32px)] items-center justify-between gap-2.5 rounded-full bg-card/95 py-1.5 pl-4 pr-1.5 text-ink-main ring-1 ring-ink-main/8 backdrop-blur-md transition-colors duration-200"
     >
       <Link
         href="/"
@@ -61,10 +62,13 @@ export function Nav() {
           </a>
         ))}
       </nav>
-      <MainCta
-        download="Download"
-        className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-night px-5 text-[15px] font-semibold text-white"
-      />
+      <div className="flex items-center gap-1.5">
+        <ThemeToggle variant="soft" />
+        <MainCta
+          download="Download"
+          className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-night px-5 text-[15px] font-semibold text-white dark:bg-rupi dark:text-night"
+        />
+      </div>
     </header>
   );
 }
