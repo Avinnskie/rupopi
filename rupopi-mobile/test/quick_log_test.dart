@@ -163,6 +163,76 @@ void main() {
       expect(finance.transactions.single.walletId, wallet);
     });
 
+    test('dari suara bisa pemasukan, top up, dan kejadian kemarin', () async {
+      final other = finance.wallets[1].id;
+      await finance.updateWalletBalance(other, 0);
+      final yesterday = DateTime.now().subtract(const Duration(days: 1));
+      widget.say([
+        QuickLogEntry(
+          id: 'gaji',
+          title: 'Gaji',
+          amount: 50000,
+          walletId: wallet,
+          categoryId: 'salary',
+          at: yesterday,
+          type: TransactionType.income,
+          note: 'Dicatat lewat suara: "gaji 50 ribu kemarin"',
+        ),
+        QuickLogEntry(
+          id: 'topup',
+          title: 'Top Up',
+          amount: 30000,
+          walletId: wallet,
+          categoryId: 'other_expense',
+          at: DateTime.now(),
+          type: TransactionType.transfer,
+          destinationWalletId: other,
+        ),
+        QuickLogEntry(
+          id: 'hilang',
+          title: 'Top Up',
+          amount: 10000,
+          walletId: wallet,
+          categoryId: 'other_expense',
+          at: DateTime.now(),
+          type: TransactionType.transfer,
+          destinationWalletId: 'sudah-dihapus',
+        ),
+      ]);
+      expect(await take(), 3);
+      expect(balance(), 100000 + 50000 - 30000 - 10000);
+      expect(finance.walletsById[other]!.balance, 30000);
+      final salary = finance.transactions.firstWhere((t) => t.id == 'gaji');
+      expect(salary.type, TransactionType.income);
+      expect(salary.occurredAt.day, yesterday.day);
+      expect(salary.note, contains('kemarin'));
+      expect(
+        finance.transactions.firstWhere((t) => t.id == 'hilang').type,
+        TransactionType.expense,
+      );
+    });
+
+    test('dompet untuk catat suara dititipkan tanpa saldo', () async {
+      await finance.updateWalletBalance(wallet, 98765);
+      await service.syncFromFinance(finance, userName: 'Uji');
+      final raw = widget.data[QuickLogState.stateKey]! as String;
+      final voice = QuickVoiceContext.decode(raw);
+      expect(
+        [for (final w in voice.wallets) w.name],
+        [for (final w in finance.activeWallets) w.name],
+      );
+      expect(raw, isNot(contains('98765')));
+      expect(QuickVoiceContext.decode('rusak').wallets, isEmpty);
+
+      await service.clear();
+      expect(
+        QuickVoiceContext.decode(
+          widget.data[QuickLogState.stateKey]! as String,
+        ).wallets,
+        isEmpty,
+      );
+    });
+
     test('antrean yang rusak dilewati', () async {
       widget.data[QuickLogState.queueKey] = '[{"id":"x"},3,null]';
       expect(await take(), 0);
@@ -293,6 +363,10 @@ class _FakeWidget implements HomeWidgetBridge {
     });
     data[QuickLogState.queueKey] = jsonEncode(queue);
   }
+
+  /// Yang ditulis `QuickVoiceActivity` setelah merekam.
+  void say(List<QuickLogEntry> entries) => data[QuickLogState.queueKey] =
+      jsonEncode([for (final e in entries) e.toJson(now: DateTime.now())]);
 
   @override
   Future<void> saveData(String key, Object value) async => data[key] = value;
