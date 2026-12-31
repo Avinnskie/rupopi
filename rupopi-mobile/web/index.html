@@ -37,18 +37,18 @@
   <style>
     :root {
       --latar: #FFFFFF; --kartu: #F7F5F2; --tinta: #29222E; --redup: #6B6272;
-      --garis: #ECE8E4; --isi: #29222E;
+      --garis: #ECE8E4; --isi: #29222E; --lencana: #FFF1CF; --lencana-tinta: #9A6500;
       color-scheme: light dark;
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-tema="light"]) {
         --latar: #16121A; --kartu: #1F1A24; --tinta: #F6F1F8; --redup: #B5ABBE;
-        --garis: #3A3342; --isi: #443A4D;
+        --garis: #3A3342; --isi: #443A4D; --lencana: #3B2F16; --lencana-tinta: #FFD27A;
       }
     }
     :root[data-tema="dark"] {
       --latar: #16121A; --kartu: #1F1A24; --tinta: #F6F1F8; --redup: #B5ABBE;
-      --garis: #3A3342; --isi: #443A4D;
+      --garis: #3A3342; --isi: #443A4D; --lencana: #3B2F16; --lencana-tinta: #FFD27A;
     }
     html, body { margin: 0; min-height: 100%; background: var(--latar); }
     #pembuka {
@@ -59,40 +59,46 @@
     }
     #pembuka[hidden], #pembuka [hidden] { display: none; }
     #pembuka > div {
-      box-sizing: border-box; width: 100%; max-width: 430px; margin: auto;
+      box-sizing: border-box; width: 100%; max-width: 440px; margin: auto;
       padding: 32px 24px max(24px, env(safe-area-inset-bottom)); text-align: center;
     }
     #pembuka img { width: 84px; height: 84px; border-radius: 22px; }
     #memuat p { margin: 14px 0 0; color: var(--redup); font-size: 14px; }
-    #pasang h1 {
+    .layar-info h1 {
       margin: 18px 0 6px; font-size: 25px; line-height: 1.2; letter-spacing: -.02em;
     }
-    #pasang p { margin: 0; color: var(--redup); font-size: 15px; }
-    #pasang h1, #pasang p, #pasang small { text-wrap: balance; }
-    #pasang ol {
-      margin: 24px 0 16px; padding: 4px 18px; list-style: none; counter-reset: langkah;
+    .layar-info p { margin: 0; color: var(--redup); font-size: 15px; }
+    .layar-info h1, .layar-info p, .layar-info small { text-wrap: balance; }
+    .lencana-perangkat {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-top: 14px; padding: 6px 12px; border-radius: 999px;
+      background: var(--lencana); color: var(--lencana-tinta);
+      font-size: 13px; font-weight: 700;
+    }
+    .layar-info ol {
+      margin: 22px 0 16px; padding: 4px 18px; list-style: none; counter-reset: langkah;
       text-align: left; background: var(--kartu); border: 1px solid var(--garis);
       border-radius: 22px;
     }
-    #pasang li {
+    .layar-info li {
       display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; padding: 14px 0;
       counter-increment: langkah;
     }
-    #pasang li + li { border-top: 1px solid var(--garis); }
-    #pasang li::before {
+    .layar-info li + li { border-top: 1px solid var(--garis); }
+    .layar-info li::before {
       content: counter(langkah); width: 28px; height: 28px; border-radius: 50%;
       background: #FFC546; color: #29222E; font-weight: 700; font-size: 14px;
       line-height: 28px; text-align: center;
     }
-    #pasang li small { display: block; color: var(--redup); font-size: 14px; }
-    #pasang svg { width: 17px; height: 17px; vertical-align: -3px; }
-    #pasang button {
+    .layar-info li small { display: block; color: var(--redup); font-size: 14px; margin-top: 2px; }
+    .layar-info svg { width: 17px; height: 17px; vertical-align: -3px; }
+    .layar-info button {
       margin-top: 18px; min-height: 48px; padding: 0 22px; border: 0;
       border-radius: 999px; background: transparent; color: var(--tinta);
       font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline;
-      text-underline-offset: 3px;
+      text-underline-offset: 3px; cursor: pointer;
     }
-    #pasang button:focus-visible { outline: 3px solid #FFC546; }
+    .layar-info button:focus-visible { outline: 3px solid #FFC546; }
   </style>
 </head>
 <body>
@@ -102,7 +108,7 @@
       <p>Menyiapkan Rupopi...</p>
     </div>
 
-    <div id="pasang" hidden>
+    <div id="pasang" class="layar-info" hidden>
       <img src="icons/Icon-192.png" alt="">
       <h1>Pasang Rupopi dulu, yuk</h1>
       <p>Tidak lewat App Store, cukup tiga langkah dari Safari.</p>
@@ -130,6 +136,31 @@
       <p>Datang dari Threads, Instagram, atau WhatsApp? Buka halaman ini di Safari dulu.</p>
       <button type="button" id="lewati">Buka di browser saja</button>
     </div>
+
+    <div id="desktop" class="layar-info" hidden>
+      <img src="icons/Icon-192.png" alt="">
+      <div>
+        <span class="lencana-perangkat" id="info-perangkat">Terdeteksi: Komputer</span>
+      </div>
+      <h1>Rupopi dibuat untuk HP</h1>
+      <p>Kamu sedang membuka versi web dari komputer. Tampilan dan fiturnya dirancang khusus untuk layar HP.</p>
+      <ol>
+        <li>
+          <div>
+            Pakai <b>iPhone</b>?
+            <small>Buka <b>sakuflow-42219.firebaseapp.com</b> di Safari, lalu pilih Tambah ke Layar Utama.</small>
+          </div>
+        </li>
+        <li>
+          <div>
+            Pakai <b>Android</b>?
+            <small>Gunakan aplikasi Rupopi di HP Android, atau buka halaman ini lewat browser HP.</small>
+          </div>
+        </li>
+      </ol>
+      <p>Kalau tetap dilanjutkan di komputer, tata letaknya mungkin kurang pas dan fitur HP seperti pindai struk tidak tersedia.</p>
+      <button type="button" id="lanjut-desktop">Tetap buka di komputer</button>
+    </div>
   </div>
 
   <script>
@@ -137,9 +168,12 @@
       var opener = document.getElementById('pembuka');
       var loading = document.getElementById('memuat');
       var guide = document.getElementById('pasang');
+      var desktopNotice = document.getElementById('desktop');
+      var deviceBadge = document.getElementById('info-perangkat');
 
       function start() {
         guide.hidden = true;
+        desktopNotice.hidden = true;
         loading.hidden = false;
         var script = document.createElement('script');
         script.src = 'flutter_bootstrap.js';
@@ -155,23 +189,56 @@
         opener.hidden = true;
       });
       document.getElementById('lewati').addEventListener('click', start);
+      document.getElementById('lanjut-desktop').addEventListener('click', start);
 
       // Login Google hanya bisa diandalkan di alamat yang satunya.
       if (location.hostname === 'sakuflow-42219.web.app') {
         location.replace('https://sakuflow-42219.firebaseapp.com' + location.pathname);
         return;
       }
+      // Di lokal, Firebase mengizinkan `localhost` tetapi menolak `127.0.0.1`.
+      if (location.hostname === '127.0.0.1') {
+        var port = location.port ? ':' + location.port : '';
+        location.replace(location.protocol + '//localhost' + port + location.pathname + location.search + location.hash);
+        return;
+      }
 
-      // iPad menyamar sebagai Mac, bedanya hanya layar sentuhnya.
-      var isIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      function detectDevice() {
+        var ua = navigator.userAgent || '';
+        var plat = navigator.platform || '';
+        var isIpad = /iPad/.test(ua) || (plat === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (isIpad) return { kind: 'ios', label: 'iPad' };
+        if (/iPhone|iPod/.test(ua)) return { kind: 'ios', label: 'iPhone' };
+        if (/Android/.test(ua)) return { kind: 'android', label: 'Android' };
+        if (/Mobile|Mobi|Phone|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+          return { kind: 'mobile', label: 'HP' };
+        }
+        if (/Windows|Win32|Win64/i.test(ua) || /^Win/i.test(plat)) {
+          return { kind: 'desktop', label: 'Windows' };
+        }
+        if (/CrOS/i.test(ua)) return { kind: 'desktop', label: 'Chromebook' };
+        if (/Macintosh|Mac OS X/i.test(ua) || /^Mac/i.test(plat)) {
+          return { kind: 'desktop', label: 'macOS' };
+        }
+        if (/Linux|X11/i.test(ua) || /Linux/i.test(plat)) {
+          return { kind: 'desktop', label: 'Linux' };
+        }
+        return { kind: 'unknown', label: 'Perangkat ini' };
+      }
+
+      var device = detectDevice();
       var isInstalled = navigator.standalone === true ||
         window.matchMedia('(display-mode: standalone)').matches;
 
-      // Belum dipasang, jadi belum perlu mengunduh aplikasinya.
-      if (isIphone && !isInstalled) {
+      if (device.kind === 'ios' && !isInstalled) {
+        // Belum dipasang di iPhone/iPad, jadi belum perlu mengunduh aplikasinya.
         loading.hidden = true;
         guide.hidden = false;
+      } else if (device.kind === 'desktop') {
+        // Dibuka dari komputer: tampilkan peringatan sebelum mengunduh aplikasi.
+        deviceBadge.textContent = 'Terdeteksi: Komputer (' + device.label + ')';
+        loading.hidden = true;
+        desktopNotice.hidden = false;
       } else {
         start();
       }
