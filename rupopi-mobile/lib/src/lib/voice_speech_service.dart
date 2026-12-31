@@ -60,8 +60,18 @@ abstract class VoiceSpeechClient {
 
 /// Pengenal suara bawaan Android dan iOS lewat `speech_to_text`.
 class DeviceVoiceSpeechClient implements VoiceSpeechClient {
-  DeviceVoiceSpeechClient({SpeechToText? speech})
-    : _speech = speech ?? SpeechToText();
+  /// [knownLocale] adalah hasil pencarian bahasa yang pernah disimpan dari
+  /// [onLocaleFound]. Dengan itu mikrofon langsung menyala, tanpa menunggu
+  /// daftar bahasa dari ponsel.
+  DeviceVoiceSpeechClient({
+    SpeechToText? speech,
+    String? knownLocale,
+    this.onLocaleFound,
+  }) : _speech = speech ?? SpeechToText() {
+    _indonesianLocale ??= knownLocale;
+  }
+
+  final ValueChanged<String>? onLocaleFound;
 
   /// Waktu untuk berpikir sebelum kata pertama.
   static const firstWordWait = Duration(seconds: 9);
@@ -140,7 +150,10 @@ class DeviceVoiceSpeechClient implements VoiceSpeechClient {
           id.toLowerCase().replaceAll('-', '_').startsWith(pattern);
       for (final pattern in const ['id_id', 'in_id', 'id_', 'in_']) {
         for (final id in ids) {
-          if (matches(id, pattern)) return id;
+          if (matches(id, pattern)) {
+            onLocaleFound?.call(id);
+            return id;
+          }
         }
       }
     } catch (_) {
