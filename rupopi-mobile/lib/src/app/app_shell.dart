@@ -256,6 +256,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void _openNotificationAction(RupopiNotificationAction action) {
     if (!mounted) return;
     if (const {
+      RupopiNotificationAction.openHome,
       RupopiNotificationAction.openBills,
       RupopiNotificationAction.openBudgets,
       RupopiNotificationAction.openSavings,
@@ -263,6 +264,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _showShell();
     }
     switch (action) {
+      case RupopiNotificationAction.openHome:
+        _setTab(0);
+      case RupopiNotificationAction.openVoice:
+        VoiceExpensePage.open(context);
       case RupopiNotificationAction.openQuickRecord:
         TransactionCalculatorPage.open(
           context,
