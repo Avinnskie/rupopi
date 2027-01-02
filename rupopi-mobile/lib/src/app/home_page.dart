@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_platform.dart';
+import 'package:sakuflow/src/lib/feature_environment.dart';
+import '../components/molecules/pro_feature_gate_sheet.dart';
+import '../components/organisms/notification_auto_capture_page.dart';
+import '../components/organisms/split_bill_page.dart';
 import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 
@@ -208,6 +212,38 @@ class _HomePageState extends State<HomePage> {
           context,
           initialWalletId: _selectedWalletId,
         ),
+        onSplitBill: () {
+          final flags = context.read<FeatureFlagProvider?>();
+          final tier = context.read<AuthProvider>().planTier;
+          final access = flags != null
+              ? flags.access(RupopiFeature.splitBillBasic, accountTier: tier)
+              : RupopiFeatureEnvironment.current.evaluate(
+                  RupopiFeature.splitBillBasic,
+                  tier: tier,
+                );
+          if (!access.isAllowed) {
+            ProFeatureGateSheet.show(context, access: access);
+            return;
+          }
+          SplitBillPage.open(context);
+        },
+        onAutoCaptureNotif: AppPlatform.isWeb
+            ? null
+            : () {
+                final flags = context.read<FeatureFlagProvider?>();
+                final tier = context.read<AuthProvider>().planTier;
+                final access = flags != null
+                    ? flags.access(
+                        RupopiFeature.notificationAutoCapture,
+                        accountTier: tier,
+                      )
+                    : RupopiFeatureEnvironment.current.evaluate(
+                        RupopiFeature.notificationAutoCapture,
+                        tier: tier,
+                      );
+                if (!access.isEnvironmentEnabled) return;
+                NotificationAutoCapturePage.open(context);
+              },
         onOpenPlanningTab: _goToPlanning,
         onCobaDulu: () => TryFirstSimulatorPage.open(
           context,

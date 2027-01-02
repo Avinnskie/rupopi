@@ -54,6 +54,9 @@ class AccountTemplate extends StatelessWidget {
     this.appearanceValue,
     this.offlineModeValue,
     this.onToggleOfflineMode,
+    this.autoCaptureValue,
+    this.onOpenAutoCapture,
+    this.onOpenSplitBill,
     this.onOpenStreak,
     this.onOpenHistory,
     this.onOpenVouchers,
@@ -112,6 +115,9 @@ class AccountTemplate extends StatelessWidget {
   final String? appearanceValue;
   final String? offlineModeValue;
   final VoidCallback? onToggleOfflineMode;
+  final String? autoCaptureValue;
+  final VoidCallback? onOpenAutoCapture;
+  final VoidCallback? onOpenSplitBill;
 
   final VoidCallback? onOpenStreak;
   final VoidCallback? onOpenHistory;
@@ -437,6 +443,20 @@ class AccountTemplate extends StatelessWidget {
         icon: Icons.widgets_outlined,
         title: 'Widget Homescreen',
         onTap: onOpenWidgets,
+      ),
+    if (onOpenSplitBill != null)
+      SettingsRow(
+        icon: Icons.call_split_rounded,
+        title: 'Split Bill',
+        value: 'Patungan',
+        onTap: onOpenSplitBill,
+      ),
+    if (onOpenAutoCapture != null)
+      SettingsRow(
+        icon: Icons.notifications_active_outlined,
+        title: 'Auto-Catat Notifikasi',
+        value: autoCaptureValue,
+        onTap: onOpenAutoCapture,
       ),
   ];
 

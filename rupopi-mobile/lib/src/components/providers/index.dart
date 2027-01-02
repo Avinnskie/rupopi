@@ -2,6 +2,7 @@ export 'app_lock_provider.dart';
 export 'appearance_provider.dart';
 export 'auth_provider.dart';
 export 'beta_access_provider.dart';
+export 'feature_flag_provider.dart';
 export 'finance_provider.dart';
 export 'notification_provider.dart';
 export 'shared_wallet_provider.dart';

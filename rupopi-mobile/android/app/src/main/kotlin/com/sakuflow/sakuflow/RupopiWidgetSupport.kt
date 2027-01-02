@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetPlugin
@@ -157,6 +158,10 @@ internal object RupopiWidgetSupport {
         }
     }
 
+    /** Fine-tuning alpha on top of `rupi_bg_*.xml` (`android:alpha="0.28"`). */
+    const val RUPI_BG_IMAGE_ALPHA_LIGHT: Int = 255 // ~28% effective (Figma 09C)
+    const val RUPI_BG_IMAGE_ALPHA_DARK: Int = 220  // ~24% effective (Figma 09D)
+
     fun buildStreakRemoteViews(
         context: Context,
         widgetData: SharedPreferences,
@@ -166,15 +171,23 @@ internal object RupopiWidgetSupport {
         val isDark = isDarkTheme(widgetData)
         val isCompact = tier == StreakWidthTier.COMPACT
         val isWide = tier == StreakWidthTier.WIDE
+        val isHidden = widgetData.getBoolean("rupopi_hide_balance", false) ||
+            widgetData.getBoolean(KEY_LOCAL_HIDE_BALANCE, false)
 
         val status = widgetData.getString("rupopi_streak_status", "freshStart") ?: "freshStart"
+        val streakDays = widgetData.getInt("rupopi_streak_days", 0)
         val headline = widgetData.getString("rupopi_streak_headline", "0 Hari") ?: "0 Hari"
         val compactTagline = widgetData.getString("rupopi_streak_tagline", "Yuk mulai catat") ?: "Yuk mulai catat"
         val wideTagline = widgetData.getString("rupopi_streak_wide_tagline", compactTagline) ?: compactTagline
+        val voucherSavings = widgetData.getString("rupopi_voucher_savings_text", "") ?: ""
+        val safeText = widgetData.getString("rupopi_safe_to_spend_text", "") ?: ""
+        val isSafeTight = widgetData.getBoolean("rupopi_safe_to_spend_tight", false)
+        val savingsPct = widgetData.getInt("rupopi_savings_progress_pct", 0)
         val rawMask = widgetData.getString("rupopi_streak_days_mask", "00000") ?: "00000"
         val labelsCsv = widgetData.getString("rupopi_streak_day_labels", "Jm,Sb,Mg,Sn,Sl") ?: "Jm,Sb,Mg,Sn,Sl"
         val pendingToday = QuickLogQueue.pending(widgetData).isNotEmpty()
         val loggedToday = widgetData.getBoolean("rupopi_streak_logged_today", false) || pendingToday
+        val pokeStep = widgetData.getInt(KEY_POKE_STEP, 0) % 4
 
         val mask = if (pendingToday && rawMask.length == 5 && rawMask.last() != '1') {
             rawMask.substring(0, 4) + "1"
@@ -182,23 +195,183 @@ internal object RupopiWidgetSupport {
             rawMask
         }
 
-        val cardBg = if (isDark) R.drawable.widget_minimal_card_dark else R.drawable.widget_minimal_card_light
-        val mutedColor = if (isDark) COLOR_MUTED_DARK else COLOR_MUTED_LIGHT
-        val accentColor = when {
-            status == "atRisk" && !loggedToday -> if (isDark) COLOR_DANGER_DARK else COLOR_DANGER_LIGHT
+        val isAtRisk = status == "atRisk" && !loggedToday
+        val isGoalDone = !isAtRisk && savingsPct >= 100 && loggedToday
+        val isSleepy = !isAtRisk && !loggedToday && (status == "broken" || streakDays == 0)
+        val isTight = !isAtRisk && !isGoalDone && !isSleepy && isSafeTight && !isHidden
+
+        // Hero 2x2 bergaya Fito (09A & 09B): ekspresi penuh + tombol Voice kontras + sentuh Rupi interaktif
+        if (isCompact) {
+            var cardBg: Int
+            var titleText: String
+            var subtitleText: String
+            var titleColor: Int
+            var subtitleColor: Int
+            var rupiRes: Int
+            var showSpotlight = false
+            var showFlame = false
+            var flameRes = R.drawable.widget_ic_flame_fire
+
+            when {
+                pokeStep == 1 -> {
+                    cardBg = R.drawable.widget_hero_card_fresh
+                    titleText = "Hai kamu!"
+                    subtitleText = "Yuk catat bareng Rupi"
+                    titleColor = COLOR_INK_LIGHT
+                    subtitleColor = Color.parseColor("#8A6418")
+                    rupiRes = R.drawable.rupi_mood_fresh
+                }
+                pokeStep == 2 -> {
+                    cardBg = R.drawable.widget_hero_card_fire
+                    titleText = "Gas hemat!"
+                    subtitleText = "Rupi jaga dompetmu"
+                    titleColor = COLOR_INK_LIGHT
+                    subtitleColor = Color.parseColor("#8A6418")
+                    rupiRes = R.drawable.rupi_mood_fire
+                }
+                pokeStep == 3 -> {
+                    cardBg = R.drawable.widget_hero_card_goal_done
+                    titleText = "Bicara aja!"
+                    subtitleText = "Ketuk mic di kanan"
+                    titleColor = Color.parseColor("#0F5132")
+                    subtitleColor = Color.parseColor("#2A7B56")
+                    rupiRes = R.drawable.rupi_mood_fire
+                }
+                isHidden -> {
+                    cardBg = R.drawable.widget_hero_card_privacy
+                    titleText = "Rahasia aman"
+                    subtitleText = "Mode privasi aktif"
+                    titleColor = COLOR_INK_DARK
+                    subtitleColor = COLOR_MUTED_DARK
+                    rupiRes = R.drawable.rupi_mood_shy
+                }
+                isAtRisk -> {
+                    cardBg = R.drawable.widget_hero_card_risk
+                    titleText = headline
+                    subtitleText = "Jangan putus!"
+                    titleColor = COLOR_INK_DARK
+                    subtitleColor = Color.parseColor("#F5C2C7")
+                    rupiRes = R.drawable.rupi_mood_risk
+                    showSpotlight = true
+                    showFlame = streakDays > 0
+                    flameRes = R.drawable.widget_ic_flame_alert
+                }
+                isTight -> {
+                    cardBg = R.drawable.widget_hero_card_tight
+                    titleText = "Eits, mepet!"
+                    subtitleText = if (safeText.isNotBlank()) safeText else "Sisa aman menipis"
+                    titleColor = Color.parseColor("#7A1F1F")
+                    subtitleColor = Color.parseColor("#B33A3A")
+                    rupiRes = R.drawable.rupi_mood_risk
+                }
+                isGoalDone -> {
+                    cardBg = R.drawable.widget_hero_card_goal_done
+                    titleText = "Akhirnya kebeli!"
+                    subtitleText = "Target 100% tercapai"
+                    titleColor = Color.parseColor("#0F5132")
+                    subtitleColor = Color.parseColor("#2A7B56")
+                    rupiRes = R.drawable.rupi_mood_fire
+                }
+                isSleepy -> {
+                    cardBg = R.drawable.widget_hero_card_broken
+                    titleText = headline
+                    subtitleText = "Rupi kangen nih..."
+                    titleColor = COLOR_INK_LIGHT
+                    subtitleColor = Color.parseColor("#5B677D")
+                    rupiRes = R.drawable.rupi_mood_broken
+                }
+                else -> {
+                    cardBg = R.drawable.widget_hero_card_fire
+                    titleText = headline
+                    subtitleText = if (loggedToday) "Gas terus!" else compactTagline
+                    titleColor = COLOR_INK_LIGHT
+                    subtitleColor = Color.parseColor("#8A6418")
+                    rupiRes = rupiMoodDrawableRes(status = status, loggedToday = loggedToday)
+                    showFlame = streakDays > 0
+                }
+            }
+
+            val cardTargetUri = if (loggedToday) {
+                Uri.parse("rupopi://widget/streak?homeWidget")
+            } else {
+                Uri.parse("rupopi://widget/catat?homeWidget")
+            }
+
+            return RemoteViews(context.packageName, R.layout.widget_rupopi_streak).apply {
+                setInt(R.id.widget_streak_root, "setBackgroundResource", cardBg)
+                setViewVisibility(R.id.widget_streak_spotlight, if (showSpotlight) View.VISIBLE else View.GONE)
+                setViewVisibility(R.id.widget_streak_flame, if (showFlame) View.VISIBLE else View.GONE)
+                if (showFlame) setImageViewResource(R.id.widget_streak_flame, flameRes)
+                setTextViewText(R.id.widget_streak_days, titleText)
+                setTextColor(R.id.widget_streak_days, titleColor)
+                setTextViewText(R.id.widget_streak_tagline, subtitleText)
+                setTextColor(R.id.widget_streak_tagline, subtitleColor)
+                setImageViewResource(R.id.widget_streak_rupi, rupiRes)
+
+                // Sentuh Rupi untuk reaksi interaktif langsung di homescreen
+                setOnClickPendingIntent(
+                    R.id.widget_streak_rupi,
+                    broadcastPendingIntent(
+                        context = context,
+                        receiverClass = receiverClass,
+                        action = ACTION_POKE_RUPI,
+                        requestCode = 4105,
+                    ),
+                )
+                setOnClickPendingIntent(
+                    R.id.widget_streak_root,
+                    HomeWidgetLaunchIntent.getActivity(
+                        context,
+                        MainActivity::class.java,
+                        cardTargetUri,
+                    ),
+                )
+                setOnClickPendingIntent(
+                    R.id.widget_streak_voice,
+                    QuickVoiceActivity.pendingIntent(context),
+                )
+            }
+        }
+
+        // Hero 3x2 & 4x2 (09A tengah & bawah): Rupi besar di kanan + strip 5 hari + pill Catat Suara
+        val effectiveDark = isDark || isAtRisk
+        val cardBg = when {
+            isAtRisk -> R.drawable.widget_hero_card_risk
+            isDark -> R.drawable.widget_minimal_card_dark
+            isSleepy -> R.drawable.widget_hero_card_broken
+            else -> R.drawable.widget_hero_card_fresh
+        }
+        val mutedColor = when {
+            isAtRisk -> Color.parseColor("#E6B8C2")
+            isDark -> COLOR_MUTED_DARK
+            else -> COLOR_MUTED_LIGHT
+        }
+        val titleColor = when {
+            isAtRisk -> COLOR_INK_DARK
             isDark -> COLOR_ACCENT
             else -> COLOR_INK_LIGHT
         }
-        val stripAccent = when {
-            status == "atRisk" && !loggedToday -> if (isDark) COLOR_DANGER_DARK else COLOR_DANGER_LIGHT
-            else -> COLOR_ACCENT
+        val stripAccent = if (isAtRisk) COLOR_DANGER_DARK else COLOR_ACCENT
+        val showFlame = streakDays > 0 && !isDark
+        val flameRes = if (isAtRisk) R.drawable.widget_ic_flame_alert else R.drawable.widget_ic_flame_fire
+
+        val rupiRes = when {
+            pokeStep == 1 -> R.drawable.rupi_mood_fresh
+            pokeStep == 2 || pokeStep == 3 -> R.drawable.rupi_mood_fire
+            isHidden -> R.drawable.rupi_mood_shy
+            else -> rupiMoodDrawableRes(status = status, loggedToday = loggedToday)
+        }
+        val displayTagline = when {
+            pokeStep == 1 -> "Hai! Rupi siap bantu catat"
+            pokeStep == 2 -> "Gas terus, keuanganmu rapi!"
+            pokeStep == 3 -> "Ketuk Catat Suara buat cepat"
+            isHidden -> "Mode privasi aktif · Rupi jaga aman"
+            isAtRisk -> "Jangan sampai putus hari ini!"
+            isWide -> wideTagline
+            else -> compactTagline
         }
 
-        val layoutId = when (tier) {
-            StreakWidthTier.COMPACT -> R.layout.widget_rupopi_streak
-            StreakWidthTier.MEDIUM -> R.layout.widget_rupopi_streak_medium
-            StreakWidthTier.WIDE -> R.layout.widget_rupopi_streak_wide
-        }
+        val layoutId = if (isWide) R.layout.widget_rupopi_streak_wide else R.layout.widget_rupopi_streak_medium
         val cardTargetUri = if (loggedToday) {
             Uri.parse("rupopi://widget/streak?homeWidget")
         } else {
@@ -209,26 +382,36 @@ internal object RupopiWidgetSupport {
             context = context,
             mask = mask,
             labels = labels,
-            showLabels = !isCompact,
-            isDark = isDark,
+            showLabels = false,
+            isDark = effectiveDark,
             accentColor = stripAccent,
-            widthDp = if (isCompact) 140 else 280,
-            heightDp = if (isCompact) 22 else 46,
+            widthDp = if (isWide) 160 else 130,
+            heightDp = 24,
         )
 
         return RemoteViews(context.packageName, layoutId).apply {
             setInt(R.id.widget_streak_root, "setBackgroundResource", cardBg)
+            setViewVisibility(R.id.widget_streak_spotlight, if (isAtRisk) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.widget_streak_flame, if (showFlame) View.VISIBLE else View.GONE)
+            if (showFlame) setImageViewResource(R.id.widget_streak_flame, flameRes)
+            setImageViewResource(R.id.widget_streak_rupi, rupiRes)
             setTextColor(R.id.widget_streak_label, mutedColor)
             setTextViewText(R.id.widget_streak_days, headline)
-            setTextColor(R.id.widget_streak_days, accentColor)
-            setTextViewText(R.id.widget_streak_tagline, if (isWide) wideTagline else compactTagline)
+            setTextColor(R.id.widget_streak_days, titleColor)
+            setTextViewText(R.id.widget_streak_tagline, displayTagline)
             setTextColor(R.id.widget_streak_tagline, mutedColor)
             setImageViewBitmap(R.id.widget_streak_strip, stripBitmap)
 
             if (isWide) {
+                val showHighlight = !isHidden && voucherSavings.isNotBlank()
+                setViewVisibility(R.id.widget_streak_highlight, if (showHighlight) View.VISIBLE else View.GONE)
+                if (showHighlight) {
+                    setTextViewText(R.id.widget_streak_highlight, voucherSavings)
+                    setTextColor(R.id.widget_streak_highlight, mutedColor)
+                }
                 setImageViewResource(
                     R.id.widget_streak_theme,
-                    if (isDark) R.drawable.widget_ic_theme_to_light else R.drawable.widget_ic_theme_to_dark,
+                    if (effectiveDark) R.drawable.widget_ic_theme_to_light else R.drawable.widget_ic_theme_to_dark,
                 )
                 setOnClickPendingIntent(
                     R.id.widget_streak_theme,
@@ -242,6 +425,15 @@ internal object RupopiWidgetSupport {
             }
 
             setOnClickPendingIntent(
+                R.id.widget_streak_rupi,
+                broadcastPendingIntent(
+                    context = context,
+                    receiverClass = receiverClass,
+                    action = ACTION_POKE_RUPI,
+                    requestCode = 4106,
+                ),
+            )
+            setOnClickPendingIntent(
                 R.id.widget_streak_root,
                 HomeWidgetLaunchIntent.getActivity(
                     context,
@@ -249,7 +441,6 @@ internal object RupopiWidgetSupport {
                     cardTargetUri,
                 ),
             )
-            // Sentuh tombol mikrofon untuk langsung mencatat pengeluaran lewat suara.
             setOnClickPendingIntent(
                 R.id.widget_streak_voice,
                 QuickVoiceActivity.pendingIntent(context),
@@ -264,6 +455,13 @@ internal object RupopiWidgetSupport {
         val target: String,
         val iconKey: String = "savings",
     )
+
+    fun rupiMoodDrawableRes(status: String, loggedToday: Boolean): Int = when {
+        status == "onFire" || loggedToday -> R.drawable.rupi_mood_fire
+        status == "atRisk" -> R.drawable.rupi_mood_risk
+        status == "broken" -> R.drawable.rupi_mood_broken
+        else -> R.drawable.rupi_mood_fresh
+    }
 
     fun goalIconDrawableRes(iconKey: String): Int = when (iconKey) {
         "shield" -> R.drawable.widget_ip_shield

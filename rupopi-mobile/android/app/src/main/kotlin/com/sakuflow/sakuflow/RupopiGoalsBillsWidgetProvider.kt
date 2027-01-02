@@ -102,10 +102,22 @@ class RupopiGoalsBillsWidgetProvider : HomeWidgetProvider() {
             sizeDp = 96,
         )
 
+        val rupiBgRes = when {
+            isHidden -> R.drawable.rupi_bg_shy
+            savingsPct >= 50 -> R.drawable.rupi_bg_fire
+            else -> R.drawable.rupi_bg_fresh
+        }
+
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_rupopi_goals_bills).apply {
                 setInt(R.id.widget_goals_root, "setBackgroundResource", cardBg)
                 setImageViewBitmap(R.id.widget_savings_gauge, gaugeBitmap)
+                setImageViewResource(R.id.widget_goals_rupi, rupiBgRes)
+                setInt(
+                    R.id.widget_goals_rupi,
+                    "setImageAlpha",
+                    if (isDark) RupopiWidgetSupport.RUPI_BG_IMAGE_ALPHA_DARK else RupopiWidgetSupport.RUPI_BG_IMAGE_ALPHA_LIGHT,
+                )
 
                 setTextViewText(R.id.widget_savings_title, savingsTitle)
                 setTextColor(R.id.widget_savings_title, primaryTextColor)

@@ -1,93 +1,135 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_streak_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_minimal_card_dark"
-    android:orientation="vertical"
-    android:paddingHorizontal="16dp"
-    android:paddingVertical="14dp">
+    android:clipToOutline="true"
+    tools:targetApi="s">
 
+    <ImageView
+        android:id="@+id/widget_streak_spotlight"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_hero_spotlight_overlay"
+        android:visibility="gone" />
+
+    <!-- Maskot Rupi besar di kanan — sentuh untuk menyapa -->
+    <ImageView
+        android:id="@+id/widget_streak_rupi"
+        android:layout_width="126dp"
+        android:layout_height="110dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="-10dp"
+        android:layout_marginBottom="-10dp"
+        android:contentDescription="Sentuh Rupi untuk menyapa"
+        android:scaleType="fitCenter"
+        android:src="@drawable/rupi_mood_fire" />
+
+    <!-- Kolom info kiri dengan ruang aman agar tidak menabrak Rupi -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:paddingVertical="12dp"
+        android:paddingStart="15dp"
+        android:paddingEnd="114dp">
+
+        <TextView
+            android:id="@+id/widget_streak_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.06"
+            android:maxLines="1"
+            android:text="STREAK CATAT"
+            android:textColor="#8E8899"
+            android:textSize="9.5sp" />
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/widget_streak_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.02"
-                android:maxLines="1"
-                android:text="Kebiasaan mencatat"
-                android:textColor="#8E8899"
-                android:textSize="11sp" />
+            <ImageView
+                android:id="@+id/widget_streak_flame"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_ic_flame_fire" />
 
             <TextView
                 android:id="@+id/widget_streak_days"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:layout_marginTop="2dp"
-                android:autoSizeMaxTextSize="36sp"
-                android:autoSizeMinTextSize="20sp"
-                android:autoSizeStepGranularity="1sp"
-                android:autoSizeTextType="uniform"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-light"
-                android:gravity="center_vertical"
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.03"
                 android:maxLines="1"
-                android:text="5 Hari"
+                android:text="14 Hari"
                 android:textColor="#FFC546"
-                android:textSize="36sp" />
-
-            <TextView
-                android:id="@+id/widget_streak_tagline"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="Hari ini aman"
-                android:textColor="#8E8899"
-                android:textSize="11sp" />
+                android:textSize="26sp" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_streak_tagline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Hari ini sudah aman"
+            android:textColor="#8E8899"
+            android:textSize="11sp" />
+
+        <ImageView
+            android:id="@+id/widget_streak_strip"
+            android:layout_width="match_parent"
+            android:layout_height="22dp"
+            android:layout_marginTop="8dp"
+            android:contentDescription="Riwayat lima hari terakhir"
+            android:scaleType="fitStart" />
 
         <LinearLayout
             android:id="@+id/widget_streak_voice"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:layout_marginStart="10dp"
-            android:background="@drawable/widget_minimal_voice_fab"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/widget_hero_voice_pill"
             android:contentDescription="Catat dengan suara"
-            android:gravity="center">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp">
 
             <ImageView
-                android:layout_width="19dp"
-                android:layout_height="19dp"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_marginEnd="5dp"
                 android:contentDescription="@null"
                 android:scaleType="fitCenter"
                 android:src="@drawable/widget_ic_mic_ink" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Catat Suara"
+                android:textColor="#1D1922"
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
-
-    <ImageView
-        android:id="@+id/widget_streak_strip"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="10dp"
-        android:layout_weight="1"
-        android:contentDescription="Riwayat lima hari terakhir"
-        android:scaleType="fitCenter" />
-</LinearLayout>
+</FrameLayout>

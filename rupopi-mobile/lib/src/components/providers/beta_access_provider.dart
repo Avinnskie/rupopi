@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../lib/beta_api_client.dart';
+import '../../lib/firebase_config.dart';
 import '../../lib/product_analytics.dart';
 
 enum BetaAccessStatus {
@@ -24,8 +25,20 @@ enum BetaAccessStatus {
 /// Mengelola verifikasi status closed beta (`/beta_access/{uid}`), penukaran
 /// kode undangan sekali pakai, dan pengikatan 1 perangkat aktif.
 class BetaAccessProvider extends ChangeNotifier {
-  BetaAccessProvider({String apiBaseUrl = 'https://www.rupopi.com'})
-    : _apiBaseUrl = apiBaseUrl;
+  BetaAccessProvider({
+    String apiBaseUrl = 'https://www.rupopi.com',
+    FirebaseFirestore? firestore,
+    FirebaseAuth? auth,
+    bool? requireBetaGate,
+  }) : _apiBaseUrl = apiBaseUrl,
+       _firestoreOverride = firestore,
+       _authOverride = auth,
+       _requireBetaGate =
+           requireBetaGate ??
+           const bool.fromEnvironment(
+             'RUPOPI_REQUIRE_BETA_GATE',
+             defaultValue: false,
+           );
 
   static const String _installIdKey = 'rupopi_installation_id_v1';
   static const String _offlineGraceKey = 'rupopi_beta_offline_grace_v1';
@@ -34,6 +47,17 @@ class BetaAccessProvider extends ChangeNotifier {
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
 
   final String _apiBaseUrl;
+  final FirebaseFirestore? _firestoreOverride;
+  final FirebaseAuth? _authOverride;
+  final bool _requireBetaGate;
+
+  FirebaseFirestore get _firestore =>
+      _firestoreOverride ??
+      FirebaseBootstrap.firestoreOrNull ??
+      FirebaseFirestore.instance;
+
+  FirebaseAuth get _auth =>
+      _authOverride ?? FirebaseBootstrap.authOrNull ?? FirebaseAuth.instance;
 
   BetaAccessStatus _status = BetaAccessStatus.notRequired;
   String? _checkedUid;
@@ -120,18 +144,48 @@ class BetaAccessProvider extends ChangeNotifier {
 
     final deviceId = await ensureInstallationId();
     try {
+      final db = _firestore;
       DocumentSnapshot<Map<String, dynamic>>? snap;
       var fromServer = false;
       try {
-        snap = await FirebaseFirestore.instance
+        snap = await db
             .collection('beta_access')
             .doc(user.uid)
             .get(const GetOptions(source: Source.server))
             .timeout(const Duration(seconds: 6));
         fromServer = true;
-      } catch (_) {
+      } catch (e) {
+        if (e is FirebaseException && e.code == 'permission-denied') {
+          // Ketika Rules Closed Beta sudah aktif di server, setiap pengguna
+          // login selalu diizinkan membaca /beta_access/{uid} miliknya sendiri
+          // (tidak pernah permission-denied). Jika server menolak /beta_access
+          // NAMUN mengizinkan baca /users/{uid} secara langsung, berarti server
+          // masih menjalankan Rules pra-beta (belum mengaktifkan gerbang beta).
+          if (!_requireBetaGate) {
+            final serverAllowsLegacyOwner = await _serverAllowsLegacyUserAccess(
+              db,
+              user.uid,
+            );
+            if (_checkedUid != user.uid) return;
+            if (serverAllowsLegacyOwner) {
+              _status = BetaAccessStatus.notRequired;
+              _cohort = null;
+              _isOfflineGrace = false;
+              _errorMessage = null;
+              notifyListeners();
+              return;
+            }
+          }
+          if (_checkedUid != user.uid) return;
+          _status = BetaAccessStatus.networkError;
+          _isOfflineGrace = false;
+          _errorMessage =
+              'Server menolak pemeriksaan status beta. Pastikan sesi masuk masih aktif atau aturan server sudah sesuai.';
+          notifyListeners();
+          return;
+        }
         try {
-          snap = await FirebaseFirestore.instance
+          snap = await db
               .collection('beta_access')
               .doc(user.uid)
               .get(const GetOptions(source: Source.cache));
@@ -174,9 +228,12 @@ class BetaAccessProvider extends ChangeNotifier {
 
       switch (rawStatus) {
         case 'active':
-          final claims = (await user.getIdTokenResult()).claims;
-          if (_checkedUid != user.uid) return;
           final isInternal = data['internalDev'] == true;
+          Map<String, dynamic>? claims;
+          if (!isInternal) {
+            claims = (await user.getIdTokenResult()).claims;
+            if (_checkedUid != user.uid) return;
+          }
           if (!isInternal &&
               (boundDevice != deviceId ||
                   data['sessionId'] == null ||
@@ -226,6 +283,25 @@ class BetaAccessProvider extends ChangeNotifier {
             'Gagal memeriksa status beta. Pastikan internetmu terhubung lalu coba lagi.';
       }
       notifyListeners();
+    }
+  }
+
+  /// Mengembalikan `true` hanya jika server mengizinkan pemilik membaca
+  /// `/users/{uid}` langsung dari server (menandakan server masih memakai Rules
+  /// pra-beta yang belum mengaktifkan gerbang `/beta_access/{uid}`).
+  Future<bool> _serverAllowsLegacyUserAccess(
+    FirebaseFirestore db,
+    String uid,
+  ) async {
+    try {
+      await db
+          .collection('users')
+          .doc(uid)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 6));
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -338,11 +414,11 @@ class BetaAccessProvider extends ChangeNotifier {
       // baru agar token langsung membawa klaim `activeDeviceId` terbaru.
       final customToken = res.body['customToken'] as String?;
       if (customToken != null && customToken.isNotEmpty) {
-        await FirebaseAuth.instance.signInWithCustomToken(customToken);
+        await _auth.signInWithCustomToken(customToken);
       } else {
         await user.getIdToken(true);
       }
-      final refreshedUser = FirebaseAuth.instance.currentUser ?? user;
+      final refreshedUser = _auth.currentUser ?? user;
       ProductAnalytics.instance.setConsent(researchConsent);
       ProductAnalytics.instance.log(
         ProductEvent.invitationAccepted(
@@ -392,11 +468,11 @@ class BetaAccessProvider extends ChangeNotifier {
       // baru tidak ikut terputus saat menyegarkan sesi.
       final customToken = res.body['customToken'] as String?;
       if (customToken != null && customToken.isNotEmpty) {
-        await FirebaseAuth.instance.signInWithCustomToken(customToken);
+        await _auth.signInWithCustomToken(customToken);
       } else {
         await user.getIdToken(true);
       }
-      final refreshedUser = FirebaseAuth.instance.currentUser ?? user;
+      final refreshedUser = _auth.currentUser ?? user;
       await syncForUser(refreshedUser, isFirebaseReady: true, force: true);
       return _status == BetaAccessStatus.active;
     } catch (_) {

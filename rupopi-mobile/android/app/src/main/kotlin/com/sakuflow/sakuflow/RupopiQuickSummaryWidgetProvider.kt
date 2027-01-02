@@ -73,10 +73,19 @@ class RupopiQuickSummaryWidgetProvider : HomeWidgetProvider() {
             heightDp = 48,
         )
 
+        val rupiBgRes = if (isHidden) R.drawable.rupi_bg_shy else R.drawable.rupi_bg_fresh
+
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_rupopi_quick_summary).apply {
                 setInt(R.id.widget_summary_root, "setBackgroundResource", cardBg)
+                setImageViewResource(R.id.widget_summary_rupi, rupiBgRes)
+                setInt(
+                    R.id.widget_summary_rupi,
+                    "setImageAlpha",
+                    if (isDark) RupopiWidgetSupport.RUPI_BG_IMAGE_ALPHA_DARK else RupopiWidgetSupport.RUPI_BG_IMAGE_ALPHA_LIGHT,
+                )
                 setTextColor(R.id.widget_summary_title, mutedColor)
+                setTextColor(R.id.widget_btn_suara_label, mutedColor)
                 setTextViewText(R.id.widget_summary_balance, balanceText)
                 setTextColor(R.id.widget_summary_balance, textColor)
                 setTextViewText(R.id.widget_summary_safe, highlightText)

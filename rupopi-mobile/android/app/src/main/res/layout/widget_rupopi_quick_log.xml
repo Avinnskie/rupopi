@@ -1,302 +1,341 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_quick_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_minimal_card_dark"
-    android:orientation="vertical"
-    android:paddingHorizontal="15dp"
-    android:paddingVertical="13dp">
+    android:clipToOutline="true"
+    tools:targetApi="s">
 
-    <!-- Baris atas: angka pengeluaran hari ini + tombol Voice menyala -->
+    <!-- Latar belakang artistik: Maskot Rupi besar lembut di belakang grafik & tombol -->
+    <ImageView
+        android:id="@+id/widget_quick_rupi"
+        android:layout_width="178dp"
+        android:layout_height="155dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="-12dp"
+        android:layout_marginBottom="-6dp"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/rupi_bg_fire" />
+
+    <!-- Konten utama di depan Rupi background -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="15dp"
+        android:paddingVertical="13dp">
 
+        <!-- Baris atas: angka pengeluaran hari ini + tombol Voice menyala -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/widget_quick_title"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="0.02"
-                    android:maxLines="1"
-                    android:text="Keluar hari ini"
-                    android:textColor="#8E8899"
-                    android:textSize="11sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <ImageView
-                    android:id="@+id/widget_quick_privacy"
-                    android:layout_width="24dp"
-                    android:layout_height="20dp"
-                    android:layout_marginStart="4dp"
-                    android:alpha="0.72"
-                    android:contentDescription="Sembunyikan nominal"
-                    android:paddingHorizontal="5dp"
-                    android:paddingVertical="3dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/widget_ic_eye_open_white" />
+                    <TextView
+                        android:id="@+id/widget_quick_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.02"
+                        android:maxLines="1"
+                        android:text="Keluar hari ini"
+                        android:textColor="#8E8899"
+                        android:textSize="11sp" />
 
-                <ImageView
-                    android:id="@+id/widget_quick_theme"
-                    android:layout_width="24dp"
-                    android:layout_height="20dp"
-                    android:alpha="0.72"
-                    android:contentDescription="Ganti tema widget"
-                    android:paddingHorizontal="5dp"
-                    android:paddingVertical="3dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/widget_ic_theme_to_light" />
-            </LinearLayout>
+                    <ImageView
+                        android:id="@+id/widget_quick_privacy"
+                        android:layout_width="24dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="4dp"
+                        android:alpha="0.72"
+                        android:contentDescription="Sembunyikan nominal"
+                        android:paddingHorizontal="5dp"
+                        android:paddingVertical="3dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_ic_eye_open_white" />
 
-            <TextView
-                android:id="@+id/widget_quick_today"
-                android:layout_width="match_parent"
-                android:layout_height="34dp"
-                android:layout_marginTop="2dp"
-                android:autoSizeMaxTextSize="30sp"
-                android:autoSizeMinTextSize="16sp"
-                android:autoSizeStepGranularity="1sp"
-                android:autoSizeTextType="uniform"
-                android:fontFamily="sans-serif-light"
-                android:gravity="center_vertical"
-                android:includeFontPadding="false"
-                android:letterSpacing="-0.03"
-                android:maxLines="1"
-                android:text="Rp 45.000"
-                android:textColor="#F6F1F8"
-                android:textSize="30sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="18dp"
-                android:layout_marginTop="1dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                    <ImageView
+                        android:id="@+id/widget_quick_theme"
+                        android:layout_width="24dp"
+                        android:layout_height="20dp"
+                        android:alpha="0.72"
+                        android:contentDescription="Ganti tema widget"
+                        android:paddingHorizontal="5dp"
+                        android:paddingVertical="3dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_ic_theme_to_light" />
+                </LinearLayout>
 
                 <TextView
-                    android:id="@+id/widget_quick_detail"
+                    android:id="@+id/widget_quick_today"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="2dp"
+                    android:autoSizeMaxTextSize="30sp"
+                    android:autoSizeMinTextSize="16sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif-light"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
+                    android:maxLines="1"
+                    android:text="Rp 45.000"
+                    android:textColor="#F6F1F8"
+                    android:textSize="30sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="18dp"
+                    android:layout_marginTop="1dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/widget_quick_detail"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Bulan ini keluar Rp 1,2jt · masuk Rp 5jt"
+                        android:textColor="#8E8899"
+                        android:textSize="10.5sp" />
+
+                    <TextView
+                        android:id="@+id/widget_quick_undo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/widget_minimal_chip_accent_dark"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:paddingHorizontal="10dp"
+                        android:text="Batal"
+                        android:textColor="#FFC546"
+                        android:textSize="10.5sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Tombol Voice bulat menyala + caption Suara -->
+            <LinearLayout
+                android:id="@+id/widget_quick_voice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:contentDescription="Catat dengan suara"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/widget_minimal_voice_fab"
+                    android:gravity="center">
+
+                    <ImageView
+                        android:id="@+id/widget_quick_voice_icon"
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_ic_mic_ink" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/widget_quick_voice_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Suara"
+                    android:textColor="#8E8899"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Grafik garis pengeluaran 7 hari hidup dari Kotlin Canvas -->
+        <ImageView
+            android:id="@+id/widget_quick_chart"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="7dp"
+            android:layout_weight="1"
+            android:contentDescription="Grafik pengeluaran tujuh hari"
+            android:scaleType="fitXY" />
+
+        <!-- Baris bawah: 3 pintasan frosted paling sering + tombol tambah -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_quick_hint"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="3"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:text="Sentuh mikrofon untuk catat lewat suara"
+                android:textColor="#8E8899"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/widget_quick_item_0"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_minimal_pill_dark"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="6dp">
+
+                <TextView
+                    android:id="@+id/widget_quick_item_0_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="Bulan ini Rp 3,1jt"
-                    android:textColor="#8E8899"
+                    android:text="Kopi"
+                    android:textColor="#F6F1F8"
                     android:textSize="10.5sp" />
 
                 <TextView
-                    android:id="@+id/widget_quick_undo"
+                    android:id="@+id/widget_quick_item_0_amount"
                     android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/widget_minimal_chip_accent_dark"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
                     android:fontFamily="sans-serif"
-                    android:gravity="center"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:paddingHorizontal="10dp"
-                    android:text="Batal"
-                    android:textColor="#FFC546"
-                    android:textSize="10.5sp"
-                    android:visibility="gone" />
+                    android:text="18rb"
+                    android:textColor="#8E8899"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_quick_item_1"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_minimal_pill_dark"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="6dp">
+
+                <TextView
+                    android:id="@+id/widget_quick_item_1_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Makan"
+                    android:textColor="#F6F1F8"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_quick_item_1_amount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="25rb"
+                    android:textColor="#8E8899"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_quick_item_2"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_minimal_pill_dark"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="6dp">
+
+                <TextView
+                    android:id="@+id/widget_quick_item_2_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Parkir"
+                    android:textColor="#F6F1F8"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_quick_item_2_amount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="5rb"
+                    android:textColor="#8E8899"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_quick_other"
+                android:layout_width="36dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/widget_minimal_pill_dark"
+                android:contentDescription="Catat nominal lain"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/widget_quick_other_icon"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/widget_ic_plus_white" />
             </LinearLayout>
         </LinearLayout>
-
-        <!-- Tombol Voice bulat menyala: langsung rekam suara tanpa buka app -->
-        <LinearLayout
-            android:id="@+id/widget_quick_voice"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="10dp"
-            android:background="@drawable/widget_minimal_voice_fab"
-            android:contentDescription="Catat dengan suara"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:id="@+id/widget_quick_voice_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:contentDescription="@null"
-                android:scaleType="fitCenter"
-                android:src="@drawable/widget_ic_mic_ink" />
-        </LinearLayout>
     </LinearLayout>
-
-    <!-- Grafik garis pengeluaran 7 hari hidup dari Kotlin Canvas -->
-    <ImageView
-        android:id="@+id/widget_quick_chart"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="8dp"
-        android:layout_weight="1"
-        android:contentDescription="Grafik pengeluaran tujuh hari"
-        android:scaleType="fitXY" />
-
-    <!-- Baris bawah: 3 pintasan paling sering (ringan) + tombol tambah -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:baselineAligned="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/widget_quick_hint"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="8dp"
-            android:layout_weight="3"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:gravity="center_vertical"
-            android:maxLines="1"
-            android:text="Sentuh mikrofon untuk catat lewat suara"
-            android:textColor="#8E8899"
-            android:textSize="11sp"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:id="@+id/widget_quick_item_0"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_minimal_pill_dark"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingHorizontal="6dp">
-
-            <TextView
-                android:id="@+id/widget_quick_item_0_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="Kopi"
-                android:textColor="#F6F1F8"
-                android:textSize="10.5sp" />
-
-            <TextView
-                android:id="@+id/widget_quick_item_0_amount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="18rb"
-                android:textColor="#8E8899"
-                android:textSize="9.5sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_quick_item_1"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_minimal_pill_dark"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingHorizontal="6dp">
-
-            <TextView
-                android:id="@+id/widget_quick_item_1_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="Makan"
-                android:textColor="#F6F1F8"
-                android:textSize="10.5sp" />
-
-            <TextView
-                android:id="@+id/widget_quick_item_1_amount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="25rb"
-                android:textColor="#8E8899"
-                android:textSize="9.5sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_quick_item_2"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_minimal_pill_dark"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingHorizontal="6dp">
-
-            <TextView
-                android:id="@+id/widget_quick_item_2_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="Parkir"
-                android:textColor="#F6F1F8"
-                android:textSize="10.5sp" />
-
-            <TextView
-                android:id="@+id/widget_quick_item_2_amount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="5rb"
-                android:textColor="#8E8899"
-                android:textSize="9.5sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_quick_other"
-            android:layout_width="36dp"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_minimal_pill_dark"
-            android:contentDescription="Catat nominal lain"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:id="@+id/widget_quick_other_icon"
-                android:layout_width="15dp"
-                android:layout_height="15dp"
-                android:contentDescription="@null"
-                android:scaleType="fitCenter"
-                android:src="@drawable/widget_ic_plus_white" />
-        </LinearLayout>
-    </LinearLayout>
-</LinearLayout>
+</FrameLayout>

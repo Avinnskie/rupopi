@@ -17,12 +17,15 @@ import '../components/atoms/index.dart';
 import '../components/organisms/app_lock_settings_page.dart';
 import '../components/organisms/appearance_page.dart';
 import '../components/organisms/home_widget_settings_page.dart';
+import '../components/organisms/notification_auto_capture_page.dart';
 import '../components/organisms/notification_center_page.dart';
+import '../components/organisms/split_bill_page.dart';
 import '../components/organisms/streak_detail_page.dart';
 import '../components/organisms/transaction_calculator_page.dart';
 import '../components/organisms/voucher_insight_page.dart';
 import '../components/providers/index.dart';
 import '../components/templates/index.dart';
+import '../lib/feature_environment.dart';
 import 'app_lock_pin_page.dart';
 import 'guest_notes_prompt.dart';
 import 'insight_page.dart';
@@ -47,8 +50,27 @@ class AccountPage extends StatelessWidget {
     final notifications = context.watch<NotificationProvider>();
     final appLock = context.watch<AppLockProvider>();
     final appearance = context.watch<AppearanceProvider?>();
+    final featureFlags = context.watch<FeatureFlagProvider?>();
     final streak = finance.loggingStreak;
     final isWeb = AppPlatform.isWeb;
+    final splitAccess = featureFlags != null
+        ? featureFlags.access(
+            RupopiFeature.splitBillBasic,
+            accountTier: auth.planTier,
+          )
+        : RupopiFeatureEnvironment.current.evaluate(
+            RupopiFeature.splitBillBasic,
+            tier: auth.planTier,
+          );
+    final autoCaptureAccess = featureFlags != null
+        ? featureFlags.access(
+            RupopiFeature.notificationAutoCapture,
+            accountTier: auth.planTier,
+          )
+        : RupopiFeatureEnvironment.current.evaluate(
+            RupopiFeature.notificationAutoCapture,
+            tier: auth.planTier,
+          );
 
     return AccountTemplate(
       embeddedInShell: embeddedInShell,
@@ -135,6 +157,15 @@ class AccountPage extends StatelessWidget {
               initialTab: NotificationCenterTab.settings,
             ),
       onOpenWidgets: isWeb ? null : () => HomeWidgetSettingsPage.open(context),
+      onOpenSplitBill: splitAccess.isEnvironmentEnabled
+          ? () => SplitBillPage.open(context)
+          : null,
+      autoCaptureValue: autoCaptureAccess.isAllowed
+          ? (featureFlags?.closedBetaUnlockAll == true ? 'Beta · Pro' : 'Pro')
+          : 'Rupopi Pro',
+      onOpenAutoCapture: (!isWeb && autoCaptureAccess.isEnvironmentEnabled)
+          ? () => NotificationAutoCapturePage.open(context)
+          : null,
       onInstall: AppPlatform.canInstall ? installWebApp : null,
       onOpenAppLock: () => _openAppLock(context, appLock),
       onOpenAppearance: appearance == null

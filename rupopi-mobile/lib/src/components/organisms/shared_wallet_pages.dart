@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
+import 'package:sakuflow/src/lib/feature_environment.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/shared_wallet_report.dart';
 
@@ -8,8 +9,11 @@ import '../../data/category_catalog.dart';
 import '../../data/cloud_sender.dart';
 import '../../data/shared_wallet_model.dart';
 import '../../data/transaction_model.dart';
+import '../../data/user_profile_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
+import '../providers/auth_provider.dart';
+import '../providers/feature_flag_provider.dart';
 import '../providers/finance_provider.dart';
 import '../providers/shared_wallet_provider.dart';
 import 'shared_wallet_forms.dart';
@@ -122,6 +126,15 @@ class _SharedWalletPageState extends State<SharedWalletPage> {
   Widget build(BuildContext context) {
     final shared = context.watch<SharedWalletProvider>();
     final finance = context.watch<FinanceProvider?>();
+    final auth = context.watch<AuthProvider?>();
+    final flags = context.watch<FeatureFlagProvider?>();
+    final tier = auth?.planTier ?? SubscriptionTier.free;
+    final expandedAccess = flags != null
+        ? flags.access(RupopiFeature.sharedWalletsExpanded, accountTier: tier)
+        : RupopiFeatureEnvironment.current.evaluate(
+            RupopiFeature.sharedWalletsExpanded,
+            tier: tier,
+          );
     final wallet = shared.byId(widget.walletId);
     if (wallet == null) {
       if (shared.status == SharedWalletStatus.loading) {
@@ -242,6 +255,20 @@ class _SharedWalletPageState extends State<SharedWalletPage> {
           if (wallet.memberIds.length == 1) ...[
             const SizedBox(height: 20),
             _InviteCard(wallet: wallet),
+          ],
+          if (expandedAccess.isEnvironmentEnabled) ...[
+            const SizedBox(height: 16),
+            SharedWalletMonitorCard(
+              wallet: wallet,
+              entries: shared.entriesOf(wallet.id),
+              access: expandedAccess,
+              now: _today,
+              onTopUpAllowance: () => TransactionCalculatorPage.open(
+                context,
+                initialType: TransactionType.transfer,
+                initialDestinationWalletId: wallet.id,
+              ),
+            ),
           ],
           const SizedBox(height: 18),
           _MonthStepper(

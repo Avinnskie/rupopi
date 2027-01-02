@@ -11,12 +11,20 @@ import '../atoms/index.dart';
 import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
 
-/// Studio Bagikan Progres interaktif (`08A`–`08F`):
-/// - 5 gaya kartu minimalist non-monoton (Halo Krim, Langit, Meja Hijau,
-///   Editorial, Notch Terang/Malam)
-/// - Toggle rasio `4:5` / `9:16` Story
+typedef _PosterKeys = ({
+  GlobalKey combined,
+  GlobalKey backdrop,
+  GlobalKey sticker,
+});
+
+/// Studio Bagikan Progres interaktif ala Spotify (`08A`–`08F`):
+/// - Karusel geser horizontal (`PageView`) untuk 5 gaya kartu dengan kartu
+///   sebelah mengintip
+/// - 4 bulatan warna latar Story (Sesuai, Sage, Krim, Malam)
+/// - Toggle rasio `9:16` Story (default) / `4:5` Feed
 /// - Toggle Mode Privasi ("Sembunyikan nominal") agar user PD share tanpa spill saldo
-/// - Pemilih ekspresi maskot Rupi & interaksi sentuh kartu
+/// - Tombol langsung **IG Story** (stiker melayang transparan bebas sudut hitam
+///   + latar penuh via native `ADD_TO_STORY`), **WhatsApp**, **Simpan**, & **Lainnya**
 class SocialShareStudioPage extends StatefulWidget {
   const SocialShareStudioPage({super.key, required this.payload});
 
@@ -75,12 +83,24 @@ class SocialShareStudioPage extends StatefulWidget {
 }
 
 class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
-  final GlobalKey _posterKey = GlobalKey();
-  final GlobalKey _shareButtonKey = GlobalKey();
+  final GlobalKey _shareDockKey = GlobalKey();
   final RupiMascotController _rupiController = RupiMascotController();
+  late final Map<ShareCardStyle, _PosterKeys> _posterKeys = {
+    for (final s in ShareCardStyle.values)
+      s: (
+        combined: GlobalKey(),
+        backdrop: GlobalKey(),
+        sticker: GlobalKey(),
+      ),
+  };
 
   late ShareCardStyle _style = widget.payload.recommendedStyle;
-  ShareCardAspect _aspect = ShareCardAspect.feed4x5;
+  late final PageController _pageController = PageController(
+    initialPage: ShareCardStyle.values.indexOf(widget.payload.recommendedStyle),
+    viewportFraction: 0.70,
+  );
+  ShareCardAspect _aspect = ShareCardAspect.story9x16;
+  ShareBackdropMood _backdropMood = ShareBackdropMood.auto;
   bool _hideAmounts = false;
   bool _curvedNotchNight = false;
   RupiMood _mood = RupiMood.celebrating;
@@ -95,43 +115,124 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
 
   @override
   void dispose() {
+    _pageController.dispose();
     _rupiController.dispose();
     super.dispose();
   }
 
-  void _cycleStyleOnTap() {
-    HapticFeedback.lightImpact();
-    _rupiController.jump();
-    final values = ShareCardStyle.values;
-    final next = values[(values.indexOf(_style) + 1) % values.length];
-    setState(() => _style = next);
-  }
+  _PosterKeys get _activeKeys => _posterKeys[_style]!;
 
-  Future<void> _share() async {
-    if (_isBusy) return;
-    final boundary = _posterKey.currentContext?.findRenderObject();
-    if (boundary is! RenderRepaintBoundary) return;
-
-    final btn = _shareButtonKey.currentContext?.findRenderObject();
-    final origin = btn is RenderBox && btn.hasSize
+  Rect? _shareOrigin() {
+    final btn = _shareDockKey.currentContext?.findRenderObject();
+    return btn is RenderBox && btn.hasSize
         ? btn.localToGlobal(Offset.zero) & btn.size
         : null;
+  }
+
+  void _selectStyle(ShareCardStyle style) {
+    final idx = ShareCardStyle.values.indexOf(style);
+    HapticFeedback.selectionClick();
+    setState(() => _style = style);
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        idx,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  Future<void> _shareToInstagramStory() async {
+    if (_isBusy) return;
+    final keys = _activeKeys;
+    final sticker = keys.sticker.currentContext?.findRenderObject();
+    final combined = keys.combined.currentContext?.findRenderObject();
+    final backdrop = keys.backdrop.currentContext?.findRenderObject();
+    if (sticker is! RenderRepaintBoundary ||
+        combined is! RenderRepaintBoundary) {
+      return;
+    }
+
+    final (top, bottom) = _backdropMood.colorsFor(
+      _style,
+      curvedNight: _curvedNotchNight,
+    );
+    setState(() => _isBusy = true);
+    try {
+      await SocialShareService.shareToInstagramStory(
+        stickerBoundary: sticker,
+        backgroundBoundary:
+            _aspect == ShareCardAspect.story9x16 &&
+                backdrop is RenderRepaintBoundary
+            ? backdrop
+            : null,
+        fallbackCombinedBoundary: combined,
+        kind: widget.payload.kind,
+        caption: widget.payload.shareCaption(hideAmounts: _hideAmounts),
+        topColorHex: ShareBackdropMoodX.toHex(top),
+        bottomColorHex: ShareBackdropMoodX.toHex(bottom),
+        origin: _shareOrigin(),
+      );
+    } catch (_) {
+      if (mounted) {
+        SakuToast.warning(
+          context,
+          title: 'Gagal membuka IG Story',
+          subtitle: 'Coba simpan gambar atau gunakan tombol Lainnya.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _shareToWhatsApp() async {
+    if (_isBusy) return;
+    final combined = _activeKeys.combined.currentContext?.findRenderObject();
+    if (combined is! RenderRepaintBoundary) return;
+
+    setState(() => _isBusy = true);
+    try {
+      await SocialShareService.shareToWhatsApp(
+        combinedBoundary: combined,
+        kind: widget.payload.kind,
+        caption: widget.payload.shareCaption(hideAmounts: _hideAmounts),
+        origin: _shareOrigin(),
+      );
+    } catch (_) {
+      if (mounted) {
+        SakuToast.warning(
+          context,
+          title: 'Gagal membagikan ke WhatsApp',
+          subtitle: 'Coba lagi sebentar ya.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _shareSystem() async {
+    if (_isBusy) return;
+    final combined = _activeKeys.combined.currentContext?.findRenderObject();
+    if (combined is! RenderRepaintBoundary) return;
 
     setState(() => _isBusy = true);
     try {
       await SocialShareService.share(
-        boundary: boundary,
+        boundary: combined,
         kind: widget.payload.kind,
         caption: widget.payload.shareCaption(hideAmounts: _hideAmounts),
-        origin: origin,
+        origin: _shareOrigin(),
       );
     } catch (_) {
-      if (!mounted) return;
-      SakuToast.warning(
-        context,
-        title: 'Kartu belum bisa dibagikan',
-        subtitle: 'Coba lagi sebentar ya',
-      );
+      if (mounted) {
+        SakuToast.warning(
+          context,
+          title: 'Belum bisa membagikan gambar',
+          subtitle: 'Coba lagi sebentar ya.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -139,29 +240,32 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
 
   Future<void> _save() async {
     if (_isBusy) return;
-    final boundary = _posterKey.currentContext?.findRenderObject();
-    if (boundary is! RenderRepaintBoundary) return;
+    final combined = _activeKeys.combined.currentContext?.findRenderObject();
+    if (combined is! RenderRepaintBoundary) return;
 
     setState(() => _isBusy = true);
     try {
-      await SocialShareService.savePng(
-        boundary: boundary,
+      final path = await SocialShareService.savePng(
+        boundary: combined,
         kind: widget.payload.kind,
       );
       if (!mounted) return;
       SakuToast.show(
         context,
-        title: 'Kartu tersimpan',
-        subtitle: 'Siap diunggah ke Story, WA Status, atau Threads',
+        title: 'Kartu Tersimpan',
+        subtitle: path != null
+            ? 'PNG penuh bebas sudut hitam siap diunggah.'
+            : 'Siap dibagikan atau diunduh.',
         icon: Icons.check_circle_outline_rounded,
       );
     } catch (_) {
-      if (!mounted) return;
-      SakuToast.warning(
-        context,
-        title: 'Belum bisa menyimpan gambar',
-        subtitle: 'Coba bagikan langsung dari tombol sebelah',
-      );
+      if (mounted) {
+        SakuToast.warning(
+          context,
+          title: 'Belum bisa menyimpan kartu',
+          subtitle: 'Coba gunakan tombol bagikan langsung.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -169,29 +273,28 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
 
   @override
   Widget build(BuildContext context) {
-    final screenH = MediaQuery.sizeOf(context).height;
-    final maxPreviewH = (screenH * 0.44).clamp(260.0, 420.0);
-
     return Scaffold(
-      backgroundColor: SakuColors.softSurface,
+      backgroundColor: SakuColors.canvas,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            // Top bar: Close · Title · Aspect 4:5 / 9:16 toggle
+            // Top Bar: Back + Title + 9:16 / 4:5 Ratio Switcher
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Row(
                 children: [
                   RoundIconButton(
-                    icon: Icons.close_rounded,
-                    label: 'Tutup studio bagikan',
-                    onTap: () => Navigator.of(context).pop(),
+                    icon: Icons.arrow_back_rounded,
+                    label: 'Kembali',
+                    onTap: () => Navigator.of(context).maybePop(),
                   ),
                   const Expanded(
                     child: Text(
                       'Bagikan Progres',
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: SakuColors.ink,
                         fontSize: 16.5,
@@ -248,64 +351,173 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
               ),
             ),
 
-            // Interactive Preview Stage (tap card to poke Rupi & preview styles)
+            // Swipeable Spotify-Style Story Preview Carousel
             Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 6,
-                  ),
-                  child: GestureDetector(
-                    onTap: _cycleStyleOnTap,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: maxPreviewH),
-                      child: FittedBox(
-                        child: RepaintBoundary(
-                          key: _posterKey,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 220),
-                            switchInCurve: Curves.easeOutCubic,
-                            child: SocialSharePoster(
-                              key: ValueKey(
-                                '$_style-$_aspect-$_hideAmounts-$_curvedNotchNight',
+              child: PageView.builder(
+                controller: _pageController,
+                clipBehavior: Clip.none,
+                itemCount: ShareCardStyle.values.length,
+                onPageChanged: (index) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _style = ShareCardStyle.values[index]);
+                },
+                itemBuilder: (context, index) {
+                  final cardStyle = ShareCardStyle.values[index];
+                  final isActive = cardStyle == _style;
+                  final keys = _posterKeys[cardStyle]!;
+                  return AnimatedScale(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    scale: isActive ? 1.0 : 0.91,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 200),
+                      opacity: isActive ? 1.0 : 0.72,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 10, 8, 22),
+                          child: GestureDetector(
+                            onTap: () {
+                              if (!isActive) {
+                                _selectStyle(cardStyle);
+                              } else {
+                                HapticFeedback.lightImpact();
+                                _rupiController.jump();
+                              }
+                            },
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: SakuColors.border.withValues(
+                                    alpha: isActive ? 0.8 : 0.4,
+                                  ),
+                                  width: 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: SakuColors.shadow.withValues(
+                                      alpha: isActive ? 0.10 : 0.04,
+                                    ),
+                                    blurRadius: isActive ? 16 : 8,
+                                    spreadRadius: -4,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
                               ),
-                              payload: widget.payload,
-                              style: _style,
-                              aspect: _aspect,
-                              hideAmounts: _hideAmounts,
-                              mood: _mood,
-                              curvedNotchNight: _curvedNotchNight,
-                              mascotController: _rupiController,
+                              // ClipRRect hanya untuk tampilan pratinjau UI di
+                              // luar RepaintBoundary, jadi PNG hasil ekspor
+                              // tetap penuh tanpa sudut hitam!
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(24),
+                                child: FittedBox(
+                                  fit: BoxFit.contain,
+                                  child: RepaintBoundary(
+                                    key: keys.combined,
+                                    child: SocialSharePoster(
+                                      payload: widget.payload,
+                                      style: cardStyle,
+                                      aspect: _aspect,
+                                      backdropMood: _backdropMood,
+                                      hideAmounts: _hideAmounts,
+                                      mood: _mood,
+                                      curvedNotchNight: _curvedNotchNight,
+                                      mascotController: isActive
+                                          ? _rupiController
+                                          : null,
+                                      backdropBoundaryKey: keys.backdrop,
+                                      stickerBoundaryKey: keys.sticker,
+                                      clipOuterCorners: false,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
 
-            // Interactive Controls Bottom Sheet
+            // 4 Spotify-Style Backdrop Color Circles right below carousel
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final moodOpt in ShareBackdropMood.values) ...[
+                    BouncyTap(
+                      scaleDown: 0.9,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _backdropMood = moodOpt);
+                      },
+                      child: Tooltip(
+                        message: 'Latar ${moodOpt.label}',
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 30,
+                          height: 30,
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: _backdropMood == moodOpt
+                                  ? SakuColors.ink
+                                  : SakuColors.border,
+                              width: _backdropMood == moodOpt ? 2 : 1,
+                            ),
+                          ),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: moodOpt.swatchGradient(
+                                  _style,
+                                  curvedNight: _curvedNotchNight,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (moodOpt != ShareBackdropMood.values.last)
+                      const SizedBox(width: 12),
+                  ],
+                ],
+              ),
+            ),
+
+            // Interactive Controls Sheet + Direct Share Target Row
             Container(
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                16 + MediaQuery.paddingOf(context).bottom,
+                18,
+                14,
+                18,
+                14 + MediaQuery.paddingOf(context).bottom,
               ),
               decoration: BoxDecoration(
                 color: SakuColors.surface,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
+                border: Border(
+                  top: BorderSide(
+                    color: SakuColors.border.withValues(alpha: 0.7),
+                    width: 1,
+                  ),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: SakuColors.shadow.withValues(alpha: 0.06),
-                    blurRadius: 24,
-                    offset: const Offset(0, -8),
+                    color: SakuColors.shadow.withValues(alpha: 0.03),
+                    blurRadius: 12,
+                    offset: const Offset(0, -4),
                   ),
                 ],
               ),
@@ -313,14 +525,14 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Style Swatches header + optional Siang/Malam toggle for Notch
+                  // Style header + Notch Terang/Malam toggle
                   Row(
                     children: [
                       const Text(
                         'Gaya kartu',
                         style: TextStyle(
                           color: SakuColors.ink,
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -350,7 +562,7 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                                     duration: const Duration(milliseconds: 160),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
-                                      vertical: 4,
+                                      vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
                                       color: _curvedNotchNight == isNight
@@ -376,20 +588,22 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                       ] else
                         const Expanded(
                           child: Text(
-                            'Ketuk kartu untuk ganti',
+                            'Geser kartu atau pilih gaya',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.right,
                             style: TextStyle(
                               color: SakuColors.inkMuted,
-                              fontSize: 11.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
+
+                  // 5 Style Chips synced with carousel
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -397,15 +611,12 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                         for (final s in ShareCardStyle.values) ...[
                           BouncyTap(
                             scaleDown: 0.95,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _style = s);
-                            },
+                            onTap: () => _selectStyle(s),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 160),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 11,
-                                vertical: 8,
+                                vertical: 7,
                               ),
                               decoration: BoxDecoration(
                                 color: s.chipBackground,
@@ -421,8 +632,8 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Container(
-                                    width: 8,
-                                    height: 8,
+                                    width: 7.5,
+                                    height: 7.5,
                                     decoration: BoxDecoration(
                                       color: s.chipDot,
                                       shape: BoxShape.circle,
@@ -450,7 +661,7 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
 
                   // Rupi Expression Row
                   SingleChildScrollView(
@@ -480,17 +691,17 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
 
-                  // Privacy Toggle Card ("Sembunyikan nominal")
+                  // Privacy Mode Toggle Row ("Sembunyikan nominal")
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
-                      vertical: 8,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: SakuColors.softSurface,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
                       children: [
@@ -498,35 +709,22 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                           _hideAmounts
                               ? Icons.visibility_off_outlined
                               : Icons.visibility_outlined,
-                          size: 20,
+                          size: 18,
                           color: SakuColors.ink,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _hideAmounts
-                                    ? 'Nominal disembunyikan'
-                                    : 'Sembunyikan nominal',
-                                style: const TextStyle(
-                                  color: SakuColors.ink,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const Text(
-                                'Tetap PD share progres tanpa spill saldo',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: SakuColors.inkMuted,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            _hideAmounts
+                                ? 'Nominal disembunyikan'
+                                : 'Sembunyikan nominal',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: SakuColors.ink,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         Switch.adaptive(
@@ -540,67 +738,49 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
 
-                  // CTA Row: Simpan + Bagikan ke Story / WA
+                  // Spotify-Style Direct Share Target Row
                   Row(
+                    key: _shareDockKey,
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      SizedBox(
-                        width: 104,
-                        height: 50,
-                        child: OutlinedButton(
-                          onPressed: _isBusy ? null : _save,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: SakuColors.ink,
-                            side: const BorderSide(color: SakuColors.border),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          ),
-                          child: const Text(
-                            'Simpan',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                      _ShareTargetTile(
+                        label: _isBusy ? 'Siapkan...' : 'IG Story',
+                        gradient: const LinearGradient(
+                          begin: Alignment.bottomLeft,
+                          end: Alignment.topRight,
+                          colors: [
+                            Color(0xFFFEDA75),
+                            Color(0xFFFA7E1E),
+                            Color(0xFFD62976),
+                            Color(0xFF962FBF),
+                          ],
                         ),
+                        icon: Icons.auto_awesome_rounded,
+                        iconColor: Colors.white,
+                        onTap: _isBusy ? null : _shareToInstagramStory,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: SizedBox(
-                          key: _shareButtonKey,
-                          height: 50,
-                          child: ElevatedButton.icon(
-                            onPressed: _isBusy ? null : _share,
-                            icon: Icon(
-                              Icons.ios_share_rounded,
-                              size: 18,
-                              color: SakuColors.lime,
-                            ),
-                            label: Text(
-                              _isBusy
-                                  ? 'Menyiapkan...'
-                                  : (_hideAmounts
-                                        ? 'Bagikan Tanpa Nominal'
-                                        : 'Bagikan ke Story / WA'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: SakuColors.inkFill,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                          ),
-                        ),
+                      _ShareTargetTile(
+                        label: 'WhatsApp',
+                        color: const Color(0xFF25D366),
+                        icon: Icons.chat_bubble_rounded,
+                        iconColor: Colors.white,
+                        onTap: _isBusy ? null : _shareToWhatsApp,
+                      ),
+                      _ShareTargetTile(
+                        label: 'Simpan',
+                        color: SakuColors.softSurface,
+                        icon: Icons.download_rounded,
+                        iconColor: SakuColors.ink,
+                        onTap: _isBusy ? null : _save,
+                      ),
+                      _ShareTargetTile(
+                        label: 'Lainnya',
+                        color: SakuColors.inkFill,
+                        icon: Icons.ios_share_rounded,
+                        iconColor: SakuColors.lime,
+                        onTap: _isBusy ? null : _shareSystem,
                       ),
                     ],
                   ),
@@ -609,6 +789,59 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ShareTargetTile extends StatelessWidget {
+  const _ShareTargetTile({
+    required this.label,
+    required this.icon,
+    required this.iconColor,
+    required this.onTap,
+    this.color,
+    this.gradient,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color iconColor;
+  final VoidCallback? onTap;
+  final Color? color;
+  final Gradient? gradient;
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncyTap(
+      scaleDown: 0.93,
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: gradient == null ? color : null,
+              gradient: gradient,
+            ),
+            child: Icon(icon, size: 22, color: iconColor),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: SakuColors.ink,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }

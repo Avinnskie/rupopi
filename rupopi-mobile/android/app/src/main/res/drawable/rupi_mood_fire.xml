@@ -3,10 +3,6 @@
     android:height="154dp"
     android:viewportWidth="176"
     android:viewportHeight="154">
-    <!-- Subtle golden comet halo behind Rupi (onFire) -->
-    <path
-        android:fillColor="#4DFFE14D"
-        android:pathData="M108,8 C148,38 158,92 104,132 C50,126 32,74 108,8 Z" />
     <!-- Left banknote ear -->
     <path
         android:fillColor="#41CAFA"

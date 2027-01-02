@@ -40,6 +40,8 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
   bool _syncing = false;
   int _previewGoalIndex = 0;
   LoggingStreakStatus? _previewMoodOverride;
+  RupiHeroExpression? _previewExpressionOverride;
+  int _pokeCount = 0;
 
   @override
   void initState() {
@@ -135,61 +137,16 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Tampilan minimalis dengan grafik hidup 7 hari dan tombol mikrofon kuning untuk langsung mencatat pengeluaran lewat suara tanpa membuka aplikasi.',
-            style: TextStyle(
-              color: SakuColors.inkMuted,
-              fontSize: 13.5,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Kartu pengaturan Privasi & Tema Widget
+          // Kontrol ringkas Tema & Privasi Widget
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
             decoration: BoxDecoration(
               color: SakuColors.subtleSurface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
               border: Border.all(color: SakuColors.border),
             ),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Sembunyikan Saldo di Widget',
-                            style: TextStyle(
-                              color: SakuColors.ink,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Jaga privasi nominal di layar utama HP',
-                            style: TextStyle(
-                              color: SakuColors.inkMuted,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch.adaptive(
-                      value: _hideBalance,
-                      activeThumbColor: SakuColors.onRupi,
-                      activeTrackColor: SakuColors.lime,
-                      onChanged: (v) =>
-                          _toggleHideBalance(v, finance, auth.displayName),
-                    ),
-                  ],
-                ),
-                const Divider(height: 16, color: SakuColors.border),
                 Row(
                   children: [
                     const Expanded(
@@ -206,7 +163,7 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Latar gelap kontras atau terang bersih',
+                            'Sesuaikan dengan wallpaper layar utama HP',
                             style: TextStyle(
                               color: SakuColors.inkMuted,
                               fontSize: 11.5,
@@ -232,10 +189,228 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
                     ),
                   ],
                 ),
+                const Divider(height: 18, color: SakuColors.border),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Sembunyikan Saldo di Widget',
+                            style: TextStyle(
+                              color: SakuColors.ink,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Rupi ikut menutup mata saat mode privasi aktif',
+                            style: TextStyle(
+                              color: SakuColors.inkMuted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: _hideBalance,
+                      activeThumbColor: SakuColors.onRupi,
+                      activeTrackColor: SakuColors.lime,
+                      onChanged: (v) =>
+                          _toggleHideBalance(v, finance, auth.displayName),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 22),
+
+          // Bagian 1: Hero Rupi Interaktif (Homescreen Preview Stage ala Figma 09A & 09E)
+          const _WidgetChapterHeader(
+            badge: 'HERO INTERAKTIF',
+            title: 'Rupi Besar di Layar Utama',
+            subtitle:
+                'Ketuk Rupi untuk sapaan interaktif · ketuk mikrofon gelap untuk langsung catat suara',
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _MoodPreviewChip(
+                  label: 'Status Asli',
+                  selected:
+                      _previewMoodOverride == null &&
+                      _previewExpressionOverride == null,
+                  onTap: () => setState(() {
+                    _previewMoodOverride = null;
+                    _previewExpressionOverride = null;
+                  }),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Aktif',
+                  selected: _previewMoodOverride == LoggingStreakStatus.onFire,
+                  onTap: () => setState(() {
+                    _previewMoodOverride = LoggingStreakStatus.onFire;
+                    _previewExpressionOverride = RupiHeroExpression.active;
+                  }),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Rawan',
+                  selected: _previewMoodOverride == LoggingStreakStatus.atRisk,
+                  onTap: () => setState(() {
+                    _previewMoodOverride = LoggingStreakStatus.atRisk;
+                    _previewExpressionOverride = RupiHeroExpression.atRisk;
+                  }),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Kangen',
+                  selected: _previewMoodOverride == LoggingStreakStatus.broken,
+                  onTap: () => setState(() {
+                    _previewMoodOverride = LoggingStreakStatus.broken;
+                    _previewExpressionOverride = RupiHeroExpression.sleepy;
+                  }),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Mepet',
+                  selected:
+                      _previewExpressionOverride == RupiHeroExpression.tight,
+                  onTap: () => setState(() {
+                    _previewMoodOverride = null;
+                    _previewExpressionOverride = RupiHeroExpression.tight;
+                  }),
+                ),
+                const SizedBox(width: 6),
+                _MoodPreviewChip(
+                  label: 'Tercapai',
+                  selected:
+                      _previewExpressionOverride == RupiHeroExpression.goalDone,
+                  onTap: () => setState(() {
+                    _previewMoodOverride = LoggingStreakStatus.onFire;
+                    _previewExpressionOverride = RupiHeroExpression.goalDone;
+                  }),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Panggung pratinjau homescreen (2×2 sejajar + 4×2 panjang)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _previewDark
+                  ? const Color(0xFF1A1820)
+                  : const Color(0xFFF3EFE8),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: _previewDark
+                    ? const Color(0xFF2B2736)
+                    : const Color(0xFFE6DFD4),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _WidgetPreviewHeader(
+                  title: 'Streak & Rupi (2x2)',
+                  canPin: _canPinAndroid,
+                  onDarkStage: _previewDark,
+                  onPin: () => _service.requestPinAndroidWidget(
+                    HomeWidgetSnapshot.streakWidgetAndroidName,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: RupiHeroMoodCardPreview.fromSnapshot(
+                        snapshot: snapshot,
+                        statusOverride: _previewMoodOverride,
+                        expressionOverride: _previewExpressionOverride,
+                        height: 168,
+                        onTap: () => setState(() => _pokeCount++),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: RupiHeroMoodCardPreview(
+                        expression: snapshot.hideBalance
+                            ? RupiHeroExpression.privacy
+                            : (snapshot.savingsProgressPct >= 100
+                                  ? RupiHeroExpression.goalDone
+                                  : RupiHeroExpression.active),
+                        title: snapshot.hideBalance
+                            ? 'Tabungan aman'
+                            : (snapshot.hasSavingsGoal
+                                  ? snapshot.savingsTitle
+                                  : 'Target baru'),
+                        subtitle: snapshot.hideBalance
+                            ? 'Nominal tersembunyi'
+                            : (snapshot.hasSavingsGoal
+                                  ? '${snapshot.savingsProgressPct}% terkumpul'
+                                  : 'Mulai nabung yuk'),
+                        height: 168,
+                        onTap: () => setState(() => _pokeCount++),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_pokeCount > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Rupi menyapamu ($_pokeCount×) · sentuh Rupi di homescreen untuk reaksi instan',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: _previewDark
+                          ? const Color(0xFFB3ACC0)
+                          : SakuColors.inkMuted,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                _WidgetPreviewHeader(
+                  title: 'Streak & Rupi Panjang (4x2)',
+                  canPin: _canPinAndroid,
+                  onDarkStage: _previewDark,
+                  onPin: () => _service.requestPinAndroidWidget(
+                    HomeWidgetSnapshot.streakWideWidgetAndroidName,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                RupiHeroWidePreview(
+                  snapshot: snapshot,
+                  isDark: _previewDark,
+                  statusOverride: _previewMoodOverride,
+                  onToggleTheme: () => _toggleWidgetTheme(
+                    !_previewDark,
+                    finance,
+                    auth.displayName,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Bagian 2: Widget Grafik & Akses Cepat dengan Rupi Background (Figma 09C & 09D)
+          const _WidgetChapterHeader(
+            badge: 'GRAFIK & AKSES CEPAT',
+            title: 'Rupi Lembut di Belakang Fitur',
+            subtitle:
+                'Grafik 7 hari, nominal, dan tombol 1-tap tetap tajam di depan siluet Rupi besar',
+          ),
+          const SizedBox(height: 14),
 
           // Preview 1: Catat Cepat (4x2) — Android
           if (defaultTargetPlatform != TargetPlatform.iOS) ...[
@@ -257,15 +432,6 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
                   _toggleHideBalance(!_hideBalance, finance, auth.displayName),
               onToggleTheme: () =>
                   _toggleWidgetTheme(!_previewDark, finance, auth.displayName),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Sentuh tombol mikrofon kuning untuk langsung bicara (misalnya "kopi 18 ribu"), atau pilih 1-tap pengeluaran tersering. Grafik 7 hari otomatis bergerak mengikuti catatanmu.',
-              style: TextStyle(
-                color: SakuColors.inkMuted,
-                fontSize: 12,
-                height: 1.45,
-              ),
             ),
             const SizedBox(height: 18),
           ],
@@ -312,87 +478,24 @@ class _HomeWidgetSettingsPageState extends State<HomeWidgetSettingsPage> {
             onToggleTheme: () =>
                 _toggleWidgetTheme(!_previewDark, finance, auth.displayName),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 24),
 
-          // Pilihan status pratinjau streak
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _MoodPreviewChip(
-                  label: 'Status Asli',
-                  selected: _previewMoodOverride == null,
-                  onTap: () => setState(() => _previewMoodOverride = null),
-                ),
-                const SizedBox(width: 6),
-                _MoodPreviewChip(
-                  label: 'Aktif',
-                  selected: _previewMoodOverride == LoggingStreakStatus.onFire,
-                  onTap: () => setState(
-                    () => _previewMoodOverride = LoggingStreakStatus.onFire,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                _MoodPreviewChip(
-                  label: 'Rawan',
-                  selected: _previewMoodOverride == LoggingStreakStatus.atRisk,
-                  onTap: () => setState(
-                    () => _previewMoodOverride = LoggingStreakStatus.atRisk,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                _MoodPreviewChip(
-                  label: 'Mulai',
-                  selected:
-                      _previewMoodOverride == LoggingStreakStatus.freshStart,
-                  onTap: () => setState(
-                    () => _previewMoodOverride = LoggingStreakStatus.freshStart,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                _MoodPreviewChip(
-                  label: 'Kangen',
-                  selected: _previewMoodOverride == LoggingStreakStatus.broken,
-                  onTap: () => setState(
-                    () => _previewMoodOverride = LoggingStreakStatus.broken,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Preview 4: Streak & Rupi Panjang (4x2)
-          _WidgetPreviewHeader(
-            title: 'Streak & Rupi Panjang (4x2)',
-            canPin: _canPinAndroid,
-            onPin: () => _service.requestPinAndroidWidget(
-              HomeWidgetSnapshot.streakWideWidgetAndroidName,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _StreakWidePreviewCard(
-            snapshot: snapshot,
-            isDark: _previewDark,
-            statusOverride: _previewMoodOverride,
-            onToggleTheme: () =>
-                _toggleWidgetTheme(!_previewDark, finance, auth.displayName),
-          ),
-          const SizedBox(height: 16),
-
-          // Preview 5: Streak & Rupi (2x2)
-          _WidgetPreviewHeader(
-            title: 'Streak & Rupi (2x2)',
-            canPin: _canPinAndroid,
-            onPin: () => _service.requestPinAndroidWidget(
-              HomeWidgetSnapshot.streakWidgetAndroidName,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _StreakCompactPreviewCard(
-            snapshot: snapshot,
-            isDark: _previewDark,
-            statusOverride: _previewMoodOverride,
+          // Bagian 3: Galeri 2×3 Bento 6 Ekspresi Rupi (Figma 09B)
+          RupiMoodGalleryStrip(
+            selectedExpression: _previewExpressionOverride,
+            onSelectExpression: (expr) {
+              setState(() {
+                _previewExpressionOverride = expr;
+                _previewMoodOverride = switch (expr) {
+                  RupiHeroExpression.active ||
+                  RupiHeroExpression.goalDone => LoggingStreakStatus.onFire,
+                  RupiHeroExpression.atRisk => LoggingStreakStatus.atRisk,
+                  RupiHeroExpression.sleepy => LoggingStreakStatus.broken,
+                  RupiHeroExpression.tight ||
+                  RupiHeroExpression.privacy => null,
+                };
+              });
+            },
           ),
         ],
       ),
@@ -491,16 +594,67 @@ class _MoodPreviewChip extends StatelessWidget {
   }
 }
 
+class _WidgetChapterHeader extends StatelessWidget {
+  const _WidgetChapterHeader({
+    required this.badge,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final String badge;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          badge,
+          style: const TextStyle(
+            color: SakuColors.inkMuted,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.9,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          title,
+          style: const TextStyle(
+            color: SakuColors.ink,
+            fontSize: 16.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.35,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            color: SakuColors.inkMuted,
+            fontSize: 12,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _WidgetPreviewHeader extends StatelessWidget {
   const _WidgetPreviewHeader({
     required this.title,
     required this.canPin,
     required this.onPin,
+    this.onDarkStage = false,
   });
 
   final String title;
   final bool canPin;
   final VoidCallback onPin;
+  final bool onDarkStage;
 
   @override
   Widget build(BuildContext context) {
@@ -509,10 +663,12 @@ class _WidgetPreviewHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              color: SakuColors.inkSecondary,
+            style: TextStyle(
+              color: onDarkStage
+                  ? const Color(0xFFD6D0E0)
+                  : SakuColors.inkSecondary,
               fontSize: 12,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -523,16 +679,22 @@ class _WidgetPreviewHeader extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
               decoration: BoxDecoration(
-                color: SakuColors.softSurface,
+                color: onDarkStage
+                    ? const Color(0xFF282433)
+                    : SakuColors.softSurface,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: SakuColors.border),
+                border: Border.all(
+                  color: onDarkStage
+                      ? const Color(0xFF3A3548)
+                      : SakuColors.border,
+                ),
               ),
-              child: const Text(
+              child: Text(
                 'Pasang',
                 style: TextStyle(
-                  color: SakuColors.ink,
+                  color: onDarkStage ? Colors.white : SakuColors.ink,
                   fontSize: 11,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -546,23 +708,17 @@ class _MinimalWidgetShell extends StatelessWidget {
   const _MinimalWidgetShell({
     required this.isDark,
     required this.child,
-    this.width,
-    this.height,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    this.backgroundMascot,
   });
 
   final bool isDark;
   final Widget child;
-  final double? width;
-  final double? height;
-  final EdgeInsets padding;
+  final Widget? backgroundMascot;
 
   @override
   Widget build(BuildContext context) => AnimatedContainer(
     duration: const Duration(milliseconds: 220),
-    width: width ?? double.infinity,
-    height: height,
-    padding: padding,
+    width: double.infinity,
     decoration: BoxDecoration(
       color: isDark ? const Color(0xFF0E0D11) : Colors.white,
       borderRadius: BorderRadius.circular(26),
@@ -570,7 +726,18 @@ class _MinimalWidgetShell extends StatelessWidget {
         color: isDark ? const Color(0xFF23202B) : const Color(0xFFEAE6E0),
       ),
     ),
-    child: child,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(25),
+      child: Stack(
+        children: [
+          if (backgroundMascot != null) backgroundMascot!,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: child,
+          ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -649,10 +816,12 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
     final ink = isDark ? const Color(0xFFF6F1F8) : const Color(0xFF1D1922);
     final muted = isDark ? const Color(0xFF8E8899) : const Color(0xFF756E7F);
     final accentText = isDark ? SakuColors.rupi : const Color(0xFFA36A00);
-    final pill = isDark ? const Color(0xFF17151E) : const Color(0xFFF6F4F0);
+    final pill = isDark
+        ? const Color(0xFF17151E).withValues(alpha: 0.86)
+        : const Color(0xFFF6F4F0).withValues(alpha: 0.88);
     final pillBorder = isDark
-        ? const Color(0xFF272432)
-        : const Color(0xFFE8E3DC);
+        ? const Color(0xFF332E40)
+        : const Color(0xFFE3DDD3);
     final badgeText = snapshot.hideBalance
         ? 'Saldo disembunyikan'
         : snapshot.voucherSavingsText.isNotEmpty
@@ -661,6 +830,23 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
 
     return _MinimalWidgetShell(
       isDark: isDark,
+      backgroundMascot: Positioned(
+        right: -14,
+        bottom: -6,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: isDark ? 0.24 : 0.28,
+            child: RupiInteractiveMascot(
+              width: 182,
+              height: 158,
+              mood: snapshot.hideBalance ? RupiMood.shy : RupiMood.happy,
+              interactive: false,
+              enableSound: false,
+              enableAutoBlink: false,
+            ),
+          ),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -754,7 +940,7 @@ class _QuickSummaryWidgetPreviewCard extends StatelessWidget {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const _VoiceFab(),
+                  const _VoiceFab(size: 42, iconSize: 19),
                   const SizedBox(height: 3),
                   Text(
                     'Suara',
@@ -828,10 +1014,12 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = isDark ? const Color(0xFFF6F1F8) : const Color(0xFF1D1922);
     final muted = isDark ? const Color(0xFF8E8899) : const Color(0xFF756E7F);
-    final pill = isDark ? const Color(0xFF17151E) : const Color(0xFFF6F4F0);
+    final pill = isDark
+        ? const Color(0xFF17151E).withValues(alpha: 0.86)
+        : const Color(0xFFF6F4F0).withValues(alpha: 0.88);
     final pillBorder = isDark
-        ? const Color(0xFF272432)
-        : const Color(0xFFE8E3DC);
+        ? const Color(0xFF332E40)
+        : const Color(0xFFE3DDD3);
     final accentText = isDark ? SakuColors.rupi : const Color(0xFFA36A00);
     final danger = isDark ? const Color(0xFFFF837A) : const Color(0xFFC62828);
 
@@ -854,6 +1042,25 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
 
     return _MinimalWidgetShell(
       isDark: isDark,
+      backgroundMascot: Positioned(
+        right: -10,
+        bottom: -8,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: isDark ? 0.24 : 0.28,
+            child: RupiInteractiveMascot(
+              width: 152,
+              height: 132,
+              mood: snapshot.hideBalance
+                  ? RupiMood.shy
+                  : (activePct >= 50 ? RupiMood.celebrating : RupiMood.happy),
+              interactive: false,
+              enableSound: false,
+              enableAutoBlink: false,
+            ),
+          ),
+        ),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -907,7 +1114,7 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
                       ),
                     _PreviewThemeIcon(isDark: isDark, onTap: onToggleTheme),
                     const SizedBox(width: 4),
-                    const _VoiceFab(size: 32, iconSize: 15),
+                    const _VoiceFab(size: 34, iconSize: 16),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -998,225 +1205,6 @@ class _GoalsBillsWidgetPreviewCard extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StreakWidePreviewCard extends StatelessWidget {
-  const _StreakWidePreviewCard({
-    required this.snapshot,
-    required this.isDark,
-    required this.onToggleTheme,
-    this.statusOverride,
-  });
-
-  final HomeWidgetSnapshot snapshot;
-  final bool isDark;
-  final VoidCallback onToggleTheme;
-  final LoggingStreakStatus? statusOverride;
-
-  String get _effectiveStatus => statusOverride?.name ?? snapshot.streakStatus;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = isDark ? const Color(0xFF8E8899) : const Color(0xFF756E7F);
-    final danger = isDark ? const Color(0xFFFF837A) : const Color(0xFFC62828);
-    final isRisk = _effectiveStatus == 'atRisk';
-    final accent = isRisk ? danger : SakuColors.rupi;
-    final numberColor = isRisk
-        ? danger
-        : isDark
-        ? SakuColors.rupi
-        : const Color(0xFF1D1922);
-    final tagline = statusOverride == null
-        ? snapshot.streakWideTagline
-        : switch (statusOverride!) {
-            LoggingStreakStatus.onFire => 'Hari ini aman',
-            LoggingStreakStatus.atRisk => 'Catat biar streak aman',
-            LoggingStreakStatus.freshStart => 'Yuk mulai catat',
-            LoggingStreakStatus.broken => 'Yuk mulai lagi hari ini',
-          };
-    final labels = snapshot.streakDayLabels
-        .split(',')
-        .map((e) => e.trim())
-        .toList(growable: false);
-
-    return _MinimalWidgetShell(
-      isDark: isDark,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'Kebiasaan mencatat',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        _PreviewThemeIcon(
-                          isDark: isDark,
-                          onTap: onToggleTheme,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          snapshot.streakHeadline,
-                          style: TextStyle(
-                            color: numberColor,
-                            fontSize: 34,
-                            fontWeight: FontWeight.w300,
-                            letterSpacing: -0.9,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            tagline,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              const _VoiceFab(),
-            ],
-          ),
-          const SizedBox(height: 14),
-          WidgetMinimalStreakStrip(
-            mask: snapshot.streakDaysMask,
-            labels: labels,
-            showLabels: true,
-            isDark: isDark,
-            accent: accent,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StreakCompactPreviewCard extends StatelessWidget {
-  const _StreakCompactPreviewCard({
-    required this.snapshot,
-    required this.isDark,
-    this.statusOverride,
-  });
-
-  final HomeWidgetSnapshot snapshot;
-  final bool isDark;
-  final LoggingStreakStatus? statusOverride;
-
-  String get _effectiveStatus => statusOverride?.name ?? snapshot.streakStatus;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = isDark ? const Color(0xFF8E8899) : const Color(0xFF756E7F);
-    final danger = isDark ? const Color(0xFFFF837A) : const Color(0xFFC62828);
-    final isRisk = _effectiveStatus == 'atRisk';
-    final accent = isRisk ? danger : SakuColors.rupi;
-    final numberColor = isRisk
-        ? danger
-        : isDark
-        ? SakuColors.rupi
-        : const Color(0xFF1D1922);
-    final tagline = statusOverride == null
-        ? snapshot.streakTagline
-        : switch (statusOverride!) {
-            LoggingStreakStatus.onFire => 'Hari ini aman',
-            LoggingStreakStatus.atRisk => 'Catat biar aman',
-            LoggingStreakStatus.freshStart => 'Yuk mulai catat',
-            LoggingStreakStatus.broken => 'Yuk mulai lagi',
-          };
-
-    return _MinimalWidgetShell(
-      isDark: isDark,
-      width: 168,
-      height: 162,
-      padding: const EdgeInsets.all(15),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Streak',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w400,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-              ),
-              const _VoiceFab(size: 34, iconSize: 16),
-            ],
-          ),
-          const Spacer(),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              snapshot.streakHeadline,
-              style: TextStyle(
-                color: numberColor,
-                fontSize: 38,
-                fontWeight: FontWeight.w300,
-                letterSpacing: -1.1,
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            tagline,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-          const Spacer(),
-          WidgetMinimalStreakStrip(
-            mask: snapshot.streakDaysMask,
-            labels: const [],
-            showLabels: false,
-            isDark: isDark,
-            accent: accent,
           ),
         ],
       ),

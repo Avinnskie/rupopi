@@ -11,6 +11,8 @@ import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/rive_runtime_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_firebase.dart';
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -216,6 +218,132 @@ void main() {
       await tester.pump();
       expect(transferred, isTrue);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Phase 1 — BetaAccessProvider kompatibilitas pra-beta & fail-closed', () {
+    test('server pra-beta (tolak beta_access namun izinkan users/{uid}) -> notRequired', () async {
+      final cloud = FakeCloud()
+        ..rejects = (path, _) => path.startsWith('beta_access/');
+      final phone = await cloud.newPhone();
+      final cred = await phone.auth.createUserWithEmailAndPassword(
+        email: 'kiyaone03@gmail.com',
+        password: 'Password123!',
+      );
+
+      final beta = BetaAccessProvider(
+        firestore: phone.firestore,
+        auth: phone.auth,
+      );
+      await beta.syncForUser(cred.user, isFirebaseReady: true);
+
+      expect(beta.status, BetaAccessStatus.notRequired);
+      expect(beta.isAllowed, isTrue);
+      expect(beta.errorMessage, isNull);
+    });
+
+    test('mode ketat (requireBetaGate: true) tetap fail-closed pada server pra-beta', () async {
+      final cloud = FakeCloud()
+        ..rejects = (path, _) => path.startsWith('beta_access/');
+      final phone = await cloud.newPhone();
+      final cred = await phone.auth.createUserWithEmailAndPassword(
+        email: 'kiyaone03@gmail.com',
+        password: 'Password123!',
+      );
+
+      final beta = BetaAccessProvider(
+        firestore: phone.firestore,
+        auth: phone.auth,
+        requireBetaGate: true,
+      );
+      await beta.syncForUser(cred.user, isFirebaseReady: true);
+
+      expect(beta.status, BetaAccessStatus.networkError);
+      expect(beta.isAllowed, isFalse);
+      expect(beta.errorMessage, contains('Server menolak'));
+    });
+
+    test('server menolak beta_access DAN users/{uid} -> tetap fail-closed', () async {
+      final cloud = FakeCloud()..rejects = (_, _) => true;
+      final phone = await cloud.newPhone();
+      final cred = await phone.auth.createUserWithEmailAndPassword(
+        email: 'locked@contoh.test',
+        password: 'Password123!',
+      );
+
+      final beta = BetaAccessProvider(
+        firestore: phone.firestore,
+        auth: phone.auth,
+      );
+      await beta.syncForUser(cred.user, isFirebaseReady: true);
+
+      expect(beta.status, BetaAccessStatus.networkError);
+      expect(beta.isAllowed, isFalse);
+    });
+
+    test('rules beta aktif: akun tanpa dokumen beta_access -> unapproved', () async {
+      final cloud = FakeCloud();
+      final phone = await cloud.newPhone();
+      final cred = await phone.auth.createUserWithEmailAndPassword(
+        email: 'baru@contoh.test',
+        password: 'Password123!',
+      );
+
+      final beta = BetaAccessProvider(
+        firestore: phone.firestore,
+        auth: phone.auth,
+      );
+      await beta.syncForUser(cred.user, isFirebaseReady: true);
+
+      expect(beta.status, BetaAccessStatus.unapproved);
+      expect(beta.isAllowed, isFalse);
+    });
+
+    test('rules beta aktif: akun internalDev aktif -> active, akun revoked -> revoked', () async {
+      final cloud = FakeCloud();
+      final phone = await cloud.newPhone();
+      final cred = await phone.auth.createUserWithEmailAndPassword(
+        email: 'dev@contoh.test',
+        password: 'Password123!',
+      );
+      final uid = cred.user!.uid;
+      cloud.docs['beta_access/$uid'] = {
+        'status': 'active',
+        'cohort': 'internal_dev',
+        'internalDev': true,
+      };
+
+      final beta = BetaAccessProvider(
+        firestore: phone.firestore,
+        auth: phone.auth,
+      );
+      await beta.syncForUser(cred.user, isFirebaseReady: true);
+      expect(beta.status, BetaAccessStatus.active);
+      expect(beta.isAllowed, isTrue);
+
+      cloud.docs['beta_access/$uid'] = {'status': 'revoked'};
+      await beta.syncForUser(cred.user, isFirebaseReady: true, force: true);
+      expect(beta.status, BetaAccessStatus.revoked);
+      expect(beta.isAllowed, isFalse);
+    });
+
+    test('offline tanpa grace tetap fail-closed ke networkError', () async {
+      final cloud = FakeCloud();
+      final phone = await cloud.newPhone();
+      final cred = await phone.auth.createUserWithEmailAndPassword(
+        email: 'offline@contoh.test',
+        password: 'Password123!',
+      );
+      phone.goOffline();
+
+      final beta = BetaAccessProvider(
+        firestore: phone.firestore,
+        auth: phone.auth,
+      );
+      await beta.syncForUser(cred.user, isFirebaseReady: true);
+
+      expect(beta.status, BetaAccessStatus.networkError);
+      expect(beta.isAllowed, isFalse);
     });
   });
 }

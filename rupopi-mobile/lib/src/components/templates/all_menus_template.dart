@@ -122,6 +122,8 @@ class AllMenusFactory {
     required VoidCallback onTransfer,
     required VoidCallback? onPindaiStruk,
     VoidCallback? onCatatSuara,
+    VoidCallback? onSplitBill,
+    VoidCallback? onAutoCaptureNotif,
     required VoidCallback onTabungan,
     required VoidCallback onNabung,
     required VoidCallback onCobaDulu,
@@ -172,6 +174,18 @@ class AllMenusFactory {
               fallbackIcon: Icons.mic_rounded,
               highlighted: true,
               onTap: onCatatSuara,
+            ),
+          if (onSplitBill != null)
+            AllMenuItem(
+              label: 'Split Bill',
+              fallbackIcon: Icons.call_split_rounded,
+              onTap: onSplitBill,
+            ),
+          if (onAutoCaptureNotif != null)
+            AllMenuItem(
+              label: 'Auto-Catat',
+              fallbackIcon: Icons.notifications_active_outlined,
+              onTap: onAutoCaptureNotif,
             ),
         ],
       ),

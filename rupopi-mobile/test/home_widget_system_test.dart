@@ -352,19 +352,30 @@ void main() {
         expect(find.text('Catat'), findsOneWidget);
         expect(find.text('Scan'), findsOneWidget);
         expect(find.text('Suara'), findsNWidgets(2));
+        expect(find.text('Catat Suara'), findsOneWidget);
         expect(find.text('Top Up'), findsOneWidget);
+        expect(find.text('Ekspresi Rupi di Homescreen'), findsOneWidget);
 
-        // Toggle privacy switch -> live preview masks balance
+        // Toggle privacy switch -> live preview masks balance & switches 2x2 Hero to Rahasia aman
         await tester.tap(find.byType(Switch));
         await tester.pumpAndSettle();
         expect(find.text('Rp ------'), findsNWidgets(2));
+        expect(find.text('Rahasia aman'), findsWidgets);
+
+        // Switch mood preview chip -> Rawan activates spotlight card
+        await tester.ensureVisible(find.text('Rawan'));
+        await tester.tap(find.text('Rawan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Jangan putus!'), findsWidgets);
 
         // Default preview theme is dark -> switch to Terang and verify sync
+        await tester.ensureVisible(find.text('Terang'));
         await tester.tap(find.text('Terang'));
         await tester.pumpAndSettle();
         expect(bridge.storage['rupopi_widget_dark_theme'], isFalse);
         expect(find.byIcon(Icons.dark_mode_rounded), findsWidgets);
 
+        await tester.ensureVisible(find.text('Gelap'));
         await tester.tap(find.text('Gelap'));
         await tester.pumpAndSettle();
         expect(bridge.storage['rupopi_widget_dark_theme'], isTrue);

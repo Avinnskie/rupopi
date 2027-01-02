@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="166dp"
+    android:height="166dp"
+    android:viewportWidth="166"
+    android:viewportHeight="166">
+    <!-- Dramatic warm spotlight cone behind worried Rupi -->
+    <path
+        android:fillColor="#38FFC546"
+        android:pathData="M10,46 L156,46 L132,166 L34,166 Z" />
+    <path
+        android:fillColor="#1FFFC546"
+        android:pathData="M24,46 L142,46 L122,166 L44,166 Z" />
+</vector>

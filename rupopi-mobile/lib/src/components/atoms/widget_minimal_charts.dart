@@ -309,6 +309,7 @@ class WidgetMinimalStreakStrip extends StatelessWidget {
     required this.showLabels,
     required this.isDark,
     this.accent = SakuColors.rupi,
+    this.showConnector = false,
   });
 
   final String mask;
@@ -316,39 +317,46 @@ class WidgetMinimalStreakStrip extends StatelessWidget {
   final bool showLabels;
   final bool isDark;
   final Color accent;
+  final bool showConnector;
 
   @override
   Widget build(BuildContext context) {
     final muted = isDark ? const Color(0xFF7D7789) : const Color(0xFF857E8F);
     final active = isDark ? const Color(0xFFF6F1F8) : const Color(0xFF1D1922);
-    final pending = isDark ? const Color(0xFF2B2736) : const Color(0xFFDED9D1);
+    final pending = isDark ? const Color(0xFF353042) : const Color(0xFFDCD5C7);
+    final pendingFill = isDark
+        ? const Color(0xFF111016)
+        : const Color(0xFFFFFDF9);
+    final connectorColor = isDark
+        ? const Color(0xFF2B2736)
+        : const Color(0xFFEAE1CA);
+    final circleSize = showLabels ? 22.0 : 20.0;
 
-    return Row(
+    final row = Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: List.generate(5, (i) {
         final done = i < mask.length && mask[i] == '1';
         final isToday = i == 4;
-        final size = showLabels ? 22.0 : 16.0;
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: size,
-              height: size,
+              width: circleSize,
+              height: circleSize,
               decoration: BoxDecoration(
-                color: done ? accent : Colors.transparent,
+                color: done ? accent : (showConnector ? pendingFill : Colors.transparent),
                 shape: BoxShape.circle,
                 border: done
                     ? null
                     : Border.all(
                         color: isToday ? accent : pending,
-                        width: isToday ? 1.8 : 1.3,
+                        width: isToday ? 1.8 : 1.4,
                       ),
               ),
               child: done
                   ? Icon(
                       Icons.check_rounded,
-                      size: showLabels ? 13 : 10,
+                      size: showLabels ? 13 : 12,
                       color: const Color(0xFF141218),
                     )
                   : isToday
@@ -378,6 +386,27 @@ class WidgetMinimalStreakStrip extends StatelessWidget {
           ],
         );
       }),
+    );
+
+    if (!showConnector) return row;
+
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        Positioned(
+          left: circleSize / 2,
+          right: circleSize / 2,
+          top: (circleSize / 2) - 1.2,
+          child: Container(
+            height: 2.4,
+            decoration: BoxDecoration(
+              color: connectorColor,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+        ),
+        row,
+      ],
     );
   }
 }

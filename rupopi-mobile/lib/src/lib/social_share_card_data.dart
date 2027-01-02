@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -56,18 +57,89 @@ extension ShareCardStyleX on ShareCardStyle {
       this == ShareCardStyle.mejaHijau || this == ShareCardStyle.curvedNotch;
 }
 
-/// Rasio ekspor gambar: 4:5 untuk Feed/WA/Threads atau 9:16 untuk IG Story.
-enum ShareCardAspect { feed4x5, story9x16 }
+/// Pilihan warna latar belakang Story ala Spotify (terpilih lewat 4 titik warna).
+enum ShareBackdropMood { auto, sage, cream, midnight }
+
+extension ShareBackdropMoodX on ShareBackdropMood {
+  String get label => switch (this) {
+    ShareBackdropMood.auto => 'Sesuai',
+    ShareBackdropMood.sage => 'Sage',
+    ShareBackdropMood.cream => 'Krim',
+    ShareBackdropMood.midnight => 'Malam',
+  };
+
+  List<Color> swatchGradient(ShareCardStyle style, {bool curvedNight = false}) {
+    final (top, bottom) = colorsFor(style, curvedNight: curvedNight);
+    return [top, bottom];
+  }
+
+  (Color top, Color bottom) colorsFor(
+    ShareCardStyle style, {
+    bool curvedNight = false,
+  }) => switch (this) {
+    ShareBackdropMood.sage => (
+      const Color(0xFF2B4B45),
+      const Color(0xFF172D2A),
+    ),
+    ShareBackdropMood.cream => (
+      const Color(0xFFF6EFE2),
+      const Color(0xFFE9DEC7),
+    ),
+    ShareBackdropMood.midnight => (
+      const Color(0xFF1B203B),
+      const Color(0xFF0E1120),
+    ),
+    ShareBackdropMood.auto => switch (style) {
+      ShareCardStyle.haloKrim => (
+        const Color(0xFFF8F1E4),
+        const Color(0xFFECE3D3),
+      ),
+      ShareCardStyle.popOutSky => (
+        const Color(0xFFD5EDFF),
+        const Color(0xFFF6EFE2),
+      ),
+      ShareCardStyle.mejaHijau => (
+        const Color(0xFF24473A),
+        const Color(0xFF142B23),
+      ),
+      ShareCardStyle.editorialGrid => (
+        const Color(0xFFEAE5FB),
+        const Color(0xFFDAD1FA),
+      ),
+      ShareCardStyle.curvedNotch =>
+        curvedNight
+            ? (const Color(0xFF181E42), const Color(0xFF0D1121))
+            : (const Color(0xFFEAECEF), const Color(0xFFDDE3EA)),
+    },
+  };
+
+  bool isDarkFor(ShareCardStyle style, {bool curvedNight = false}) =>
+      switch (this) {
+        ShareBackdropMood.sage || ShareBackdropMood.midnight => true,
+        ShareBackdropMood.cream => false,
+        ShareBackdropMood.auto =>
+          style == ShareCardStyle.mejaHijau ||
+              (style == ShareCardStyle.curvedNotch && curvedNight),
+      };
+
+  static String toHex(Color color) {
+    final rgb = color.toARGB32() & 0x00FFFFFF;
+    return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  }
+}
+
+/// Rasio ekspor gambar: 9:16 untuk IG Story/WA Status atau 4:5 untuk Feed/Threads.
+enum ShareCardAspect { story9x16, feed4x5 }
 
 extension ShareCardAspectX on ShareCardAspect {
   String get label => switch (this) {
-    ShareCardAspect.feed4x5 => '4:5',
     ShareCardAspect.story9x16 => '9:16',
+    ShareCardAspect.feed4x5 => '4:5',
   };
 
   Size get canvasSize => switch (this) {
-    ShareCardAspect.feed4x5 => const Size(324, 405),
-    ShareCardAspect.story9x16 => const Size(324, 576),
+    ShareCardAspect.story9x16 => const Size(360, 640),
+    ShareCardAspect.feed4x5 => const Size(360, 450),
   };
 }
 
@@ -134,6 +206,12 @@ class SocialSharePayload {
   final List<({String label, String value, Color tint})> privacyTiles;
   final ShareCardStyle recommendedStyle;
 
+  String get footerTagline => switch (kind) {
+    ShareCardKind.streak => 'Catat bareng Rupi',
+    ShareCardKind.goalAchieved => 'Nabung bareng Rupi',
+    ShareCardKind.spendingRecap => 'Terkendali bareng Rupi',
+  };
+
   String displayPrimary({required bool hideAmounts}) =>
       hideAmounts ? (privacyMetricPrimary ?? metricPrimary) : metricPrimary;
 
@@ -192,16 +270,18 @@ class SocialSharePayload {
       kind: ShareCardKind.streak,
       eyebrow: isRecord ? 'REKOR BARU' : 'STREAK CATAT',
       headline: days > 0 ? '$days Hari Beruntun' : 'Baru Mulai Lagi',
-      editorialAccent: 'tanpa putus bareng Rupi.',
+      editorialAccent: days > 0
+          ? 'tanpa putus bareng Rupi.'
+          : 'pelan-pelan bareng Rupi.',
       metricPrimary: '$days',
       metricUnit: 'Hari Beruntun',
       subtitle: days > 0
-          ? 'Konsisten catat keuangan bareng Rupi tanpa putus. Langkah kecil tiap hari terasa ringan.'
-          : 'Langkah pertama hari ini bareng Rupi menuju kebiasaan finansial lebih tenang.',
+          ? 'Konsisten catat keuangan bareng Rupi tanpa putus.'
+          : 'Hari pertama mulai kebiasaan catat bareng Rupi.',
       privacyMetricPrimary: '$days',
       privacyMetricUnit: 'Hari Beruntun',
       privacySubtitle:
-          'Rekor terbaik ${streak.longestStreakDays} hari · ${streak.totalActiveDays} hari aktif mencatat.',
+          'Rekor terbaik ${streak.longestStreakDays} hari · ${streak.totalActiveDays} hari aktif.',
       periodLabel: SakuFormatters.monthLongLabel(today),
       highlightBadge: isRecord
           ? 'Rekor ${streak.longestStreakDays} hari'
@@ -255,15 +335,15 @@ class SocialSharePayload {
       metricPrimary: SakuFormatters.rupiah(goal.currentAmount),
       metricUnit: achieved ? '100% tercapai' : '$pct% terkumpul',
       subtitle: achieved
-          ? 'Terkumpul ${SakuFormatters.rupiah(goal.currentAmount)} dalam $durationDays hari tanpa mengganggu Sisa Aman bulanan.'
-          : 'Sudah $pct% dari target ${SakuFormatters.rupiah(goal.targetAmount)} (${contributions.length}x setor).',
+          ? 'Terkumpul ${SakuFormatters.rupiah(goal.currentAmount)} dalam $durationDays hari.'
+          : 'Sudah $pct% dari target ${SakuFormatters.rupiah(goal.targetAmount)}.',
       privacyMetricPrimary: '$pct%',
       privacyMetricUnit: achieved ? 'Target tercapai' : 'Menuju target',
       privacySubtitle: achieved
-          ? 'Berhasil tercapai dalam $durationDays hari tanpa cicilan — angka tetap rahasia.'
-          : 'Konsisten menyisihkan (${contributions.length}x setor) selama $durationDays hari.',
+          ? 'Tercapai dalam $durationDays hari tanpa cicilan.'
+          : 'Konsisten menyisihkan (${contributions.length}x setor).',
       periodLabel: SakuFormatters.monthLongLabel(today),
-      highlightBadge: 'Durasi: $durationDays hari',
+      highlightBadge: 'Durasi $durationDays hari',
       secondaryBadge: achieved ? '0 cicilan' : '${contributions.length}x setor',
       progress: goal.progress.clamp(0.0, 1.0),
       privacyTiles: [
@@ -350,14 +430,14 @@ class SocialSharePayload {
       metricUnit: filter.title,
       subtitle: hasBudget
           ? (isUnderBudget
-                ? 'Masih $remainingPct% di bawah batas budget ${filter.title}.'
+                ? 'Masih $remainingPct% di bawah budget ${filter.title}.'
                 : '${outflows.length} catatan tersusun rapi di ${filter.title}.')
-          : '${outflows.length} transaksi tercatat konsisten selama ${filter.title}.',
+          : '${outflows.length} transaksi tercatat rapi di ${filter.title}.',
       privacyMetricPrimary: hasBudget ? '$remainingPct%' : '${outflows.length}x',
       privacyMetricUnit: hasBudget ? 'Sisa budget aman' : 'Catatan rapi',
       privacySubtitle: hasBudget
-          ? 'Sisa budget ${filter.title} masih aman tanpa perlu spill saldo.'
-          : 'Kebiasaan mencatat ${filter.title} tetap konsisten bareng Rupi.',
+          ? 'Sisa budget ${filter.title} aman tanpa spill saldo.'
+          : 'Kebiasaan mencatat ${filter.title} tetap konsisten.',
       periodLabel: filter.title,
       highlightBadge: voucherSaved > 0
           ? 'Hemat ${SakuFormatters.compactRupiah(voucherSaved)}'
@@ -393,11 +473,13 @@ class SocialSharePayload {
   }
 }
 
-/// Menangkap widget kartu menjadi PNG resolusi tinggi (@3x) dan membagikannya
-/// ke Instagram Story, WhatsApp Status, Threads, atau menyimpannya ke perangkat.
+/// Menangkap kartu menjadi PNG resolusi tinggi (@3x = 1080×1920 untuk Story)
+/// dan mendukung pengiriman langsung ala Spotify ke Instagram Stories (stiker
+/// melayang bebas sudut hitam + latar gradien penuh), WhatsApp, atau simpan PNG.
 class SocialShareService {
   SocialShareService._();
 
+  static const MethodChannel _channel = MethodChannel('rupopi/social_share');
   static const double _pixelRatio = 3.0;
 
   static Future<Uint8List> renderPng(RenderRepaintBoundary boundary) async {
@@ -410,12 +492,126 @@ class SocialShareService {
     }
   }
 
+  static Future<File> _writeShareCacheFile(String fileName, Uint8List bytes) async {
+    final tempDir = await getTemporaryDirectory();
+    final dir = Directory('${tempDir.path}/share_cards');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    final file = File('${dir.path}/$fileName');
+    await file.writeAsBytes(bytes, flush: true);
+    return file;
+  }
+
+  static Future<bool> canShareToInstagramStory() async {
+    if (AppPlatform.isWeb) return false;
+    try {
+      final result = await _channel.invokeMethod<bool>(
+        'canShareToInstagramStory',
+      );
+      return result == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Membagikan langsung ke Instagram Stories sebagai stiker kartu melayang
+  /// transparan di atas latar penuh 9:16 (seperti Spotify), tanpa sudut hitam.
+  /// Jika Instagram belum terpasang atau di Web, otomatis jatuh ke share sistem
+  /// memakai gambar penuh opaque (bebas sudut hitam).
+  static Future<bool> shareToInstagramStory({
+    required RenderRepaintBoundary stickerBoundary,
+    RenderRepaintBoundary? backgroundBoundary,
+    required RenderRepaintBoundary fallbackCombinedBoundary,
+    required ShareCardKind kind,
+    required String caption,
+    required String topColorHex,
+    required String bottomColorHex,
+    Rect? origin,
+  }) async {
+    if (!AppPlatform.isWeb) {
+      try {
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        final stickerBytes = await renderPng(stickerBoundary);
+        final stickerFile = await _writeShareCacheFile(
+          'rupopi_sticker_${kind.name}_$ts.png',
+          stickerBytes,
+        );
+
+        String? backgroundPath;
+        if (backgroundBoundary != null) {
+          final bgBytes = await renderPng(backgroundBoundary);
+          final bgFile = await _writeShareCacheFile(
+            'rupopi_bg_${kind.name}_$ts.png',
+            bgBytes,
+          );
+          backgroundPath = bgFile.path;
+        }
+
+        final launched = await _channel.invokeMethod<bool>(
+          'shareToInstagramStory',
+          <String, dynamic>{
+            'stickerPath': stickerFile.path,
+            'backgroundPath': backgroundPath,
+            'topColor': topColorHex,
+            'bottomColor': bottomColorHex,
+          },
+        );
+        if (launched == true) return true;
+      } catch (_) {
+        // Jatuh bersih ke share sistem penuh (tanpa sudut hitam).
+      }
+    }
+
+    await share(
+      boundary: fallbackCombinedBoundary,
+      kind: kind,
+      caption: caption,
+      origin: origin,
+    );
+    return false;
+  }
+
+  /// Membagikan langsung ke WhatsApp (atau fallback share sistem) memakai PNG
+  /// penuh tanpa sudut transparan/hitam.
+  static Future<bool> shareToWhatsApp({
+    required RenderRepaintBoundary combinedBoundary,
+    required ShareCardKind kind,
+    required String caption,
+    Rect? origin,
+  }) async {
+    if (!AppPlatform.isWeb) {
+      try {
+        final bytes = await renderPng(combinedBoundary);
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        final file = await _writeShareCacheFile(
+          'rupopi_wa_${kind.name}_$ts.png',
+          bytes,
+        );
+        final launched = await _channel.invokeMethod<bool>(
+          'shareToWhatsApp',
+          <String, dynamic>{'imagePath': file.path, 'caption': caption},
+        );
+        if (launched == true) return true;
+      } catch (_) {}
+    }
+
+    await share(
+      boundary: combinedBoundary,
+      kind: kind,
+      caption: caption,
+      origin: origin,
+    );
+    return false;
+  }
+
   static Future<String?> savePng({
     required RenderRepaintBoundary boundary,
     required ShareCardKind kind,
   }) async {
     final bytes = await renderPng(boundary);
-    final fileName = 'rupopi_${kind.name}_${DateTime.now().millisecondsSinceEpoch}.png';
+    final fileName =
+        'rupopi_${kind.name}_${DateTime.now().millisecondsSinceEpoch}.png';
     if (AppPlatform.isWeb) {
       await Share.shareXFiles([
         XFile.fromData(bytes, name: fileName, mimeType: 'image/png'),
@@ -440,9 +636,7 @@ class SocialShareService {
     if (AppPlatform.isWeb) {
       xFile = XFile.fromData(bytes, name: fileName, mimeType: 'image/png');
     } else {
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/$fileName');
-      await file.writeAsBytes(bytes, flush: true);
+      final file = await _writeShareCacheFile(fileName, bytes);
       xFile = XFile(file.path, mimeType: 'image/png');
     }
     await Share.shareXFiles(

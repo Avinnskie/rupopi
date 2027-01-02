@@ -30,14 +30,16 @@ Future<void> main() async {
 
   final appearance = AppearanceProvider();
   final appLock = AppLockProvider();
+  final featureFlags = FeatureFlagProvider();
 
-  // Muat tema, kunci aplikasi, preferensi analitik, dan Firebase secara paralel
+  // Muat tema, kunci aplikasi, feature flag, preferensi analitik, dan Firebase secara paralel
   // agar startup (terutama PWA iPhone) tidak tertahan proses berurutan.
   // Rive sengaja tidak memblokir runApp() — jika .riv tidak ada, fallback
   // vektor langsung aktif tanpa mengunduh WASM.
   await Future.wait<void>([
     appearance.load(),
     appLock.load(),
+    featureFlags.load(),
     ProductAnalytics.instance.initialize(
       endpointUrl: 'https://www.rupopi.com/api/telemetry/events/',
     ),
@@ -45,6 +47,7 @@ Future<void> main() async {
   ]);
   SystemChrome.setSystemUIOverlayStyle(SakuTheme.overlayStyle);
   unawaited(RiveRuntimeService.warmUp());
+  unawaited(featureFlags.refreshFromServer());
   ProductAnalytics.instance.log(ProductEvent.appOpened());
 
   if (AppPlatform.isWeb && !FirebaseBootstrap.isInitialized) {
@@ -61,7 +64,13 @@ Future<void> main() async {
     // Jangan sampai aplikasi gagal terbuka hanya karena pemeriksaan ini.
   }
 
-  runApp(RupopiApp(appLock: appLock, appearance: appearance));
+  runApp(
+    RupopiApp(
+      appLock: appLock,
+      appearance: appearance,
+      featureFlags: featureFlags,
+    ),
+  );
 }
 
 /// Catat Suara dari widget Android, dipanggil `QuickVoiceActivity.kt`.
@@ -94,13 +103,21 @@ Future<void> quickVoiceMain() async {
 typedef SakuFlowApp = RupopiApp;
 
 class RupopiApp extends StatelessWidget {
-  const RupopiApp({super.key, this.appLock, this.appearance});
+  const RupopiApp({
+    super.key,
+    this.appLock,
+    this.appearance,
+    this.featureFlags,
+  });
 
   /// Kunci yang sudah dimuat di [main]. Kalau kosong, dimuat di sini.
   final AppLockProvider? appLock;
 
   /// Pilihan tampilan yang sudah dimuat di [main], sama seperti [appLock].
   final AppearanceProvider? appearance;
+
+  /// Feature flag runtime yang sudah dimuat di [main].
+  final FeatureFlagProvider? featureFlags;
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +128,15 @@ class RupopiApp extends StatelessWidget {
             final loaded = appearance;
             if (loaded != null) return loaded;
             final fresh = AppearanceProvider();
+            unawaited(fresh.load());
+            return fresh;
+          },
+        ),
+        ChangeNotifierProvider<FeatureFlagProvider>(
+          create: (_) {
+            final loaded = featureFlags;
+            if (loaded != null) return loaded;
+            final fresh = FeatureFlagProvider();
             unawaited(fresh.load());
             return fresh;
           },

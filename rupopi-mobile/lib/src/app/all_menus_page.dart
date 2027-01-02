@@ -10,6 +10,8 @@ class AllMenusPage extends StatelessWidget {
     required this.onTransfer,
     required this.onPindaiStruk,
     this.onCatatSuara,
+    this.onSplitBill,
+    this.onAutoCaptureNotif,
     required this.onOpenPlanningTab,
     required this.onCobaDulu,
     required this.onSusunUlang,
@@ -28,6 +30,8 @@ class AllMenusPage extends StatelessWidget {
   /// Kosong kalau fiturnya tidak ada, misalnya di versi web.
   final VoidCallback? onPindaiStruk;
   final VoidCallback? onCatatSuara;
+  final VoidCallback? onSplitBill;
+  final VoidCallback? onAutoCaptureNotif;
   final ValueChanged<PlanningTab> onOpenPlanningTab;
   final VoidCallback onCobaDulu;
   final VoidCallback onSusunUlang;
@@ -45,6 +49,8 @@ class AllMenusPage extends StatelessWidget {
     required VoidCallback onTransfer,
     required VoidCallback? onPindaiStruk,
     VoidCallback? onCatatSuara,
+    VoidCallback? onSplitBill,
+    VoidCallback? onAutoCaptureNotif,
     required ValueChanged<PlanningTab> onOpenPlanningTab,
     required VoidCallback onCobaDulu,
     required VoidCallback onSusunUlang,
@@ -63,6 +69,8 @@ class AllMenusPage extends StatelessWidget {
           onTransfer: onTransfer,
           onPindaiStruk: onPindaiStruk,
           onCatatSuara: onCatatSuara,
+          onSplitBill: onSplitBill,
+          onAutoCaptureNotif: onAutoCaptureNotif,
           onOpenPlanningTab: onOpenPlanningTab,
           onCobaDulu: onCobaDulu,
           onSusunUlang: onSusunUlang,
@@ -90,6 +98,8 @@ class AllMenusPage extends StatelessWidget {
         onTransfer: onTransfer,
         onPindaiStruk: onPindaiStruk,
         onCatatSuara: onCatatSuara,
+        onSplitBill: onSplitBill,
+        onAutoCaptureNotif: onAutoCaptureNotif,
         onTabungan: () => openPlanning(PlanningTab.savings),
         onNabung: () => openPlanning(PlanningTab.savings),
         onCobaDulu: onCobaDulu,

@@ -88,9 +88,22 @@ class RupopiQuickLogWidgetProvider : HomeWidgetProvider() {
             heightDp = 50,
         )
 
+        val rupiBgRes = when {
+            isHidden -> R.drawable.rupi_bg_shy
+            latest != null || totals.today > 0L -> R.drawable.rupi_bg_fire
+            else -> R.drawable.rupi_bg_fresh
+        }
+
         return RemoteViews(context.packageName, R.layout.widget_rupopi_quick_log).apply {
             setInt(R.id.widget_quick_root, "setBackgroundResource", cardBg)
+            setImageViewResource(R.id.widget_quick_rupi, rupiBgRes)
+            setInt(
+                R.id.widget_quick_rupi,
+                "setImageAlpha",
+                if (isDark) RupopiWidgetSupport.RUPI_BG_IMAGE_ALPHA_DARK else RupopiWidgetSupport.RUPI_BG_IMAGE_ALPHA_LIGHT,
+            )
             setTextColor(R.id.widget_quick_title, mutedColor)
+            setTextColor(R.id.widget_quick_voice_label, mutedColor)
             setTextViewText(R.id.widget_quick_today, if (isHidden) "Rp ------" else rupiah(totals.today))
             setTextColor(R.id.widget_quick_today, textColor)
             setTextViewText(R.id.widget_quick_detail, detail)

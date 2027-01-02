@@ -30,3 +30,15 @@ Future<BetaApiResponse> postBetaApi(
   } catch (_) {}
   return BetaApiResponse(statusCode: res.status, body: decoded);
 }
+
+Future<BetaApiResponse> getBetaApi(Uri url) async {
+  final init = <String, Object>{'method': 'GET'}.jsify();
+  final res = await _fetch(url.toString().toJS, init!).toDart;
+  final text = (await res.text().toDart).toDart;
+  Map<String, dynamic> decoded = const {};
+  try {
+    final raw = jsonDecode(text);
+    if (raw is Map<String, dynamic>) decoded = raw;
+  } catch (_) {}
+  return BetaApiResponse(statusCode: res.status, body: decoded);
+}

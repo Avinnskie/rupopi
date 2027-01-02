@@ -122,6 +122,7 @@ class HomeWidgetSnapshot {
     required this.updatedAtText,
     this.dailyExpenses7d = const [0, 0, 0, 0, 0, 0, 0],
     this.dailyLabels7d = 'S,S,R,K,J,S,M',
+    this.safeToSpendTight = false,
   });
 
   static const String appGroupId = 'group.com.sakuflow.sakuflow';
@@ -178,6 +179,7 @@ class HomeWidgetSnapshot {
   final String updatedAtText;
   final List<int> dailyExpenses7d;
   final String dailyLabels7d;
+  final bool safeToSpendTight;
 
   String get savingsGoalsJson =>
       jsonEncode(savingsGoals.map((g) => g.toJson()).toList());
@@ -422,6 +424,11 @@ class HomeWidgetSnapshot {
       updatedAtText: '$hh:$mm',
       dailyExpenses7d: dailyTotals,
       dailyLabels7d: dailyLabels,
+      safeToSpendTight:
+          !hideBalance &&
+          !isIncomplete &&
+          !hasNoBalance &&
+          safeToSpend <= 200000,
     );
   }
 
@@ -460,6 +467,7 @@ class HomeWidgetSnapshot {
     'rupopi_budget_is_warning': budgetIsWarning,
     'rupopi_daily_expenses_7d': dailyExpenses7dJson,
     'rupopi_daily_labels_7d': dailyLabels7d,
+    'rupopi_safe_to_spend_tight': safeToSpendTight,
     'rupopi_updated_at': updatedAtText,
   };
 
@@ -471,5 +479,5 @@ class HomeWidgetSnapshot {
       '$hasSavingsGoal|$savingsTitle|$savingsIconKey|$savingsProgressPct|$savingsCollectedText|$savingsTargetText|$savingsGoalsJson|'
       '$hasUpcomingBill|$billTitle|$billDueText|$billIsUrgent|'
       '$hasBudgets|$budgetUsedPct|$budgetTitleText|$budgetSubtitleText|$budgetIsWarning|'
-      '$dailyExpenses7dJson|$dailyLabels7d';
+      '$dailyExpenses7dJson|$dailyLabels7d|$safeToSpendTight';
 }

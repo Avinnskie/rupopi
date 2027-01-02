@@ -118,6 +118,7 @@ void main() {
       expect(payload.activeWeekDays, hasLength(7));
       expect(payload.activeWeekDays.where((d) => d).length, greaterThanOrEqualTo(5));
       expect(payload.recommendedStyle, ShareCardStyle.haloKrim);
+      expect(payload.footerTagline, 'Catat bareng Rupi');
     });
 
     test('fromSavingsGoal menyembunyikan nominal Rupiah sepenuhnya di Mode Privasi', () {
@@ -133,6 +134,7 @@ void main() {
       expect(achieved.displaySubtitle(hideAmounts: true), isNot(contains('Rp')));
       expect(achieved.shareCaption(hideAmounts: true), isNot(contains('Rp')));
       expect(achieved.recommendedStyle, ShareCardStyle.popOutSky);
+      expect(achieved.footerTagline, 'Nabung bareng Rupi');
     });
 
     test('fromSpendingRecap menghitung top kategori, hemat voucher, dan privasi bebas Rp', () {
@@ -153,6 +155,7 @@ void main() {
       expect(payload.displayPrimary(hideAmounts: true), isNot(contains('Rp')));
       expect(payload.displaySubtitle(hideAmounts: true), isNot(contains('Rp')));
       expect(payload.shareCaption(hideAmounts: true), isNot(contains('Rp')));
+      expect(payload.footerTagline, 'Terkendali bareng Rupi');
     });
   });
 
@@ -179,40 +182,54 @@ void main() {
 
       for (final style in ShareCardStyle.values) {
         for (final aspect in ShareCardAspect.values) {
-          for (final hideAmounts in [false, true]) {
-            final payload = switch (style) {
-              ShareCardStyle.haloKrim =>
-                hideAmounts ? payloads[2] : payloads[0],
-              ShareCardStyle.popOutSky => payloads[1],
-              ShareCardStyle.mejaHijau => payloads[2],
-              ShareCardStyle.editorialGrid => payloads[1],
-              ShareCardStyle.curvedNotch => payloads[2],
-            };
+          for (final backdropMood in [
+            ShareBackdropMood.auto,
+            ShareBackdropMood.sage,
+          ]) {
+            for (final hideAmounts in [false, true]) {
+              final payload = switch (style) {
+                ShareCardStyle.haloKrim =>
+                  hideAmounts ? payloads[2] : payloads[0],
+                ShareCardStyle.popOutSky =>
+                  backdropMood == ShareBackdropMood.sage
+                      ? payloads[0]
+                      : payloads[1],
+                ShareCardStyle.mejaHijau =>
+                  backdropMood == ShareBackdropMood.sage
+                      ? payloads[0]
+                      : payloads[2],
+                ShareCardStyle.editorialGrid => payloads[1],
+                ShareCardStyle.curvedNotch => payloads[2],
+              };
 
-            await tester.pumpWidget(
-              MaterialApp(
-                home: Scaffold(
-                  body: SingleChildScrollView(
-                    child: Center(
-                      child: SocialSharePoster(
-                        payload: payload,
-                        style: style,
-                        aspect: aspect,
-                        hideAmounts: hideAmounts,
-                        curvedNotchNight:
-                            style == ShareCardStyle.curvedNotch && hideAmounts,
+              await tester.pumpWidget(
+                MaterialApp(
+                  home: Scaffold(
+                    body: SingleChildScrollView(
+                      child: Center(
+                        child: SocialSharePoster(
+                          payload: payload,
+                          style: style,
+                          aspect: aspect,
+                          backdropMood: backdropMood,
+                          hideAmounts: hideAmounts,
+                          curvedNotchNight:
+                              style == ShareCardStyle.curvedNotch &&
+                              hideAmounts,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-            expect(
-              tester.takeException(),
-              isNull,
-              reason: 'Gagal render $style ($aspect, hide=$hideAmounts)',
-            );
+              );
+              await tester.pump(const Duration(milliseconds: 40));
+              expect(
+                tester.takeException(),
+                isNull,
+                reason:
+                    'Gagal render $style ($aspect, bg=$backdropMood, hide=$hideAmounts)',
+              );
+            }
           }
         }
       }
@@ -240,6 +257,14 @@ void main() {
       expect(find.text('4:5'), findsOneWidget);
       expect(find.text('9:16'), findsOneWidget);
       expect(find.text('Sembunyikan nominal'), findsOneWidget);
+      expect(find.text('IG Story'), findsOneWidget);
+      expect(find.text('WhatsApp'), findsOneWidget);
+      expect(find.text('Simpan'), findsOneWidget);
+      expect(find.text('Lainnya'), findsOneWidget);
+
+      // Ganti latar ke Sage (bulatan warna ala Spotify)
+      await tester.tap(find.byTooltip('Latar Sage'));
+      await tester.pump(const Duration(milliseconds: 100));
 
       // Aktifkan Mode Privasi -> angka Rp disembunyikan dan label berubah
       await tester.ensureVisible(find.byType(Switch));
@@ -247,14 +272,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 120));
       expect(find.text('Nominal disembunyikan'), findsOneWidget);
 
-      // Ganti rasio ke 9:16 Story
+      // Ganti rasio ke 4:5 Feed lalu kembali ke 9:16 Story
+      await tester.tap(find.text('4:5'));
+      await tester.pump(const Duration(milliseconds: 120));
       await tester.tap(find.text('9:16'));
       await tester.pump(const Duration(milliseconds: 120));
 
       // Ganti gaya ke Notch -> muncul sub-pilihan Terang / Malam
       await tester.ensureVisible(find.text('Notch'));
       await tester.tap(find.text('Notch'));
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pumpAndSettle();
       expect(find.text('Terang'), findsOneWidget);
       expect(find.text('Malam'), findsOneWidget);
       await tester.tap(find.text('Malam'));

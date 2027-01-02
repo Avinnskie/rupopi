@@ -276,11 +276,26 @@ internal object RupopiWidgetChartRenderer {
 
         val count = 5
         val slotW = width.toFloat() / count
-        val radius = (if (showLabels) 10.5f else 8.0f) * density
+        val radius = (if (showLabels) 10.5f else 9.0f) * density
         val cy = if (showLabels) radius + 3f * density else height / 2f
+
+        // Garis penghubung tipis di belakang lingkaran streak (ala 09A)
+        val bridgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) Color.parseColor("#2B2736") else Color.parseColor("#EAE1CA")
+            strokeWidth = 2.0f * density
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        val firstCx = slotW * 0.5f
+        val lastCx = slotW * (count - 0.5f)
+        canvas.drawLine(firstCx, cy, lastCx, cy, bridgePaint)
 
         val doneFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accentColor
+            style = Paint.Style.FILL
+        }
+        val pendingBgFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) Color.parseColor("#111016") else Color.parseColor("#FFFDF9")
             style = Paint.Style.FILL
         }
         val checkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -291,13 +306,13 @@ internal object RupopiWidgetChartRenderer {
             strokeJoin = Paint.Join.ROUND
         }
         val pendingStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isDark) Color.parseColor("#2B2736") else Color.parseColor("#DED9D1")
-            strokeWidth = 1.4f * density
+            color = if (isDark) Color.parseColor("#353042") else Color.parseColor("#DCD5C7")
+            strokeWidth = 1.5f * density
             style = Paint.Style.STROKE
         }
         val todayStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accentColor
-            strokeWidth = 1.8f * density
+            strokeWidth = 1.9f * density
             style = Paint.Style.STROKE
         }
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -325,6 +340,7 @@ internal object RupopiWidgetChartRenderer {
                     canvas.drawPath(check, checkPaint)
                 }
                 isToday -> {
+                    canvas.drawCircle(cx, cy, radius, pendingBgFill)
                     canvas.drawCircle(cx, cy, radius, todayStroke)
                     val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = accentColor
@@ -333,6 +349,7 @@ internal object RupopiWidgetChartRenderer {
                     canvas.drawCircle(cx, cy, 2.3f * density, dot)
                 }
                 else -> {
+                    canvas.drawCircle(cx, cy, radius, pendingBgFill)
                     canvas.drawCircle(cx, cy, radius, pendingStroke)
                 }
             }
