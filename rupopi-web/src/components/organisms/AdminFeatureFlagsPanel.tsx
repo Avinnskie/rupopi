@@ -66,7 +66,7 @@ export function AdminFeatureFlagsPanel({
     setFeedback(null);
     try {
       const res = await post<{ ok: boolean; config: FeatureFlagConfig }>(
-        "/api/admin/feature-flags/",
+        "/api/cica/feature-flags/",
         {
           closedBetaUnlockAll,
           flags,

@@ -178,25 +178,35 @@ describe("kerahasiaan", () => {
     }
   });
 
+  test("rute lama /admin/ tidak tersedia (404) dan pindah ke /cica/", async () => {
+    const legacyPage = await call("/admin/", null, { method: "GET", headers: { Cookie: cookie } });
+    assert.equal(legacyPage.status, 404);
+    const legacyApi = await call("/api/admin/session/", {}, { headers: { Cookie: cookie } });
+    assert.equal(legacyApi.status, 404);
+  });
+
   test("tanpa sesi admin, tidak ada data pendaftar yang keluar", async () => {
     const { body } = await register();
     const { id } = await findStored(body.answers.email);
     for (const headers of [{}, { Cookie: "rupopi-admin=palsu" }]) {
-      const page = await call("/admin/", null, { method: "GET", headers });
+      const page = await call("/cica/", null, { method: "GET", headers });
+      assert.equal(page.status, 200);
       assert.ok(!page.text.includes("@contoh.test") || !page.text.includes(body.answers.email));
       assert.ok(!page.text.includes(id));
       for (const type of ["history", "erase", "verification", "release"]) {
-        assert.equal((await call(`/api/admin/registrations/${id}/`, { type }, { headers })).status, 401);
+        assert.equal((await call(`/api/cica/registrations/${id}/`, { type }, { headers })).status, 401);
       }
       const quota = { total: 30, capacity: { "batch-1": 10, "batch-2": 20 } };
-      assert.equal((await call("/api/admin/quota/", quota, { headers })).status, 401);
+      assert.equal((await call("/api/cica/quota/", quota, { headers })).status, 401);
+      assert.equal((await call("/api/cica/feature-flags/", null, { method: "GET", headers })).status, 401);
     }
     assert.ok(await findStored(body.answers.email));
   });
 
-  test("halaman admin menampilkan data hanya dengan sesi, dan tidak disimpan cache", async () => {
+  test("halaman admin (/cica/) menampilkan data hanya dengan sesi, dan tidak disimpan cache", async () => {
     const { body } = await register();
-    const page = await call("/admin/", null, { method: "GET", headers: { Cookie: cookie } });
+    const page = await call("/cica/", null, { method: "GET", headers: { Cookie: cookie } });
+    assert.equal(page.status, 200);
     assert.ok(page.text.includes(body.answers.email));
     assert.match(page.headers.get("cache-control"), /no-store/);
     assert.equal(page.headers.get("x-frame-options"), "DENY");
@@ -204,12 +214,38 @@ describe("kerahasiaan", () => {
     for (const secret of ["manageHash", "emailKey", "verifyHash"]) assert.ok(!page.text.includes(secret), secret);
   });
 
+  test("endpoint feature flags publik & admin berfungsi di /api/feature-flags/ dan /api/cica/feature-flags/", async () => {
+    const pub = await call("/api/feature-flags/", null, { method: "GET" });
+    assert.equal(pub.status, 200);
+    assert.equal(pub.data.ok, true);
+    assert.equal(typeof pub.data.closedBetaUnlockAll, "boolean");
+
+    const updated = await call(
+      "/api/cica/feature-flags/",
+      { closedBetaUnlockAll: false, flags: { splitBillItemizedOcr: "proOnly" } },
+      { headers: { Cookie: cookie } }
+    );
+    assert.equal(updated.status, 200, updated.text);
+    assert.equal(updated.data.config.closedBetaUnlockAll, false);
+
+    const pubAfter = await call("/api/feature-flags/", null, { method: "GET" });
+    assert.equal(pubAfter.status, 200);
+    assert.equal(pubAfter.data.closedBetaUnlockAll, false);
+
+    // Kembalikan ke bawaan beta agar tidak memengaruhi tes lain.
+    await call(
+      "/api/cica/feature-flags/",
+      { closedBetaUnlockAll: true, flags: { splitBillItemizedOcr: "proOnly" } },
+      { headers: { Cookie: cookie } }
+    );
+  });
+
   test("akun lain, akun tanpa Google, dan token rusak tidak bisa masuk", async () => {
     assert.equal((await signIn("orang@contoh.test")).status, 403);
     const password = await googleToken("admin2@contoh.test", { provider: "password" });
-    assert.equal((await call("/api/admin/session/", { idToken: password })).status, 403);
-    assert.equal((await call("/api/admin/session/", { idToken: "abc" })).status, 401);
-    assert.equal((await call("/api/admin/session/", {})).status, 400);
+    assert.equal((await call("/api/cica/session/", { idToken: password })).status, 403);
+    assert.equal((await call("/api/cica/session/", { idToken: "abc" })).status, 401);
+    assert.equal((await call("/api/cica/session/", {})).status, 400);
   });
 
   test("cookie sesi tidak terbaca skrip dan tidak ikut dari situs lain", async () => {
@@ -224,7 +260,7 @@ describe("kerahasiaan", () => {
     assert.equal((await admin(old).quota(quota)).status, 200);
     // Pencabutan Firebase dihitung per detik.
     await new Promise((r) => setTimeout(r, 1100));
-    assert.equal((await call("/api/admin/session/", {}, { method: "DELETE", headers: { Cookie: old } })).status, 200);
+    assert.equal((await call("/api/cica/session/", {}, { method: "DELETE", headers: { Cookie: old } })).status, 200);
     assert.equal((await admin(old).quota(quota)).status, 401);
   });
 
@@ -613,9 +649,9 @@ test("telemetri bebas-PII, target beta, riset UX, dan permintaan hapus akun", as
   assert.ok(!researchUsers.includes("rahasia"), "deskripsi tidak boleh masuk telemetri");
 
   // Update target beta butuh admin.
-  assert.equal((await call("/api/admin/targets/", { onboardingPct: 85 })).status, 401);
+  assert.equal((await call("/api/cica/targets/", { onboardingPct: 85 })).status, 401);
   const targetRes = await call(
-    "/api/admin/targets/",
+    "/api/cica/targets/",
     {
       onboardingPct: 85,
       firstTransactionPct: 75,
@@ -630,9 +666,9 @@ test("telemetri bebas-PII, target beta, riset UX, dan permintaan hapus akun", as
   assert.equal(targetRes.data.targets.onboardingPct, 85);
 
   // Catatan riset UX butuh admin.
-  assert.equal((await call("/api/admin/research/", { action: "create", summary: "tes" })).status, 401);
+  assert.equal((await call("/api/cica/research/", { action: "create", summary: "tes" })).status, 401);
   const uxRes = await call(
-    "/api/admin/research/",
+    "/api/cica/research/",
     { action: "create", participantRef: "P-01", type: "feedback", severity: "medium", feature: "receipt", summary: "Scan cepat" },
     { headers: { Cookie: cookie } }
   );
@@ -923,11 +959,11 @@ describe("otorisasi perangkat nyata (Auth Emulator) & penghapusan akun menyeluru
     assert.equal(webReq.status, 200);
 
     // Tanpa sesi admin harus ditolak (401).
-    assert.equal((await call(`/api/admin/deletion-requests/${webReq.data.requestId}/`, {})).status, 401);
-    assert.equal((await call(`/api/admin/deletion-requests/${webReq.data.requestId}/`, {},
+    assert.equal((await call(`/api/cica/deletion-requests/${webReq.data.requestId}/`, {})).status, 401);
+    assert.equal((await call(`/api/cica/deletion-requests/${webReq.data.requestId}/`, {},
       { headers: { Cookie: cookie } })).status, 409);
     const done = await call(
-      `/api/admin/deletion-requests/${webReq.data.requestId}/`,
+      `/api/cica/deletion-requests/${webReq.data.requestId}/`,
       { verifiedEmail: p2.email },
       { headers: { Cookie: cookie } }
     );

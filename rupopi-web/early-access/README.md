@@ -1,6 +1,6 @@
 # Early Access Rupopi
 
-Pendaftaran waitlist di `/early-access` dan pengelolaannya di `/admin` (Control Center).
+Pendaftaran waitlist di `/early-access` dan pengelolaannya di `/cica` (Control Center).
 Pendaftaran **tertutup** sampai semua syarat di bagian "Membuka pendaftaran" terpenuhi.
 
 ## Mencoba di komputer sendiri
@@ -9,7 +9,7 @@ Butuh Node 22 ke atas dan Java 21 ke atas. Datanya hanya ada di emulator dan hil
 
 ```bash
 npm install
-npm run early:dev     # buka http://localhost:3000/early-access/ dan /admin/
+npm run early:dev     # buka http://localhost:3000/early-access/ dan /cica/
 npm run early:test    # semua tes, sekitar 1 menit
 ```
 
@@ -18,7 +18,7 @@ npm run early:test    # semua tes, sekitar 1 menit
 ```
 Browser pendaftar ─► /api/early-access/* ─┐
                                           ├─► server Next.js ─► Firestore proyek Early Access
-Browser admin ─────► /api/admin/* ────────┘
+Browser admin ─────► /api/cica/* ─────────┘
 ```
 
 Browser tidak pernah menyentuh database. `firestore.rules` menolak semua akses langsung, dan server

@@ -1,8 +1,6 @@
 import "server-only";
 
-import { cert, getApp, getApps, initializeApp, type App } from "firebase-admin/app";
-import { getAuth, type Auth } from "firebase-admin/auth";
-import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { cert, getApp, getApps, getAuth, getFirestore, initializeApp, type App, type Auth, type Firestore } from "./firebaseSdk";
 
 import { credentials, isEmulator, isStorageReady, projectId } from "./config";
 import { Problem } from "./problem";

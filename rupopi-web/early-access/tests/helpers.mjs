@@ -104,11 +104,11 @@ export async function googleToken(email, { provider = "google.com", verified = t
 }
 
 export async function signIn(email = "admin@contoh.test") {
-  const result = await call("/api/admin/session/", { idToken: await googleToken(email) });
+  const result = await call("/api/cica/session/", { idToken: await googleToken(email) });
   return { ...result, cookie: result.cookies.map((c) => c.split(";")[0]).join("; ") };
 }
 
 export const admin = (cookie) => ({
-  act: (id, body) => call(`/api/admin/registrations/${id}/`, body, { headers: { Cookie: cookie } }),
-  quota: (body) => call("/api/admin/quota/", body, { headers: { Cookie: cookie } }),
+  act: (id, body) => call(`/api/cica/registrations/${id}/`, body, { headers: { Cookie: cookie } }),
+  quota: (body) => call("/api/cica/quota/", body, { headers: { Cookie: cookie } }),
 });

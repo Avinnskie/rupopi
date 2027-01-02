@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "./firebaseSdk";
 
 import { emailHint, emailKey } from "./crypto";
 import { db } from "./firebase";

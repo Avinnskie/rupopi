@@ -89,7 +89,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
   const [problem, setProblem] = useState("");
   const [isBusy, setBusy] = useState(false);
 
-  const url = `/api/admin/registrations/${r.id}/`;
+  const url = `/api/cica/registrations/${r.id}/`;
   const next = TRANSITIONS[r.status];
   const isStuckSeat = r.holdsSeat && !SEATED.includes(r.status);
 

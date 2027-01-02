@@ -47,7 +47,7 @@ export function QuotaPanel({ quota, onChange }: Readonly<{ quota: Quota; onChang
     setProblem("");
     try {
       const capacity = { "batch-1": Number(draft["batch-1"]), "batch-2": Number(draft["batch-2"]) };
-      const { quota: next } = await post<{ quota: Quota }>("/api/admin/quota/", { total: Number(draft.total), capacity });
+      const { quota: next } = await post<{ quota: Quota }>("/api/cica/quota/", { total: Number(draft.total), capacity });
       onChange(next);
       setDraft(null);
     } catch (error) {

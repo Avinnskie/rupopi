@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "next dev",
@@ -17,7 +17,7 @@
     "@gsap/react": "^2.1.2",
     "canvas-confetti": "^1.9.4",
     "firebase": "^13.5.1",
-    "firebase-admin": "^14.7.0",
+    "firebase-admin": "^13.10.0",
     "gsap": "^3.15.1",
     "lucide-react": "^1.92.0",
     "next": "16.5.1",
@@ -35,5 +35,8 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }

@@ -6,7 +6,7 @@ import {
   type DocumentReference,
   type DocumentSnapshot,
   type Transaction,
-} from "firebase-admin/firestore";
+} from "./firebaseSdk";
 
 import { RETENTION } from "@/lib/early-access/notice";
 import {

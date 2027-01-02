@@ -68,7 +68,7 @@ export function ControlCenterInsights({
     try {
       const verifiedEmail = window.prompt("Konfirmasi kepemilikan lewat email dulu. Masukkan alamat lengkap yang sudah diverifikasi.");
       if (!verifiedEmail) return;
-      await post(`/api/admin/deletion-requests/${id}/`, { verifiedEmail });
+      await post(`/api/cica/deletion-requests/${id}/`, { verifiedEmail });
       setDeletions((prev) => prev.map((r) => (r.id === id ? { ...r, emailHint: "", reason: "", status: "completed" } : r)));
       setDeletionNotice("Permintaan hapus akun telah diproses & data dibersihkan.");
     } catch (err) {
@@ -116,7 +116,7 @@ export function ControlCenterInsights({
     setSavingTargets(true);
     setTargetNotice("");
     try {
-      const res = await post<{ targets: BetaTargets }>("/api/admin/targets/", targets as unknown as Record<string, unknown>);
+      const res = await post<{ targets: BetaTargets }>("/api/cica/targets/", targets as unknown as Record<string, unknown>);
       setTargets(res.targets);
       setTargetNotice("Target eksploratif beta berhasil diperbarui.");
     } catch (err) {
@@ -131,7 +131,7 @@ export function ControlCenterInsights({
     setResearchBusy(true);
     setResearchNotice("");
     try {
-      const res = await post<{ item: UxResearchItem }>("/api/admin/research/", {
+      const res = await post<{ item: UxResearchItem }>("/api/cica/research/", {
         action: "create",
         participantRef,
         type,
@@ -154,7 +154,7 @@ export function ControlCenterInsights({
 
   const handleStatusChange = async (id: string, nextStatus: ResearchItemStatus) => {
     try {
-      await post("/api/admin/research/", { action: "status", id, status: nextStatus });
+      await post("/api/cica/research/", { action: "status", id, status: nextStatus });
       setResearch((prev) => prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item)));
     } catch (err) {
       setResearchNotice((err as ApiError).message);

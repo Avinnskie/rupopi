@@ -16,7 +16,7 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function CicaLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div
       className={[

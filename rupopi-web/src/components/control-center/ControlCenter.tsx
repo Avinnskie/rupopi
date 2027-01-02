@@ -127,7 +127,7 @@ export function ControlCenter({
 
   const signOut = async () => {
     try {
-      await post("/api/admin/session/", {}, "DELETE");
+      await post("/api/cica/session/", {}, "DELETE");
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
     }

@@ -27,9 +27,19 @@ if (projectId === FINANCE_PROJECT) {
   throw new Error("Early Access harus memakai proyek Firebase terpisah dari data keuangan.");
 }
 
+export function parsePrivateKey(raw: string): string {
+  const trimmed = raw.trim();
+  const unquoted =
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+      ? trimmed.slice(1, -1)
+      : trimmed;
+  return unquoted.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
+}
+
 export const credentials = {
   clientEmail: env("EARLY_ACCESS_CLIENT_EMAIL"),
-  privateKey: env("EARLY_ACCESS_PRIVATE_KEY").replace(/\\n/g, "\n"),
+  privateKey: parsePrivateKey(env("EARLY_ACCESS_PRIVATE_KEY")),
 };
 
 export const operator = env("EARLY_ACCESS_OPERATOR");

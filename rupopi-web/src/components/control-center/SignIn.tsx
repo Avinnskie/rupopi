@@ -34,13 +34,16 @@ async function signIn({ emulator, ...config }: WebConfig): Promise<void> {
           GoogleAuthProvider.credential(JSON.stringify({ sub: "admin", email: emulator.email, email_verified: true }))
         )
       : await signInWithPopup(auth, new GoogleAuthProvider());
-    await post("/api/admin/session/", { idToken: await user.getIdToken() });
+    await post("/api/cica/session/", { idToken: await user.getIdToken() });
   } finally {
     await deleteApp(app);
   }
 }
 
-export function SignIn({ config }: Readonly<{ config: WebConfig | null }>) {
+export function SignIn({
+  config,
+  missingHint,
+}: Readonly<{ config: WebConfig | null; missingHint?: string }>) {
   const router = useRouter();
   const [problem, setProblem] = useState("");
   const [isBusy, setBusy] = useState(false);
@@ -70,7 +73,7 @@ export function SignIn({ config }: Readonly<{ config: WebConfig | null }>) {
         <p className="text-[17px] leading-relaxed text-ink-soft">
           {config
             ? "Khusus pengelola. Masuk dengan akun Google yang sudah didaftarkan."
-            : "Penyimpanan Early Access belum disiapkan di server ini."}
+            : missingHint || "Penyimpanan Early Access belum disiapkan di server ini."}
         </p>
       </div>
       {config && (

@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const GLOBAL_SECURITY = [
@@ -20,6 +21,8 @@ const nextConfig: NextConfig = {
   // pendaftaran Early Access, Control Center, telemetri, dan penghapusan akun.
   trailingSlash: true,
   poweredByHeader: false,
+  serverExternalPackages: ["firebase-admin", "@google-cloud/firestore"],
+  outputFileTracingRoot: path.join(__dirname),
   images: {
     unoptimized: true,
   },
@@ -28,7 +31,11 @@ const nextConfig: NextConfig = {
     { source: "/early-access/:path*", headers: PRIVATE },
     { source: "/hapus-akun/:path*", headers: PRIVATE },
     {
-      source: "/admin/:path*",
+      source: "/cica/:path*",
+      headers: [...PRIVATE, { key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    },
+    {
+      source: "/api/cica/:path*",
       headers: [...PRIVATE, { key: "X-Robots-Tag", value: "noindex, nofollow" }],
     },
   ],

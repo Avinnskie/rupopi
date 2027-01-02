@@ -12,7 +12,7 @@ typedef FeatureFlagsFetcher = Future<BetaApiResponse> Function(Uri url);
 /// Pengelola Feature Flag read-only di aplikasi klien (Android/iOS/PWA).
 ///
 /// Seluruh pengaturan flag dikendalikan **khusus oleh Admin di Control Center
-/// Web (`www.rupopi.com/admin` → tab Feature Flag)**, lalu dibaca dari
+/// Web (`www.rupopi.com/cica` → tab Feature Flag)**, lalu dibaca dari
 /// endpoint publik read-only `/api/feature-flags/` dan disimpan cache-nya di
 /// perangkat agar tetap bekerja saat offline. Tidak ada menu lab/override yang
 /// ditampilkan kepada pengguna biasa.

@@ -35,7 +35,14 @@ function toAdmin(claims: Claims): Admin | null {
 }
 
 export async function startSession(idToken: string): Promise<Admin> {
-  const claims = await auth()
+  let adminAuth;
+  try {
+    adminAuth = auth();
+  } catch (error) {
+    if (error instanceof Problem) throw error;
+    throw new Problem(503, "Konfigurasi kredensial server Early Access belum valid.");
+  }
+  const claims = await adminAuth
     .verifyIdToken(idToken, true)
     .catch(() => null);
   if (!claims) throw new Problem(401, "Sesi masuknya tidak dikenali. Coba masuk lagi.");
@@ -45,14 +52,18 @@ export async function startSession(idToken: string): Promise<Admin> {
     throw new Problem(401, "Sesi masuknya sudah lama. Coba masuk lagi.");
   }
   const maxAge = HOURS * 3600;
-  const cookie = await auth().createSessionCookie(idToken, { expiresIn: maxAge * 1000 });
+  const cookie = await adminAuth.createSessionCookie(idToken, { expiresIn: maxAge * 1000 });
   (await cookies()).set(COOKIE, cookie, { ...options, maxAge });
   return admin;
 }
 
 export async function endSession(): Promise<void> {
   const admin = await currentAdmin();
-  if (admin) await auth().revokeRefreshTokens(admin.uid);
+  if (admin) {
+    await auth()
+      .revokeRefreshTokens(admin.uid)
+      .catch(() => null);
+  }
   (await cookies()).set(COOKIE, "", { ...options, maxAge: 0 });
 }
 
@@ -60,10 +71,12 @@ export async function endSession(): Promise<void> {
 export async function currentAdmin(): Promise<Admin | null> {
   const cookie = (await cookies()).get(COOKIE)?.value;
   if (!cookie || !isStorageReady) return null;
-  const claims = await auth()
-    .verifySessionCookie(cookie, true)
-    .catch(() => null);
-  return claims && toAdmin(claims);
+  try {
+    const claims = await auth().verifySessionCookie(cookie, true);
+    return toAdmin(claims);
+  } catch {
+    return null;
+  }
 }
 
 export async function requireAdmin(): Promise<Admin> {

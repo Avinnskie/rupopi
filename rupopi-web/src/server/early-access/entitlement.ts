@@ -2,13 +2,23 @@ import "server-only";
 
 import { newToken } from "./crypto";
 
-import { cert, getApp, getApps, initializeApp, type App } from "firebase-admin/app";
-import { getAuth, type Auth } from "firebase-admin/auth";
-import { FieldValue, getFirestore, type CollectionReference, type Firestore } from "firebase-admin/firestore";
+import {
+  cert,
+  FieldValue,
+  getApp,
+  getApps,
+  getAuth,
+  getFirestore,
+  initializeApp,
+  type App,
+  type Auth,
+  type CollectionReference,
+  type Firestore,
+} from "./firebaseSdk";
 
 import type { Cohort } from "@/lib/early-access/options";
 
-import { isEmulator, projectId as earlyAccessProjectId } from "./config";
+import { isEmulator, parsePrivateKey, projectId as earlyAccessProjectId } from "./config";
 import { Problem } from "./problem";
 
 const FINANCE_APP_NAME = "rupopi-finance-entitlement";
@@ -21,7 +31,7 @@ const financeProjectId = isEmulator
 
 const financeCredentials = {
   clientEmail: env("FINANCE_ADMIN_CLIENT_EMAIL"),
-  privateKey: env("FINANCE_ADMIN_PRIVATE_KEY").replace(/\\n/g, "\n"),
+  privateKey: parsePrivateKey(env("FINANCE_ADMIN_PRIVATE_KEY")),
 };
 
 /**

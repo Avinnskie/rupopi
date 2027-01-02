@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Timestamp } from "firebase-admin/firestore";
+import { Timestamp } from "./firebaseSdk";
 
 import { fingerprint } from "./crypto";
 import { db } from "./firebase";
