@@ -50,14 +50,16 @@ class ScannerPrefillDraft {
 
 class FinanceProvider extends ChangeNotifier {
   FinanceProvider({FinanceRepository? repository, SharedWalletProvider? shared})
-      : _shared = shared,
-        _repository = repository ??
-            FinanceRepository(
-              firestore: FirebaseBootstrap.firestoreOrNull,
-              auth: FirebaseBootstrap.authOrNull,
-            ) {
+    : _shared = shared,
+      _repository =
+          repository ??
+          FinanceRepository(
+            firestore: FirebaseBootstrap.firestoreOrNull,
+            auth: FirebaseBootstrap.authOrNull,
+          ) {
     shared?.addListener(notifyListeners);
     _repository.onLateFailure = _handleLateFailure;
+    _repository.onPendingWriteCountChanged = _handlePendingWriteCountChanged;
   }
 
   final FinanceRepository _repository;
@@ -96,11 +98,9 @@ class FinanceProvider extends ChangeNotifier {
   double? _cachedTotalBalance;
   double? _cachedTotalEntrustedHeld;
   double? _cachedCurrentMonthExpense;
-  double? _cachedTotalAllTimeExpense;
   double? _cachedCurrentMonthIncome;
   double? _cachedCurrentMonthSavingsFlow;
   double? _cachedCurrentMonthVoucherSavings;
-  double? _cachedTotalAllTimeVoucherSavings;
   int? _cachedCurrentMonthVoucherCount;
   SafeToSpendSummary? _cachedSafeToSpendSummary;
   WeeklyCheckInInsight? _cachedWeeklyCheckInInsight;
@@ -115,6 +115,7 @@ class FinanceProvider extends ChangeNotifier {
     _cachedActiveWallets = null;
     _cachedWalletsById = null;
     _cachedTransactions = null;
+    _cachedSummary = null;
     _cachedKnownMerchants = null;
     _cachedSpokenHabits = null;
     _cachedCurrentMonthTransactions = null;
@@ -123,11 +124,9 @@ class FinanceProvider extends ChangeNotifier {
     _cachedTotalBalance = null;
     _cachedTotalEntrustedHeld = null;
     _cachedCurrentMonthExpense = null;
-    _cachedTotalAllTimeExpense = null;
     _cachedCurrentMonthIncome = null;
     _cachedCurrentMonthSavingsFlow = null;
     _cachedCurrentMonthVoucherSavings = null;
-    _cachedTotalAllTimeVoucherSavings = null;
     _cachedCurrentMonthVoucherCount = null;
     _cachedSafeToSpendSummary = null;
     _cachedWeeklyCheckInInsight = null;
@@ -148,7 +147,8 @@ class FinanceProvider extends ChangeNotifier {
   final Uuid _uuid = const Uuid();
 
   static const _hiddenWalletsPrefKey = 'sakuflow_hidden_wallet_ids_v1';
-  static const _hideTotalWalletPrefKey = 'sakuflow_hide_total_wallet_balance_v1';
+  static const _hideTotalWalletPrefKey =
+      'sakuflow_hide_total_wallet_balance_v1';
   static const _nextAllowancePrefKey = 'rupopi_next_allowance_date_v1';
   static const _allowanceCycleDayPrefKey = 'rupopi_allowance_cycle_day_v1';
   static const _dismissedCheckInsPrefKey = 'rupopi_dismissed_checkins_v1';
@@ -160,6 +160,9 @@ class FinanceProvider extends ChangeNotifier {
   List<BillDebtModel> _billsDebts = [];
   List<EntrustedFundModel> _entrustedFunds = [];
   List<PlannedPurchaseModel> _plannedPurchases = [];
+  FinanceSummary? _cachedSummary;
+  FinanceSummary get summary =>
+      _cachedSummary ??= FinanceSummary.fromTransactions(_transactions);
   Set<String> _hiddenWalletIds = <String>{};
   bool _hideTotalWalletBalance = false;
   DateTime _nextAllowanceDate = _defaultNextAllowanceDate();
@@ -175,19 +178,63 @@ class FinanceProvider extends ChangeNotifier {
     // Default cycle: 1st of next month (or +10 days if very close to month end)
     final firstNextMonth = DateTime(now.year, now.month + 1, 1);
     if (firstNextMonth.difference(now).inDays < 4) {
-      return DateTime(now.year, now.month, now.day).add(const Duration(days: 14));
+      return DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).add(const Duration(days: 14));
     }
     return firstNextMonth;
   }
 
   bool _isLoading = true;
   bool _isSyncing = false;
+  bool _hasInitializedOnce = false;
+  bool _isOfflineDetected = false;
+  int _pendingSyncCount = 0;
+  Future<void>? _inFlightInit;
   String? _lastError;
   bool _loadFailed = false;
 
   bool get isLoading => _isLoading;
   bool get isSyncing => _isSyncing;
+  bool get hasLoadedAllHistory => _hasInitializedOnce;
+  bool get isManualOfflineMode => _repository.isManualOfflineMode;
+  bool get isOffline =>
+      isCloudSyncActive && (isManualOfflineMode || _isOfflineDetected);
+  int get pendingSyncCount => _pendingSyncCount;
+  bool get hasPendingSync => _pendingSyncCount > 0;
+  DateTime? get lastSyncedAt => _repository.lastSyncedAt;
   String? get lastError => _lastError;
+
+  void _handlePendingWriteCountChanged(int count) {
+    if (_isDisposed) return;
+    _pendingSyncCount = count;
+    if (count > 0) {
+      _isOfflineDetected = true;
+    } else if (!isManualOfflineMode) {
+      _isOfflineDetected = false;
+    }
+    notifyListeners();
+  }
+
+  /// Mengaktifkan atau menonaktifkan Mode Offline manual (hemat kuota /
+  /// kerja tanpa sinyal). Saat dimatikan, antrean perubahan langsung dikirim
+  /// lalu data disegarkan dari cloud.
+  Future<void> setManualOfflineMode(bool enabled) async {
+    await _repository.setManualOfflineMode(enabled);
+    if (_isDisposed) return;
+    if (enabled) {
+      _isOfflineDetected = true;
+      notifyListeners();
+      return;
+    }
+    _isOfflineDetected = false;
+    notifyListeners();
+    if (isCloudSyncActive) {
+      await syncNow();
+    }
+  }
 
   /// Belum ada catatan yang bisa ditampilkan sama sekali, misalnya HP baru
   /// yang belum tersambung ke internet.
@@ -202,6 +249,7 @@ class FinanceProvider extends ChangeNotifier {
     _notice = null;
     return notice;
   }
+
   bool get isCloudSyncActive => _repository.isCloudSyncActive;
   DateTime get nextAllowanceDate => _nextAllowanceDate;
   ScannerPrefillDraft? get pendingScannerDraft => _pendingScannerDraft;
@@ -219,14 +267,15 @@ class FinanceProvider extends ChangeNotifier {
       _cachedWallets ??= List.unmodifiable(_wallets);
 
   /// Dompet yang bisa dipilih saat mencatat: milik sendiri, lalu yang bersama.
-  List<WalletModel> get recordWallets => _cachedRecordWallets ??=
-      List.unmodifiable([
+  List<WalletModel> get recordWallets =>
+      _cachedRecordWallets ??= List.unmodifiable([
         ..._wallets,
         ...?_shared?.wallets.map((w) => w.toWallet()),
       ]);
 
-  List<WalletModel> get activeWallets => _cachedActiveWallets ??=
-      _wallets.where((w) => w.isActive).toList(growable: false);
+  List<WalletModel> get activeWallets => _cachedActiveWallets ??= _wallets
+      .where((w) => w.isActive)
+      .toList(growable: false);
 
   List<TransactionModel> get transactions =>
       _cachedTransactions ??= List.unmodifiable(_transactions);
@@ -306,10 +355,8 @@ class FinanceProvider extends ChangeNotifier {
       .where((p) => p.status == PlannedPurchaseStatus.saved)
       .toList(growable: false);
 
-  Map<String, WalletModel> get walletsById =>
-      _cachedWalletsById ??= Map.unmodifiable({
-        for (final w in recordWallets) w.id: w,
-      });
+  Map<String, WalletModel> get walletsById => _cachedWalletsById ??=
+      Map.unmodifiable({for (final w in recordWallets) w.id: w});
 
   /// Dompet yang saldonya sudah diisi. Yang belum tidak ikut dijumlahkan.
   Iterable<WalletModel> get _countedWallets =>
@@ -320,8 +367,8 @@ class FinanceProvider extends ChangeNotifier {
       .where((w) => w.isActive && !w.isBalanceKnown)
       .toList(growable: false);
 
-  double get totalBalance => _cachedTotalBalance ??=
-      _countedWallets.fold<double>(0.0, (sum, w) => sum + w.balance);
+  double get totalBalance => _cachedTotalBalance ??= _countedWallets
+      .fold<double>(0.0, (sum, w) => sum + w.balance);
 
   double get totalEntrustedHeld {
     final cached = _cachedTotalEntrustedHeld;
@@ -353,10 +400,12 @@ class FinanceProvider extends ChangeNotifier {
         .fold<double>(0.0, (sum, t) => sum + t.discountAmount);
   }
 
-  double get totalAllTimeVoucherSavings =>
-      _cachedTotalAllTimeVoucherSavings ??= _transactions
-          .where((t) => !t.isEntrusted && t.discountAmount > 0)
-          .fold<double>(0.0, (sum, t) => sum + t.discountAmount);
+  double get totalAllTimeVoucherSavings => summary.totalAllTimeVoucherSavings;
+
+  double get totalAllTimeOutflowVoucherSavings =>
+      summary.totalAllTimeOutflowVoucherSavings;
+
+  int get totalTransactionCount => _transactions.length;
 
   int get currentMonthVoucherCount {
     _ensureFreshDayCache();
@@ -367,14 +416,15 @@ class FinanceProvider extends ChangeNotifier {
 
   SafeToSpendSummary get safeToSpendSummary {
     _ensureFreshDayCache();
-    return _cachedSafeToSpendSummary ??= FinancePlannerEngine.computeSafeToSpend(
-      wallets: _wallets,
-      entrustedFunds: _entrustedFunds,
-      billsDebts: _billsDebts,
-      currentMonthBudgets: currentMonthBudgets,
-      currentMonthSpendByCategory: currentMonthSpendByCategory,
-      nextAllowanceDate: _nextAllowanceDate,
-    );
+    return _cachedSafeToSpendSummary ??=
+        FinancePlannerEngine.computeSafeToSpend(
+          wallets: _wallets,
+          entrustedFunds: _entrustedFunds,
+          billsDebts: _billsDebts,
+          currentMonthBudgets: currentMonthBudgets,
+          currentMonthSpendByCategory: currentMonthSpendByCategory,
+          nextAllowanceDate: _nextAllowanceDate,
+        );
   }
 
   WeeklyCheckInInsight? get weeklyCheckInInsight {
@@ -423,11 +473,8 @@ class FinanceProvider extends ChangeNotifier {
         .fold<double>(0.0, (sum, t) => sum + t.amount);
   }
 
-  double get totalAllTimeExpense => _cachedTotalAllTimeExpense ??=
-      _transactions.where((t) => t.isNetOutflow).fold<double>(
-        0.0,
-        (sum, t) => sum + t.amount,
-      );
+  double get totalAllTimeExpense => summary.totalAllTimeExpense;
+  double get totalAllTimeIncome => summary.totalAllTimeIncome;
 
   double get currentMonthIncome {
     _ensureFreshDayCache();
@@ -445,8 +492,10 @@ class FinanceProvider extends ChangeNotifier {
 
   double get monthlySavingsRate {
     if (currentMonthIncome <= 0) return 0;
-    final retained =
-        (currentMonthIncome - currentMonthExpense).clamp(0, double.infinity);
+    final retained = (currentMonthIncome - currentMonthExpense).clamp(
+      0,
+      double.infinity,
+    );
     return ((retained / currentMonthIncome) * 100).clamp(0, 100);
   }
 
@@ -467,24 +516,29 @@ class FinanceProvider extends ChangeNotifier {
   /// sebelumnya. Lihat [BudgetModel.activeIn].
   List<BudgetModel> get currentMonthBudgets {
     _ensureFreshDayCache();
-    return _cachedCurrentMonthBudgets ??=
-        List.unmodifiable(BudgetModel.activeIn(currentMonthKey, _budgets));
+    return _cachedCurrentMonthBudgets ??= List.unmodifiable(
+      BudgetModel.activeIn(currentMonthKey, _budgets),
+    );
   }
 
   double get totalUnpaidBills => _billsDebts
-      .where((b) =>
-          b.kind == BillDebtKind.bill && b.status != SettlementStatus.paid)
+      .where(
+        (b) => b.kind == BillDebtKind.bill && b.status != SettlementStatus.paid,
+      )
       .fold(0.0, (sum, b) => sum + b.remainingAmount);
 
   double get totalUnpaidDebts => _billsDebts
-      .where((b) =>
-          b.kind == BillDebtKind.debt && b.status != SettlementStatus.paid)
+      .where(
+        (b) => b.kind == BillDebtKind.debt && b.status != SettlementStatus.paid,
+      )
       .fold(0.0, (sum, b) => sum + b.remainingAmount);
 
   double get totalUnpaidReceivables => _billsDebts
-      .where((b) =>
-          b.kind == BillDebtKind.receivable &&
-          b.status != SettlementStatus.paid)
+      .where(
+        (b) =>
+            b.kind == BillDebtKind.receivable &&
+            b.status != SettlementStatus.paid,
+      )
       .fold(0.0, (sum, b) => sum + b.remainingAmount);
 
   /// Savings goals nearing or past deadline (<= 7 days) that are still incomplete.
@@ -580,8 +634,8 @@ class FinanceProvider extends ChangeNotifier {
             title: days < 0
                 ? '${item.title} Terlambat ${days.abs()} hari'
                 : days == 0
-                    ? '${item.title} Jatuh Tempo Hari Ini'
-                    : '${item.title} Jatuh Tempo $days Hari Lagi',
+                ? '${item.title} Jatuh Tempo Hari Ini'
+                : '${item.title} Jatuh Tempo $days Hari Lagi',
             subtitle:
                 '${item.counterparty} - ${SakuFormatters.rupiah(item.remainingAmount)}',
             isCritical: days <= 1,
@@ -594,20 +648,41 @@ class FinanceProvider extends ChangeNotifier {
 
   /// Kalau [isQuiet], layar yang sedang tampil tidak diganti layar memuat.
   /// [withStarters] dijelaskan di [FinanceRepository.loadSnapshot].
-  Future<void> initialize({
-    bool isQuiet = false,
-    bool withStarters = true,
+  ///
+  /// Menyatukan panggilan [initialize] yang datang bersamaan (mis. dari
+  /// AuthPage + AppShell saat login) agar tidak menggandakan bacaan Firestore.
+  Future<void> initialize({bool isQuiet = false, bool withStarters = true}) {
+    final active = _inFlightInit;
+    if (active != null) return active;
+    final run = _runInitialize(isQuiet: isQuiet, withStarters: withStarters);
+    _inFlightInit = run;
+    return run.whenComplete(() {
+      if (identical(_inFlightInit, run)) _inFlightInit = null;
+    });
+  }
+
+  Future<void> _runInitialize({
+    required bool isQuiet,
+    required bool withStarters,
   }) async {
     if (!isQuiet) {
       _isLoading = true;
       notifyListeners();
     }
     try {
+      await _repository.loadManualOfflinePreference();
+      final revision = _revision;
       final snapshot = await _repository.loadSnapshot(
         withStarters: withStarters,
       );
+      if (revision != _revision) return;
+      if (isCloudSyncActive && _repository.staleReason == null) {
+        await _repository.saveLocalSnapshot(snapshot);
+        if (revision != _revision) return;
+      }
       _transactions = [...snapshot.transactions]
         ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+      _invalidateDerivedCache();
       _savingsGoals = [...snapshot.savingsGoals];
       _budgets = [...snapshot.budgets];
       _billsDebts = [...snapshot.billsDebts]
@@ -620,30 +695,46 @@ class FinanceProvider extends ChangeNotifier {
       );
       _plannedPurchases = [...snapshot.plannedPurchases]
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      _hasInitializedOnce = true;
       await _loadPrivacyPrefs();
       _guestNotes = await _repository.loadGuestNotes();
       _lastError = _repository.staleReason?.message;
+      _isOfflineDetected =
+          isCloudSyncActive &&
+          (_repository.isManualOfflineMode ||
+              _repository.staleReason == SaveFailure.offline);
       _loadFailed = false;
     } catch (e) {
       _lastError = e is SaveFailure
           ? e.message
           : 'Catatanmu belum bisa dimuat. Coba lagi sebentar.';
-      _loadFailed = _wallets.isEmpty;
+      if (e == SaveFailure.offline || _repository.isManualOfflineMode) {
+        _isOfflineDetected = true;
+      }
+      _loadFailed = !_hasInitializedOnce;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  GuestNotes? _guestNotes;
+  /// Ekspor dan pemindahan data tamu memerlukan snapshot lengkap.
+  Future<void> ensureAllTransactionsLoaded() async {
+    await _inFlightInit;
+    if (!hasLoadedAllHistory) {
+      throw const SaveFailure(
+        'Riwayat transaksi belum lengkap. Coba sinkronkan lagi.',
+      );
+    }
+  }
 
-  /// Catatan dari mode tamu yang belum dipindahkan ke akun ini.
   GuestNotes? get guestNotes => _guestNotes;
 
   Future<void> moveGuestNotes() async {
     final notes = _guestNotes;
     if (notes == null) return;
     try {
+      await ensureAllTransactionsLoaded();
       await _repository.moveGuestNotes(notes, into: _current);
     } finally {
       // Kalau terputus di tengah jalan, sebagian isinya mungkin sudah sampai.
@@ -656,8 +747,7 @@ class FinanceProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final savedIds = prefs.getStringList(_hiddenWalletsPrefKey) ?? const [];
       _hiddenWalletIds = savedIds.toSet();
-      _hideTotalWalletBalance =
-          prefs.getBool(_hideTotalWalletPrefKey) ?? false;
+      _hideTotalWalletBalance = prefs.getBool(_hideTotalWalletPrefKey) ?? false;
       _allowanceCycleDay = prefs.getInt(_allowanceCycleDayPrefKey);
       final now = DateTime.now();
       final savedAllowance = DateTime.tryParse(
@@ -746,23 +836,30 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   Future<void> syncNow() async {
-    _shared?.reconnect();
+    if (isManualOfflineMode) {
+      await _repository.setManualOfflineMode(false);
+    }
     _isSyncing = true;
     notifyListeners();
-    await initialize();
-    _isSyncing = false;
-    notifyListeners();
+    try {
+      await _repository.flushPendingWrites();
+      _shared?.reconnect();
+      await initialize(isQuiet: _hasInitializedOnce);
+    } finally {
+      _isSyncing = false;
+      if (!_isDisposed) notifyListeners();
+    }
   }
 
   FinanceSnapshot get _current => FinanceSnapshot(
-        wallets: _wallets,
-        transactions: _transactions,
-        savingsGoals: _savingsGoals,
-        budgets: _budgets,
-        billsDebts: _billsDebts,
-        entrustedFunds: _entrustedFunds,
-        plannedPurchases: _plannedPurchases,
-      );
+    wallets: _wallets,
+    transactions: _transactions,
+    savingsGoals: _savingsGoals,
+    budgets: _budgets,
+    billsDebts: _billsDebts,
+    entrustedFunds: _entrustedFunds,
+    plannedPurchases: _plannedPurchases,
+  );
 
   void _show(FinanceSnapshot snapshot) {
     _wallets = snapshot.wallets;
@@ -784,12 +881,17 @@ class FinanceProvider extends ChangeNotifier {
     VoidCallback change,
     void Function(CloudChanges changes) cloud,
   ) async {
+    if (isCloudSyncActive && !hasLoadedAllHistory) {
+      throw const SaveFailure(
+        'Riwayat transaksi belum lengkap. Coba sinkronkan lagi.',
+      );
+    }
     final before = _current;
     final revision = ++_revision;
     change();
     notifyListeners();
-    await _repository.saveLocalSnapshot(_current);
     try {
+      await _repository.saveLocalSnapshot(_current);
       await _repository.commit(cloud);
     } catch (_) {
       if (revision == _revision) {
@@ -858,37 +960,60 @@ class FinanceProvider extends ChangeNotifier {
       receiptItems: receiptItems,
     );
 
+    final sharedFrom = _shared?.owns(tx.walletId) ?? false;
+    final sharedTo = _shared?.owns(tx.destinationWalletId) ?? false;
     if (await _recordShared(tx)) {
       if (together != null) await _save(together.change, together.cloud);
       return tx;
     }
 
+    if (_transactions.any((existing) => existing.id == tx.id)) {
+      throw const SaveFailure('Catatan ini sudah tersimpan.');
+    }
     final shifts = _balanceShifts(tx);
-    await _save(
-      () {
-        _transactions = [tx, ..._transactions]
-          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-        _applyShifts(shifts);
-        together?.change();
-      },
-      (cloud) {
-        cloud.saveTransaction(tx);
-        shifts.forEach(cloud.shiftBalance);
-        together?.cloud(cloud);
-      },
-    );
+    try {
+      await _save(
+        () {
+          _transactions = [tx, ..._transactions]
+            ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+          _applyShifts(shifts);
+          together?.change();
+        },
+        (cloud) {
+          cloud.saveTransaction(tx);
+          shifts.forEach(cloud.shiftBalance);
+          together?.cloud(cloud);
+        },
+      );
+    } catch (_) {
+      // Kompensasi bila transfer pribadi <-> dompet bersama gagal di sisi
+      // pribadi setelah entri bersama telanjur tertulis.
+      if (sharedTo) {
+        unawaited(
+          _shared!
+              .removeEntry(tx.destinationWalletId!, tx.id)
+              .catchError((Object _) {}),
+        );
+      }
+      if (sharedFrom) {
+        unawaited(
+          _shared!.removeEntry(tx.walletId, tx.id).catchError((Object _) {}),
+        );
+      }
+      rethrow;
+    }
     return tx;
   }
 
   /// Pergeseran saldo dompet pribadi akibat satu catatan.
   Map<String, double> _balanceShifts(TransactionModel tx) => {
-        for (final w in _wallets)
-          if (w.id == tx.walletId)
-            w.id: tx.type == TransactionType.income ? tx.amount : -tx.amount
-          else if (tx.type == TransactionType.transfer &&
-              w.id == tx.destinationWalletId)
-            w.id: tx.amount,
-      };
+    for (final w in _wallets)
+      if (w.id == tx.walletId)
+        w.id: tx.type == TransactionType.income ? tx.amount : -tx.amount
+      else if (tx.type == TransactionType.transfer &&
+          w.id == tx.destinationWalletId)
+        w.id: tx.amount,
+  };
 
   void _applyShifts(Map<String, double> shifts) {
     _wallets = [
@@ -1068,6 +1193,7 @@ class FinanceProvider extends ChangeNotifier {
     required String name,
     required WalletType type,
     required String accountSuffix,
+
     /// Null kalau pemiliknya belum tahu isinya.
     required double? initialBalance,
     required WalletCardTheme theme,
@@ -1258,8 +1384,7 @@ class FinanceProvider extends ChangeNotifier {
       amount: amount,
       note: note ?? 'Setoran ke ${goal.title}',
       together: (
-        change: () =>
-            _savingsGoals = [..._savingsGoals]..[idx] = updatedGoal,
+        change: () => _savingsGoals = [..._savingsGoals]..[idx] = updatedGoal,
         cloud: (cloud) => cloud.addContribution(contribution),
       ),
     );
@@ -1268,9 +1393,28 @@ class FinanceProvider extends ChangeNotifier {
   Future<void> deleteSavingsGoal(String goalId) async {
     final goal = _savingsGoals.where((g) => g.id == goalId).firstOrNull;
     if (goal == null) return;
+    if (goal.contributions.length > 350) {
+      final before = _current;
+      final revision = ++_revision;
+      _savingsGoals = _savingsGoals.where((g) => g.id != goalId).toList();
+      notifyListeners();
+      await _repository.saveLocalSnapshot(_current);
+      try {
+        await _repository.deleteSavingsGoalChunked(goal);
+      } catch (_) {
+        if (revision == _revision) {
+          _show(before);
+          await _repository.saveLocalSnapshot(before);
+          notifyListeners();
+        } else {
+          await initialize();
+        }
+        rethrow;
+      }
+      return;
+    }
     await _save(
-      () => _savingsGoals =
-          _savingsGoals.where((g) => g.id != goalId).toList(),
+      () => _savingsGoals = _savingsGoals.where((g) => g.id != goalId).toList(),
       (cloud) => cloud.removeSavingsGoal(goal),
     );
   }
@@ -1332,9 +1476,8 @@ class FinanceProvider extends ChangeNotifier {
         if (b.categoryId == categoryId) b.id,
     ];
     await _save(
-      () => _budgets = _budgets
-          .where((b) => b.categoryId != categoryId)
-          .toList(),
+      () =>
+          _budgets = _budgets.where((b) => b.categoryId != categoryId).toList(),
       (cloud) => removedIds.forEach(cloud.removeBudget),
     );
   }
@@ -1360,8 +1503,8 @@ class FinanceProvider extends ChangeNotifier {
       categoryId: kind == BillDebtKind.bill
           ? 'bills'
           : kind == BillDebtKind.receivable
-              ? 'other_income'
-              : 'other_expense',
+          ? 'other_income'
+          : 'other_expense',
       amount: amount,
       dueDate: dueDate,
       isRecurring: isRecurring,
@@ -1370,8 +1513,9 @@ class FinanceProvider extends ChangeNotifier {
     );
 
     await _save(
-      () => _billsDebts = [..._billsDebts, item]
-      ..sort((a, b) => a.dueDate.compareTo(b.dueDate)),
+      () =>
+          _billsDebts = [..._billsDebts, item]
+            ..sort((a, b) => a.dueDate.compareTo(b.dueDate)),
       (cloud) => cloud.saveBillDebt(item),
     );
     return item;
@@ -1386,8 +1530,10 @@ class FinanceProvider extends ChangeNotifier {
     if (idx == -1) return;
 
     final item = _billsDebts[idx];
-    final payNow = (customAmount ?? item.remainingAmount)
-        .clamp(0.0, item.remainingAmount);
+    final payNow = (customAmount ?? item.remainingAmount).clamp(
+      0.0,
+      item.remainingAmount,
+    );
     if (payNow <= 0) return;
 
     final updated = item.withPayment(payNow);
@@ -1459,7 +1605,9 @@ class FinanceProvider extends ChangeNotifier {
         type: TransactionType.income,
         amount: amount,
         isEntrusted: true,
-        note: note ?? 'Dana titipan (${purpose.label}) — tidak dihitung saldo bebas',
+        note:
+            note ??
+            'Dana titipan (${purpose.label}) — tidak dihitung saldo bebas',
         together: (change: change, cloud: cloud),
       );
     } else {
@@ -1478,8 +1626,10 @@ class FinanceProvider extends ChangeNotifier {
     if (idx == -1) return;
 
     final fund = _entrustedFunds[idx];
-    final releaseNow =
-        (customAmount ?? fund.remainingAmount).clamp(0.0, fund.remainingAmount);
+    final releaseNow = (customAmount ?? fund.remainingAmount).clamp(
+      0.0,
+      fund.remainingAmount,
+    );
     if (releaseNow <= 0) return;
 
     final newReleased = fund.releasedAmount + releaseNow;
@@ -1517,8 +1667,95 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   // =========================================================================
-  // Coba Dulu (Saved Purchase Simulations)
+  // Coba Dulu & Wishlist ↔ Nabung (Saved Purchase Simulations)
   // =========================================================================
+
+  /// Tag internal untuk menghubungkan `PlannedPurchaseModel` (Wishlist) ke
+  /// `SavingsGoalModel` lewat field `note` tanpa mengubah skema Firestore Rules.
+  static String wishlistLinkTag(String wishlistId) => '[wishlist:$wishlistId]';
+
+  static ({String iconKey, String colorHex}) _goalVisualForCategory(
+    String categoryId,
+  ) {
+    switch (categoryId) {
+      case 'shopping':
+      case 'electronics':
+      case 'gadget':
+        return (iconKey: 'laptop', colorHex: '#41CAFA');
+      case 'travel':
+      case 'transport':
+        return (iconKey: 'flight', colorHex: '#3DBE8B');
+      case 'education':
+        return (iconKey: 'education', colorHex: '#6B4CC4');
+      case 'bills':
+      case 'housing':
+        return (iconKey: 'home', colorHex: '#E07843');
+      case 'health':
+        return (iconKey: 'shield', colorHex: '#3DBE8B');
+      default:
+        return (iconKey: 'savings', colorHex: '#FFC546');
+    }
+  }
+
+  /// Menemukan target tabungan yang terhubung ke wishlist [item] bila ada.
+  SavingsGoalModel? linkedSavingsGoalFor(PlannedPurchaseModel item) {
+    final tag = wishlistLinkTag(item.id);
+    for (final goal in _savingsGoals) {
+      if (goal.note?.contains(tag) ?? false) return goal;
+    }
+    final normalizedTitle = item.title.trim().toLowerCase();
+    if (normalizedTitle.isEmpty) return null;
+    for (final goal in _savingsGoals) {
+      if (goal.title.trim().toLowerCase() == normalizedTitle) return goal;
+    }
+    return null;
+  }
+
+  /// Mengubah satu item Wishlist menjadi Target Tabungan yang terhubung
+  /// (idempoten: mengembalikan target yang sudah terhubung bila sudah ada).
+  Future<SavingsGoalModel> startSavingForWishlist(
+    PlannedPurchaseModel item,
+  ) async {
+    final existing = linkedSavingsGoalFor(item);
+    if (existing != null) return existing;
+
+    final targetAmount =
+        (item.alternativePrice != null && item.alternativePrice! > 0)
+        ? item.alternativePrice!
+        : item.price;
+    final visual = _goalVisualForCategory(item.categoryId);
+    return addSavingsGoal(
+      title: item.title,
+      targetAmount: targetAmount > 0 ? targetAmount : 100000,
+      deadline: item.reviewDate,
+      colorHex: visual.colorHex,
+      iconKey: visual.iconKey,
+      note: 'Wishlist • ${wishlistLinkTag(item.id)}',
+    );
+  }
+
+  /// Menyimpan simulasi Coba Dulu sebagai Wishlist sekaligus langsung membuat
+  /// Target Tabungan yang terhubung agar pengguna bisa mulai menyisihkan dana.
+  Future<({PlannedPurchaseModel wishlist, SavingsGoalModel goal})>
+  saveWishlistAndStartSaving({
+    required String title,
+    required String categoryId,
+    required double price,
+    double? alternativePrice,
+    required DateTime reviewDate,
+    String? note,
+  }) async {
+    final wishlist = await savePlannedPurchase(
+      title: title,
+      categoryId: categoryId,
+      price: price,
+      alternativePrice: alternativePrice,
+      reviewDate: reviewDate,
+      note: note ?? 'Wishlist Coba Dulu · sedang ditabung',
+    );
+    final goal = await startSavingForWishlist(wishlist);
+    return (wishlist: wishlist, goal: goal);
+  }
 
   Future<PlannedPurchaseModel> savePlannedPurchase({
     required String title,
@@ -1533,8 +1770,9 @@ class FinanceProvider extends ChangeNotifier {
       title: title.trim(),
       categoryId: categoryId,
       price: price,
-      alternativePrice:
-          (alternativePrice != null && alternativePrice > 0) ? alternativePrice : null,
+      alternativePrice: (alternativePrice != null && alternativePrice > 0)
+          ? alternativePrice
+          : null,
       reviewDate: reviewDate,
       status: PlannedPurchaseStatus.saved,
       note: note,
@@ -1563,7 +1801,9 @@ class FinanceProvider extends ChangeNotifier {
 
   Future<void> deletePlannedPurchase(String id) async {
     await _save(
-      () => _plannedPurchases = _plannedPurchases.where((p) => p.id != id).toList(),
+      () => _plannedPurchases = _plannedPurchases
+          .where((p) => p.id != id)
+          .toList(),
       (cloud) => cloud.removePlannedPurchase(id),
     );
   }
@@ -1587,8 +1827,10 @@ class FinanceProvider extends ChangeNotifier {
       if (trim <= 0) continue;
       final spent = currentMonthSpendByCategory[active.categoryId] ?? 0;
       final minAllowed = spent > 10000 ? spent : 10000.0;
-      final nextLimit = (active.limitAmount - trim)
-          .clamp(minAllowed, active.limitAmount);
+      final nextLimit = (active.limitAmount - trim).clamp(
+        minAllowed,
+        active.limitAmount,
+      );
       if (nextLimit < active.limitAmount) {
         trimmed.add(_ownedThisMonth(active).copyWith(limitAmount: nextLimit));
       }
@@ -1627,7 +1869,8 @@ class FinanceProvider extends ChangeNotifier {
   // Reports Export (CSV & Excel)
   // =========================================================================
 
-  Future<ExportResult> exportToCsv({bool shareFile = true}) {
+  Future<ExportResult> exportToCsv({bool shareFile = true}) async {
+    await ensureAllTransactionsLoaded();
     return ReportExporter.exportCsv(
       transactions: _transactions,
       walletsById: walletsById,
@@ -1635,7 +1878,8 @@ class FinanceProvider extends ChangeNotifier {
     );
   }
 
-  Future<ExportResult> exportToExcel({bool shareFile = true}) {
+  Future<ExportResult> exportToExcel({bool shareFile = true}) async {
+    await ensureAllTransactionsLoaded();
     return ReportExporter.exportExcel(
       wallets: _wallets,
       transactions: _transactions,
@@ -1662,6 +1906,10 @@ class FinanceProvider extends ChangeNotifier {
     _billsDebts = [];
     _entrustedFunds = [];
     _plannedPurchases = [];
+    _revision++;
+    _hasInitializedOnce = false;
+    _isOfflineDetected = false;
+    _pendingSyncCount = 0;
     _pendingScannerDraft = null;
     _guestNotes = null;
     _isLoading = true;
@@ -1695,3 +1943,5 @@ class FinanceProvider extends ChangeNotifier {
     await _savePrivacyPrefs();
   }
 }
+
+GuestNotes? _guestNotes;

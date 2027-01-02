@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 
+import '../components/atoms/index.dart';
 import '../components/organisms/index.dart';
 import '../components/providers/finance_provider.dart';
 import '../components/templates/index.dart';
@@ -118,6 +119,21 @@ class _PlanningPageState extends State<PlanningPage> {
         widget.onNavigateToScanner();
       },
       onDeletePlannedPurchase: finance.deletePlannedPurchase,
+      linkedGoalForWishlist: finance.linkedSavingsGoalFor,
+      onStartSavingWishlist: (item) async {
+        final goal = await finance.startSavingForWishlist(item);
+        if (!context.mounted) return;
+        SakuToast.show(
+          context,
+          title: 'Wishlist Masuk ke Tabungan',
+          subtitle: 'Target "${goal.title}" siap ditabung bareng Rupi',
+          icon: Icons.savings_rounded,
+        );
+        await SavingsGoalPage.open(context, goal);
+      },
+      onOpenLinkedGoal: (goal) => SavingsGoalPage.open(context, goal),
+      onShareGoalAchieved: (goal) =>
+          SocialShareStudioPage.openGoalAchieved(context, goal: goal),
     );
   }
 }

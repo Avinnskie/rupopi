@@ -50,7 +50,7 @@ class _ShareVerdictPageState extends State<ShareVerdictPage> {
     if (boundary is! RenderRepaintBoundary) return;
 
     final button = _buttonKey.currentContext?.findRenderObject();
-    final origin = button is RenderBox
+    final origin = button is RenderBox && button.hasSize
         ? button.localToGlobal(Offset.zero) & button.size
         : null;
 

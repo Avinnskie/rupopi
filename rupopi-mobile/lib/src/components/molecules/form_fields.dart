@@ -956,30 +956,32 @@ class _EdgeStripState extends State<EdgeStrip> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final content = SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.symmetric(horizontal: widget.bleed),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, child) in widget.children.indexed) ...[
+                  if (i > 0) SizedBox(width: widget.gap),
+                  KeyedSubtree(
+                    key: i == widget.initialIndex ? _initialKey : null,
+                    child: child,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+        if (!constraints.hasBoundedWidth) return content;
         final width = constraints.maxWidth + widget.bleed * 2;
         return OverflowBox(
           minWidth: width,
           maxWidth: width,
           fit: OverflowBoxFit.deferToChild,
-          child: SingleChildScrollView(
-            controller: _controller,
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: widget.bleed),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, child) in widget.children.indexed) ...[
-                    if (i > 0) SizedBox(width: widget.gap),
-                    KeyedSubtree(
-                      key: i == widget.initialIndex ? _initialKey : null,
-                      child: child,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+          child: content,
         );
       },
     );

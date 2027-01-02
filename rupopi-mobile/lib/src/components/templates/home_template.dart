@@ -7,6 +7,7 @@ import '../../data/savings_goal_model.dart';
 import '../../data/transaction_model.dart';
 import '../../data/wallet_model.dart';
 import '../atoms/index.dart';
+import '../molecules/index.dart';
 import '../organisms/index.dart';
 
 class HomeTemplate extends StatelessWidget {
@@ -57,6 +58,11 @@ class HomeTemplate extends StatelessWidget {
     required this.onAdoptCheckIn,
     required this.onDeleteTransaction,
     required this.onRefresh,
+    this.isOffline = false,
+    this.isManualOffline = false,
+    this.pendingSyncCount = 0,
+    this.isSyncing = false,
+    this.onDisableOfflineTap,
   });
 
   final String userName;
@@ -104,6 +110,11 @@ class HomeTemplate extends StatelessWidget {
   final VoidCallback onAdoptCheckIn;
   final ValueChanged<String> onDeleteTransaction;
   final Future<void> Function() onRefresh;
+  final bool isOffline;
+  final bool isManualOffline;
+  final int pendingSyncCount;
+  final bool isSyncing;
+  final VoidCallback? onDisableOfflineTap;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +127,15 @@ class HomeTemplate extends StatelessWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               children: [
+                if (isOffline || pendingSyncCount > 0)
+                  OfflineSyncBanner(
+                    isOffline: isOffline,
+                    isManualOffline: isManualOffline,
+                    pendingCount: pendingSyncCount,
+                    isSyncing: isSyncing,
+                    onSyncTap: () => onRefresh(),
+                    onDisableOfflineTap: onDisableOfflineTap,
+                  ),
                 HomeHeroHeader(
                   userName: userName,
                   avatarLocalPath: avatarLocalPath,

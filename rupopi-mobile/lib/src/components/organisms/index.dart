@@ -24,6 +24,7 @@ export 'share_verdict_page.dart';
 export 'shared_wallet_forms.dart';
 export 'shared_wallet_pages.dart';
 export 'shared_wallets_section.dart';
+export 'social_share_studio_page.dart';
 export 'streak_detail_page.dart';
 export 'success_confirmation_overlay.dart';
 export 'transaction_calculator_page.dart';

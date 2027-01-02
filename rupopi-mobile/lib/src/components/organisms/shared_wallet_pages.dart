@@ -121,16 +121,35 @@ class _SharedWalletPageState extends State<SharedWalletPage> {
   @override
   Widget build(BuildContext context) {
     final shared = context.watch<SharedWalletProvider>();
+    final finance = context.watch<FinanceProvider?>();
     final wallet = shared.byId(widget.walletId);
     if (wallet == null) {
-      return const SakuPage(
+      if (shared.status == SharedWalletStatus.loading) {
+        return const SakuPage(
+          title: 'Dompet Bersama',
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+          ),
+        );
+      }
+      return SakuPage(
         title: 'Dompet Bersama',
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 48),
-          child: Text(
-            'Kamu sudah tidak ada di dompet ini.',
-            textAlign: TextAlign.center,
-            style: _noteStyle,
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Column(
+            children: [
+              const Text(
+                'Kamu sudah tidak ada di dompet ini, atau data sedang disinkronkan.',
+                textAlign: TextAlign.center,
+                style: _noteStyle,
+              ),
+              const SizedBox(height: 14),
+              TextButton(
+                onPressed: shared.reconnect,
+                child: const Text('Muat ulang'),
+              ),
+            ],
           ),
         ),
       );
@@ -144,17 +163,49 @@ class _SharedWalletPageState extends State<SharedWalletPage> {
     final visible = _showAll
         ? report.entries
         : report.entries.take(_shortList).toList();
+    final showOfflineStrip =
+        (finance?.isOffline ?? false) || shared.hasPendingWrites;
 
     return SakuPage(
       title: wallet.name,
-      trailing: RoundIconButton(
-        icon: Icons.group_outlined,
-        label: 'Anggota',
-        onTap: () => SharedMembersPage.open(context, wallet.id),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RoundIconButton(
+            icon: Icons.sync_rounded,
+            label: 'Sinkronkan dompet bersama',
+            onTap: shared.reconnect,
+          ),
+          const SizedBox(width: 6),
+          RoundIconButton(
+            icon: Icons.group_outlined,
+            label: 'Anggota',
+            onTap: () => SharedMembersPage.open(context, wallet.id),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (showOfflineStrip) ...[
+            OfflineSyncBanner(
+              isOffline: finance?.isOffline ?? false,
+              isManualOffline: finance?.isManualOfflineMode ?? false,
+              pendingCount: shared.pendingWriteCount,
+              isSyncing: finance?.isSyncing ?? false,
+              margin: const EdgeInsets.only(bottom: 14),
+              onSyncTap: () {
+                if (finance != null) {
+                  finance.syncNow();
+                } else {
+                  shared.reconnect();
+                }
+              },
+              onDisableOfflineTap: finance == null
+                  ? null
+                  : () => finance.setManualOfflineMode(false),
+            ),
+          ],
           _Balance(wallet: wallet, myId: shared.uid),
           const SizedBox(height: 20),
           Row(
@@ -875,6 +926,12 @@ class _SharedMemberPageState extends State<SharedMemberPage> {
     final wallet = shared.byId(widget.walletId);
     if (wallet == null) {
       return const SakuPage(title: 'Anggota', child: SizedBox.shrink());
+    }
+    if (shared.isLoadingEntries(wallet.id)) {
+      return const SakuPage(
+        title: 'Anggota',
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
     final report = SharedWalletReport.from(
       wallet: wallet,

@@ -9,6 +9,7 @@
 
   var LATER_KEY = 'rupopi_install_later';
   var LATER_MS = 7 * 24 * 60 * 60 * 1000;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
 
   var kind = 'unknown';
   var isInstalled = false;
@@ -42,6 +43,20 @@
     card = null;
   }
 
+  function closeIcon() {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', 'M18 6 6 18M6 6l12 12');
+    svg.appendChild(path);
+    return svg;
+  }
+
   async function open() {
     hideCard();
     if (!nativePrompt) {
@@ -57,40 +72,43 @@
     else rememberLater();
   }
 
-  function button(label, className, onClick) {
-    var element = document.createElement('button');
-    element.type = 'button';
-    element.className = className;
-    element.textContent = label;
-    element.addEventListener('click', onClick);
-    return element;
-  }
-
   function showCard() {
     if (card || isInstalled || saidLater()) return;
     card = document.createElement('section');
     card.id = 'ajakan-pasang';
+    card.setAttribute('role', 'dialog');
     card.setAttribute('aria-label', 'Pasang Rupopi');
 
     var icon = document.createElement('img');
     icon.src = 'icons/Icon-192.png';
     icon.alt = '';
+
     var text = document.createElement('div');
+    text.className = 'teks';
     var title = document.createElement('b');
-    title.textContent = 'Pasang Rupopi di HP-mu';
+    title.textContent = 'Pasang Rupopi';
     var detail = document.createElement('span');
-    detail.textContent = 'Buka langsung dari ikonnya, layar penuh seperti aplikasi.';
+    detail.className = 'uraian';
+    detail.textContent = 'Buka layar penuh dari Layar Utama';
     text.append(title, detail);
-    var actions = document.createElement('div');
-    actions.className = 'aksi';
-    actions.append(
-      button('Nanti', 'nanti', function () {
-        rememberLater();
-        hideCard();
-      }),
-      button(kind === 'ios' ? 'Lihat caranya' : 'Pasang', 'pasang', open)
-    );
-    card.append(icon, text, actions);
+
+    var action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'pasang';
+    action.textContent = kind === 'ios' ? 'Caranya' : 'Pasang';
+    action.addEventListener('click', open);
+
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'tutup';
+    closeBtn.setAttribute('aria-label', 'Tutup');
+    closeBtn.appendChild(closeIcon());
+    closeBtn.addEventListener('click', function () {
+      rememberLater();
+      hideCard();
+    });
+
+    card.append(icon, text, action, closeBtn);
     document.body.appendChild(card);
   }
 
@@ -115,8 +133,8 @@
     hasStarted = true;
     if (nativePrompt) offerIn(3000);
     // Yang di iPhone baru saja memilih "Buka di browser saja", jadi diajak lagi
-    // setelah sempat mencoba.
-    else if (kind === 'ios') offerIn(40000);
+    // setelah sempat mencoba sebentar.
+    else if (kind === 'ios') offerIn(12000);
   });
 
   window.rupopiInstall = {

@@ -5,6 +5,7 @@ import 'package:sakuflow/src/lib/finance_planner_engine.dart';
 
 import '../atoms/index.dart';
 import '../molecules/index.dart';
+import 'social_share_studio_page.dart';
 
 /// Minimalist Streak Detail & Interactive Mood Preview sheet opened when
 /// tapping `LoggingStreakCard` on Beranda.
@@ -45,6 +46,11 @@ class _StreakDetailPageState extends State<StreakDetailPage> {
 
     return SakuPage(
       title: 'Streak Catat',
+      trailing: RoundIconButton(
+        icon: Icons.ios_share_rounded,
+        label: 'Bagikan streak',
+        onTap: () => SocialShareStudioPage.openStreak(context, streak: streak),
+      ),
       footer: canLogNow
           ? PillButton(
               label: 'Catat Transaksi Hari Ini',
@@ -54,7 +60,13 @@ class _StreakDetailPageState extends State<StreakDetailPage> {
                 widget.onLogNow!();
               },
             )
-          : null,
+          : PillButton(
+              label: 'Bagikan Streak',
+              icon: Icons.ios_share_rounded,
+              expand: true,
+              onPressed: () =>
+                  SocialShareStudioPage.openStreak(context, streak: streak),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

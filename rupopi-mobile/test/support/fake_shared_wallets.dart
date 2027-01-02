@@ -70,6 +70,16 @@ class FakePhone implements SharedWalletStore {
       );
 
   @override
+  Future<SharedWalletModel?> fetchWallet(String walletId) async {
+    server.check();
+    final wallet = server.wallets[walletId];
+    if (wallet == null || (uid != null && !wallet.memberIds.contains(uid))) {
+      return null;
+    }
+    return wallet;
+  }
+
+  @override
   Future<void> createWallet(SharedWalletModel wallet) async {
     server.check();
     server.wallets[wallet.id] = wallet;

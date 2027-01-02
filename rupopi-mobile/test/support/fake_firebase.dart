@@ -133,8 +133,13 @@ class FakePhoneCloud {
   final List<_Pending> _queue = [];
   final _changes = StreamController<void>.broadcast(sync: true);
   final _authChanges = StreamController<UserPlatform?>.broadcast();
+  final _tokenChanges = StreamController<UserPlatform?>.broadcast();
   bool _online = true;
   FakeAccount? account;
+
+  void emitTokenRefresh() {
+    _tokenChanges.add(account == null ? null : _User(this, account!));
+  }
 
   FirebaseFirestore get firestore => FirebaseFirestore.instanceFor(app: app);
   FirebaseAuth get auth => FirebaseAuth.instanceFor(app: app);
@@ -224,7 +229,9 @@ class FakePhoneCloud {
   void _setAccount(FakeAccount? next) {
     account = next;
     if (_online) _flush();
-    _authChanges.add(next == null ? null : _User(this, next));
+    final user = next == null ? null : _User(this, next);
+    _authChanges.add(user);
+    _tokenChanges.add(user);
   }
 
   static FirebaseException _denied() =>
@@ -255,7 +262,7 @@ class FakePhoneCloud {
               place.putIfAbsent(step, () => <String, dynamic>{})
                   as Map<String, dynamic>;
         }
-        _put(place, steps.last, value, now);
+        _put(place, steps.last, value, now, mergeMaps: op.merge);
       });
       target[op.path] = doc;
     }
@@ -265,15 +272,24 @@ class FakePhoneCloud {
     Map<String, dynamic> place,
     String key,
     dynamic value,
-    DateTime now,
-  ) {
+    DateTime now, {
+    bool mergeMaps = false,
+  }) {
     final change = value is FieldValuePlatform
         ? FieldValuePlatform.getDelegate(value)
         : value;
     if (change is! MethodChannelFieldValue) {
-      place[key] = value is Map
-          ? _copy(Map<String, dynamic>.from(value))
-          : value;
+      if (value is Map) {
+        final targetMap = mergeMaps && place[key] is Map
+            ? Map<String, dynamic>.from(place[key] as Map)
+            : <String, dynamic>{};
+        value.forEach(
+          (k, v) => _put(targetMap, '$k', v, now, mergeMaps: mergeMaps),
+        );
+        place[key] = targetMap;
+      } else {
+        place[key] = value;
+      }
       return;
     }
     final before = place[key];
@@ -357,6 +373,16 @@ class _Firestore extends FirebaseFirestorePlatform {
 
   @override
   WriteBatchPlatform batch() => _Batch(phone);
+
+  @override
+  Future<void> disableNetwork() async {
+    phone.goOffline();
+  }
+
+  @override
+  Future<void> enableNetwork() async {
+    await phone.goOnline();
+  }
 
   @override
   Future<void> waitForPendingWrites() async {
@@ -482,6 +508,15 @@ class _Collection extends CollectionReferencePlatform {
   QueryPlatform where(List<List<dynamic>> conditions) => _all.where(conditions);
 
   @override
+  bool get isCollectionGroupQuery => false;
+
+  @override
+  QueryPlatform startAfterDocument(
+    List<dynamic> orders,
+    List<dynamic> values,
+  ) => _all.startAfterDocument(orders, values);
+
+  @override
   Future<QuerySnapshotPlatform> get([
     GetOptions options = const GetOptions(),
   ]) => _all.get(options);
@@ -512,39 +547,92 @@ class _Query extends QueryPlatform {
   QueryPlatform where(List<List<dynamic>> conditions) =>
       _with('where', conditions);
 
+  @override
+  bool get isCollectionGroupQuery => false;
+
+  @override
+  QueryPlatform startAfterDocument(
+    List<dynamic> orders,
+    List<dynamic> values,
+  ) => _Query(firestore as _Firestore, path, {
+    ...parameters,
+    'orderBy': orders.toList(),
+    'startAfter': values.toList(),
+  });
+
   List<MapEntry<String, Map<String, dynamic>>> _match(
     Map<String, Map<String, dynamic>> docs,
   ) {
-    Object? field(Map<String, dynamic> data, Object? name) =>
-        data[name is FieldPath ? name.components.join('.') : '$name'];
+    Object? field(MapEntry<String, Map<String, dynamic>> entry, Object? name) {
+      if (name == FieldPath.documentId || name == '__name__') {
+        return entry.key.split('/').last;
+      }
+      return entry.value[name is FieldPath
+          ? name.components.join('.')
+          : '$name'];
+    }
+
     var found = [
       for (final e in docs.entries)
         if (e.key.startsWith('$path/') &&
             !e.key.substring(path.length + 1).contains('/') &&
             (parameters['where'] as List).every((c) {
               final [name, op, wanted] = c as List;
-              final actual = field(e.value, name);
+              final actual = field(e, name);
               return switch (op) {
                 'array-contains' =>
                   (actual as List?)?.contains(wanted) ?? false,
                 '==' => actual == wanted,
                 '>=' => (actual as Comparable).compareTo(wanted) >= 0,
+                '>' => (actual as Comparable).compareTo(wanted) > 0,
+                '<' => (actual as Comparable).compareTo(wanted) < 0,
+                '<=' => (actual as Comparable).compareTo(wanted) <= 0,
                 _ => throw UnimplementedError('Syarat $op belum ditiru'),
               };
             }))
           e,
     ];
-    for (final [name, descending] in parameters['orderBy'] as List) {
+    final orders = (parameters['orderBy'] as List).cast<List<dynamic>>();
+    if (orders.isNotEmpty) {
       found.sort((a, b) {
-        final order = (field(a.value, name) as Comparable).compareTo(
-          field(b.value, name),
-        );
-        return descending == true ? -order : order;
+        for (final [name, descending] in orders) {
+          final order = (field(a, name) as Comparable).compareTo(
+            field(b, name),
+          );
+          if (order != 0) return descending == true ? -order : order;
+        }
+        final lastDesc = orders.last[1] == true;
+        final idOrder = a.key.split('/').last.compareTo(b.key.split('/').last);
+        return lastDesc ? -idOrder : idOrder;
       });
+    }
+    final cursor = parameters['startAfter'] as List?;
+    if (cursor != null && cursor.isNotEmpty) {
+      found = [
+        for (final e in found)
+          if (_isAfterCursor(e, orders, cursor, field)) e,
+      ];
     }
     final limit = parameters['limit'] as int?;
     if (limit != null) found = found.take(limit).toList();
     return found;
+  }
+
+  static bool _isAfterCursor(
+    MapEntry<String, Map<String, dynamic>> entry,
+    List<List<dynamic>> orders,
+    List<dynamic> cursor,
+    Object? Function(MapEntry<String, Map<String, dynamic>>, Object?) field,
+  ) {
+    final len = orders.length < cursor.length ? orders.length : cursor.length;
+    for (var i = 0; i < len; i++) {
+      final [name, descending] = orders[i];
+      final actual = field(entry, name) as Comparable;
+      final target = cursor[i] as Comparable;
+      final cmp = actual.compareTo(target);
+      if (cmp != 0) return descending == true ? cmp < 0 : cmp > 0;
+    }
+    return false;
   }
 
   QuerySnapshotPlatform _snapshot({required bool isFromCache}) {
@@ -565,6 +653,14 @@ class _Query extends QueryPlatform {
       throw FakePhoneCloud._denied();
     }
     final found = _match(phone.server.docs);
+    // Kueri server yang lengkap harus membuang dokumen yang sudah dihapus.
+    final missing = _match(phone._known)
+        .where((entry) => !phone.server.docs.containsKey(entry.key))
+        .map((entry) => entry.key)
+        .toList();
+    for (final key in missing) {
+      phone._known.remove(key);
+    }
     // Kueri kosong tetap dihitung satu kali baca.
     phone.server.reads += found.isEmpty ? 1 : found.length;
     for (final e in found) {
@@ -593,7 +689,8 @@ class _Query extends QueryPlatform {
           phone._known[e.key] = _copy(e.value);
         }
       }
-      final next = '${_match(phone._view)}';
+      final next =
+          '${_match(phone._view)}${includeMetadataChanges ? phone.isOnline : ""}';
       if (next == shown) return;
       shown = next;
       out.add(_snapshot(isFromCache: !phone.isOnline));
@@ -653,6 +750,13 @@ class _Auth extends FirebaseAuthPlatform {
     // Berlangganan sejak awal, supaya kabar masuk tidak ada yang terlewat.
     out.add(currentUser);
     final sub = phone._authChanges.stream.listen(out.add);
+    out.onCancel = sub.cancel;
+  });
+
+  @override
+  Stream<UserPlatform?> idTokenChanges() => Stream.multi((out) {
+    out.add(currentUser);
+    final sub = phone._tokenChanges.stream.listen(out.add);
     out.onCancel = sub.cancel;
   });
 

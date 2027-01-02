@@ -215,15 +215,16 @@ class _SharedInvitePageState extends State<SharedInvitePage> {
   }
 
   Future<void> _share(SharedInvite invite) async {
-    final box = context.findRenderObject() as RenderBox?;
+    final renderObject = context.findRenderObject();
+    final origin = renderObject is RenderBox && renderObject.hasSize
+        ? renderObject.localToGlobal(Offset.zero) & renderObject.size
+        : null;
     await Share.share(
       'Yuk catat bareng di dompet "${invite.walletName}".\n\n'
       'Buka Rupopi, masuk ke tab Dompet, pilih "Gabung pakai kode", lalu isi:\n'
       '${invite.spaced}\n\n'
       'Kodenya berlaku 24 jam, khusus untuk kamu.',
-      sharePositionOrigin: box == null
-          ? null
-          : box.localToGlobal(Offset.zero) & box.size,
+      sharePositionOrigin: origin,
     );
   }
 

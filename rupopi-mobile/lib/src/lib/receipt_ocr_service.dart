@@ -93,7 +93,9 @@ class ReceiptOcrService {
         }
       } catch (error) {
         // Foto yang tidak bisa diolah tetap punya hasil baca pertamanya.
-        debugPrint('Penjernihan struk dilewati: $error');
+        if (kDebugMode) {
+          debugPrint('Penjernihan struk dilewati: ${error.runtimeType}');
+        }
       }
       return result;
     } finally {
@@ -119,7 +121,9 @@ class ReceiptOcrService {
       } catch (error) {
         // Hasil baca yang sudah ada tetap dipakai.
         if (readings.isEmpty) rethrow;
-        debugPrint('Pembacaan ulang struk dilewati: $error');
+        if (kDebugMode) {
+          debugPrint('Pembacaan ulang struk dilewati: ${error.runtimeType}');
+        }
         break;
       }
       if (_isConvincing(combine())) break;

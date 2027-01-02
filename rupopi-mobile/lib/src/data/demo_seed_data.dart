@@ -98,10 +98,18 @@ class DemoSeedData {
         isFromReceipt: true,
         receiptItems: const [
           ReceiptLineItem(name: 'Susu Ultra 1L', quantity: 2, price: 38000),
-          ReceiptLineItem(name: 'Indomie Goreng 5pcs', quantity: 1, price: 16500),
+          ReceiptLineItem(
+            name: 'Indomie Goreng 5pcs',
+            quantity: 1,
+            price: 16500,
+          ),
           ReceiptLineItem(name: 'Minyak Goreng 2L', quantity: 1, price: 39000),
           ReceiptLineItem(name: 'Telur Omega 10pcs', quantity: 1, price: 32000),
-          ReceiptLineItem(name: 'Roti Tawar Sari Roti', quantity: 1, price: 23000),
+          ReceiptLineItem(
+            name: 'Roti Tawar Sari Roti',
+            quantity: 1,
+            price: 23000,
+          ),
         ],
       ),
       TransactionModel(

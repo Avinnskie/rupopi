@@ -36,14 +36,14 @@ class VoucherInsightPage extends StatelessWidget {
     );
     if (insight.isEmpty) {
       // Terjadi kalau transaksi terakhirnya dihapus dari halaman ini.
-      return const SakuPage(
+      return SakuPage(
         title: 'Hemat Voucher',
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 48),
+          padding: const EdgeInsets.symmetric(vertical: 48),
           child: Text(
             'Tidak ada voucher di periode ini.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: SakuColors.inkMuted, fontSize: 13.5),
+            style: const TextStyle(color: SakuColors.inkMuted, fontSize: 13.5),
           ),
         ),
       );

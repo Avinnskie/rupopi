@@ -40,6 +40,8 @@ class TransactionsSection extends StatefulWidget {
 }
 
 class _TransactionsSectionState extends State<TransactionsSection> {
+  static const _pageSize = 150;
+  int _visibleCount = _pageSize;
   TxFilter _filter = TxFilter.all;
   late bool _showSearch;
   String _query = '';
@@ -116,11 +118,15 @@ class _TransactionsSectionState extends State<TransactionsSection> {
         ? allFiltered.take(widget.maxPreviewItems).toList()
         : allFiltered;
 
-    // Group transactions by date header preserving chronological order
+    // Header tetap menghitung seluruh hari, termasuk baris di halaman berikut.
     final grouped = <String, List<TransactionModel>>{};
-    for (final tx in items) {
+    final visibleByDay = <String, int>{};
+    for (final (index, tx) in items.indexed) {
       final label = _dateGroupHeader(tx.occurredAt);
       grouped.putIfAbsent(label, () => []).add(tx);
+      if (index < _visibleCount) {
+        visibleByDay[label] = (visibleByDay[label] ?? 0) + 1;
+      }
     }
 
     return Padding(
@@ -330,13 +336,14 @@ class _TransactionsSectionState extends State<TransactionsSection> {
                 );
               })
             else
-              ...grouped.entries.map((entry) {
+              ...visibleByDay.entries.map((entry) {
+                final day = grouped[entry.key]!;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _DayHeader(label: entry.key, items: entry.value),
-                    ...List.generate(entry.value.length, (i) {
-                      final tx = entry.value[i];
+                    _DayHeader(label: entry.key, items: day),
+                    ...List.generate(entry.value, (i) {
+                      final tx = day[i];
                       final wallet = widget.walletsById[tx.walletId];
                       return Column(
                         children: [
@@ -347,7 +354,7 @@ class _TransactionsSectionState extends State<TransactionsSection> {
                             showPlainType: false,
                             onTap: () => _openDetail(tx),
                           ),
-                          if (i < entry.value.length - 1)
+                          if (i < entry.value - 1)
                             const Divider(
                               height: 1,
                               indent: 58,
@@ -359,6 +366,13 @@ class _TransactionsSectionState extends State<TransactionsSection> {
                   ],
                 );
               }),
+            if (!widget.compactHomeMode && items.length > _visibleCount)
+              Center(
+                child: TextButton(
+                  onPressed: () => setState(() => _visibleCount += _pageSize),
+                  child: const Text('Muat lebih banyak'),
+                ),
+              ),
           ],
         ),
       ),
@@ -384,27 +398,57 @@ class _DayHeader extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: SakuColors.inkSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final hasTotals = income > 0 || expense > 0;
+          final maxTotalsWidth = constraints.hasBoundedWidth
+              ? constraints.maxWidth * 0.65
+              : 200.0;
+          return Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: SakuColors.inkSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
-          ),
-          if (income > 0)
-            Text(
-              '+${SakuFormatters.rupiah(income)}',
-              style: _totalStyle.copyWith(color: SakuColors.positive),
-            ),
-          if (income > 0 && expense > 0) const SizedBox(width: 10),
-          if (expense > 0)
-            Text('-${SakuFormatters.rupiah(expense)}', style: _totalStyle),
-        ],
+              if (hasTotals) const SizedBox(width: 8),
+              if (hasTotals)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxTotalsWidth),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (income > 0)
+                          Text(
+                            '+${SakuFormatters.rupiah(income)}',
+                            style: _totalStyle.copyWith(
+                              color: SakuColors.positive,
+                            ),
+                          ),
+                        if (income > 0 && expense > 0)
+                          const SizedBox(width: 10),
+                        if (expense > 0)
+                          Text(
+                            '-${SakuFormatters.rupiah(expense)}',
+                            style: _totalStyle,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/browser_page.dart';
 import 'package:sakuflow/src/lib/device_data_guard.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/quick_voice_host.dart';
 import 'package:sakuflow/src/lib/rive_runtime_service.dart';
 import 'package:sakuflow/src/lib/voice_speech_service.dart';
@@ -24,15 +25,27 @@ import 'src/components/providers/index.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Dimuat sebelum layar pertama, supaya mode gelap tidak diawali kilatan putih.
-  final appearance = AppearanceProvider();
-  await appearance.load();
-  SystemChrome.setSystemUIOverlayStyle(SakuTheme.overlayStyle);
+  // Pasang penangkap error global anonim sejak awal (tanpa PII / data keuangan).
+  ProductAnalytics.instance.installGlobalErrorHandlers();
 
+  final appearance = AppearanceProvider();
+  final appLock = AppLockProvider();
+
+  // Muat tema, kunci aplikasi, preferensi analitik, dan Firebase secara paralel
+  // agar startup (terutama PWA iPhone) tidak tertahan proses berurutan.
+  // Rive sengaja tidak memblokir runApp() — jika .riv tidak ada, fallback
+  // vektor langsung aktif tanpa mengunduh WASM.
   await Future.wait<void>([
+    appearance.load(),
+    appLock.load(),
+    ProductAnalytics.instance.initialize(
+      endpointUrl: 'https://www.rupopi.com/api/telemetry/events/',
+    ),
     FirebaseBootstrap.tryInitialize(),
-    RiveRuntimeService.warmUp().then((_) {}),
   ]);
+  SystemChrome.setSystemUIOverlayStyle(SakuTheme.overlayStyle);
+  unawaited(RiveRuntimeService.warmUp());
+  ProductAnalytics.instance.log(ProductEvent.appOpened());
 
   if (AppPlatform.isWeb && !FirebaseBootstrap.isInitialized) {
     runApp(const ConnectionNeededApp(onRetry: reloadPage));
@@ -47,10 +60,6 @@ Future<void> main() async {
   } catch (_) {
     // Jangan sampai aplikasi gagal terbuka hanya karena pemeriksaan ini.
   }
-
-  // Dimuat sebelum layar pertama, supaya saldo tidak sempat terlihat.
-  final appLock = AppLockProvider();
-  await appLock.load();
 
   runApp(RupopiApp(appLock: appLock, appearance: appearance));
 }
@@ -107,8 +116,14 @@ class RupopiApp extends StatelessWidget {
           },
         ),
         ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
+        ChangeNotifierProvider<BetaAccessProvider>(
+          create: (_) => BetaAccessProvider(),
+        ),
         ChangeNotifierProvider<SharedWalletProvider>(
           create: (_) => SharedWalletProvider(),
+        ),
+        ChangeNotifierProvider<SplitBillProvider>(
+          create: (_) => SplitBillProvider(),
         ),
         ChangeNotifierProvider<FinanceProvider>(
           create: (context) =>

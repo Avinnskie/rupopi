@@ -11,10 +11,13 @@ import 'package:sakuflow/src/lib/purchase_verdict.dart';
 import 'package:sakuflow/src/lib/receipt_ocr_service.dart';
 
 import '../../data/category_catalog.dart';
+import '../../data/planned_purchase_model.dart';
+import '../../data/savings_goal_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
 import 'replan_recovery_page.dart';
+import 'savings_goal_pages.dart';
 import 'share_verdict_page.dart';
 import 'wallet_setup_pages.dart';
 
@@ -467,6 +470,66 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: TextButton.icon(
+            onPressed: () async {
+              final itemTitle = _titleCtrl.text.trim().isEmpty
+                  ? 'Wishlist Belanja'
+                  : _titleCtrl.text.trim();
+              final messengerContext = context;
+              ({
+                PlannedPurchaseModel wishlist,
+                SavingsGoalModel goal,
+              })? savedResult;
+              final isSaved = await trySaving(messengerContext, () async {
+                savedResult = await provider.saveWishlistAndStartSaving(
+                  title: itemTitle,
+                  categoryId: _categoryId,
+                  price: itemPrice,
+                  alternativePrice: sim.alternativePrice,
+                  reviewDate: summary.nextAllowanceDate,
+                  note: sim.isAffordable
+                      ? 'Wishlist Coba Dulu · sedang ditabung'
+                      : 'Wishlist Coba Dulu · kurang ${SakuFormatters.rupiah(sim.shortfall)}',
+                );
+              });
+              final result = savedResult;
+              if (!isSaved || result == null || !context.mounted) return;
+              SakuToast.show(
+                context,
+                title: 'Wishlist Masuk ke Tabungan',
+                subtitle:
+                    'Target "${result.goal.title}" siap ditabung bareng Rupi',
+                icon: Icons.savings_rounded,
+              );
+              await SakuPage.replace(
+                context,
+                (_) => SavingsGoalPage(goal: result.goal),
+              );
+            },
+            style: TextButton.styleFrom(
+              backgroundColor: SakuColors.rupiSoft,
+              foregroundColor: SakuColors.ink,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            icon: const Icon(
+              Icons.savings_outlined,
+              size: 17,
+              color: SakuColors.rupiDeep,
+            ),
+            label: const Text(
+              'Nabung untuk Wishlist',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            ),
+          ),
         ),
         if (provider.activeWallets.isNotEmpty && !sim.isAffordable)
           SizedBox(

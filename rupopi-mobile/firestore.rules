@@ -7,10 +7,12 @@ service cloud.firestore {
     // Assumed Data Model (Rupopi / formerly SakuFlow Personal Finance)
     // =========================================================================
     //
-    // Security posture: Strictly single-user ownership under /users/{userId}.
+    // Access requires a server-issued session claim and active entitlement.
+    // The session is a bearer credential, not hardware attestation.
+    // Strictly single-user ownership under /users/{userId}.
     // The only data readable by other people is /shared_wallets, and only by
-    // the people listed in that wallet's memberIds (see 10 and 11 below).
-    // All other collections outside /users/{userId} are denied by default.
+    // active beta users listed in that wallet's memberIds (see 12 and 13 below).
+    // All other collections are denied by default.
     //
     // 1. Collection: /users/{userId}
     //    Document ID: Firebase Auth UID (must equal request.auth.uid)
@@ -145,9 +147,36 @@ service cloud.firestore {
     //      - createdAt: timestamp (required, immutable on update)
     //      - updatedAt: timestamp (required)
     //
-    // 10. Collection: /shared_wallets/{walletId}
-    //     A wallet recorded together. Its balance and entries never mix with
-    //     anyone's /users data.
+    // 10. Collection: /users/{userId}/split_bills/{billId}
+    //     Document ID: UUID / billId
+    //     Fields:
+    //      - id: string (required, immutable, == billId, 1..128 chars)
+    //      - title: string (required, 1..120 chars)
+    //      - merchant: string | null (optional/nullable, <= 120 chars)
+    //      - walletId: string | null (optional/nullable, <= 64 chars)
+    //      - sharedWalletId: string | null (optional/nullable, <= 64 chars)
+    //      - sourceTransactionId: string | null (optional/nullable, <= 128 chars)
+    //      - payerId: string (required, 1..64 chars)
+    //      - method: string (required, enum: 'equal' | 'byItem' | 'customAmount' | 'percentage')
+    //      - status: string (required, enum: 'draft' | 'open' | 'settled' | 'cancelled')
+    //      - subtotal: number (required, >= 0, <= 1e15)
+    //      - taxAmount: number (required, >= 0, <= 1e15)
+    //      - serviceChargeAmount: number (required, >= 0, <= 1e15)
+    //      - discountAmount: number (required, >= 0, <= 1e15)
+    //      - totalAmount: number (required, >= 0, <= 1e15)
+    //      - participants: list (required, size 1..30)
+    //      - items: list (required, size <= 100)
+    //      - note: string | null (optional/nullable, <= 500 chars)
+    //      - occurredAt: timestamp (required)
+    //      - createdAt: timestamp (required, immutable on update)
+    //      - updatedAt: timestamp (required)
+    //
+    // 11. Legacy /users/{userId}/meta/summary. Only deletion is supported.
+    //     Reports derive from the complete transaction collection.
+    //
+    // 12. Collection: /shared_wallets/{walletId}
+    //     A wallet recorded together among active beta users. Its balance and
+    //     entries never mix with anyone's /users data.
     //     Fields:
     //      - id, name, themeKey, balance
     //      - ownerId: string (must be in memberIds)
@@ -159,9 +188,23 @@ service cloud.firestore {
     //     Subcollection /entries/{entryId}: a transaction plus createdBy.
     //     Entries cannot be edited, only deleted by the person who wrote them.
     //
-    // 11. Collection: /wallet_invites/{code}
-    //     Single-use code for one person. Cannot be listed, only fetched by
-    //     someone who already knows it. Deleted in the same batch as joining.
+    // 13. Collection: /wallet_invites/{code}
+    //     Single-use code for one active beta user. Cannot be listed, only fetched
+    //     by someone who already knows it. Deleted in the same batch as joining.
+    //
+    // 14. Collection: /beta_access/{userId}
+    //     Server-managed closed-beta entitlement & active-session/device gating.
+    //     Document ID: Firebase Auth UID.
+    //     Access: Signed-in user may ONLY `get` their own document so the client
+    //     can render gate, device-transfer, or account-deletion UI. `list` and
+    //     all client writes (`create`, `update`, `delete`) are strictly denied
+    //     (Admin SDK / trusted backend ONLY).
+    //     Fields checked by rules:
+    //      - status: string (must equal 'active' to unlock protected paths)
+    //      - sessionId: matches the claim issued only via a custom token.
+    //      - activeDeviceId: installation identifier for the client gate.
+    //      - sessionMinAuthTime: optional minimum auth_time in seconds.
+    //      - internalDev: explicit exception for migrated internal accounts.
     //
     // =========================================================================
 
@@ -173,8 +216,46 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function betaAccessPath() {
+      return /databases/$(database)/documents/beta_access/$(request.auth.uid);
+    }
+
+    function hasValidBetaDevice(access) {
+      return (('internalDev' in access && access.internalDev == true) ||
+          ('sessionId' in access && access.sessionId is string &&
+            access.sessionId.size() > 0 &&
+            'sessionId' in request.auth.token &&
+            request.auth.token.sessionId == access.sessionId &&
+            access.activeDeviceId is string &&
+            request.auth.token.activeDeviceId == access.activeDeviceId)) &&
+        (!('sessionMinAuthTime' in access) ||
+          access.sessionMinAuthTime == null ||
+          (access.sessionMinAuthTime is int &&
+            'auth_time' in request.auth.token &&
+            request.auth.token.auth_time is int &&
+            request.auth.token.auth_time >= access.sessionMinAuthTime));
+    }
+
+    function isActiveBetaDocument() {
+      let access = get(betaAccessPath()).data;
+      return access is map &&
+        'status' in access &&
+        access.status == 'active' &&
+        hasValidBetaDevice(access);
+    }
+
+    // Fail-closed closed-beta entitlement & active-session/device gate.
+    // Path /beta_access/$(uid) is cached per request/batch by Firestore Rules.
+    function hasBetaAccess() {
+      return isAuthenticated() &&
+        exists(betaAccessPath()) &&
+        isActiveBetaDocument();
+    }
+
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isAuthenticated() &&
+        request.auth.uid == userId &&
+        hasBetaAccess();
     }
 
     function uidUnchanged() {
@@ -295,14 +376,19 @@ service cloud.firestore {
 
     function isValidUrl(url) {
       return url is string &&
-        (url.matches('^https://.*') || url.matches('^http://.*'));
+        url.matches('^https?://.*');
+    }
+
+    function isValidNullableUrlVal(val, maxLen) {
+      return val == null ||
+        (val is string &&
+         val.size() <= maxLen &&
+         (val.size() == 0 || val.matches('^https?://.*')));
     }
 
     function isValidNullableUrl(data, field, maxLen) {
       return !(field in data) ||
-        data[field] == null ||
-        (validString(data[field], 0, maxLen) &&
-         (data[field].size() == 0 || isValidUrl(data[field])));
+        isValidNullableUrlVal(data[field], maxLen);
     }
 
     function isValidPlanTierOnCreate(data) {
@@ -718,6 +804,86 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSplitBill(data, billId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'title',
+          'merchant',
+          'walletId',
+          'sharedWalletId',
+          'sourceTransactionId',
+          'payerId',
+          'method',
+          'status',
+          'subtotal',
+          'taxAmount',
+          'serviceChargeAmount',
+          'discountAmount',
+          'totalAmount',
+          'participants',
+          'items',
+          'note',
+          'occurredAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'title',
+          'payerId',
+          'method',
+          'status',
+          'subtotal',
+          'taxAmount',
+          'serviceChargeAmount',
+          'discountAmount',
+          'totalAmount',
+          'participants',
+          'items',
+          'occurredAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidDocId(data.id, billId) &&
+        validString(data.title, 1, 120) &&
+        isValidNullableString(data, 'merchant', 0, 120) &&
+        isValidNullableString(data, 'walletId', 0, 64) &&
+        isValidNullableString(data, 'sharedWalletId', 0, 64) &&
+        isValidNullableString(data, 'sourceTransactionId', 0, 128) &&
+        validString(data.payerId, 1, 64) &&
+        data.method is string &&
+        data.method in ['equal', 'byItem', 'customAmount', 'percentage'] &&
+        data.status is string &&
+        data.status in ['draft', 'open', 'settled', 'cancelled'] &&
+        isValidNonNegativeAmount(data.subtotal) &&
+        isValidNonNegativeAmount(data.taxAmount) &&
+        isValidNonNegativeAmount(data.serviceChargeAmount) &&
+        isValidNonNegativeAmount(data.discountAmount) &&
+        isValidNonNegativeAmount(data.totalAmount) &&
+        data.participants is list &&
+        data.participants.size() >= 1 &&
+        data.participants.size() <= 30 &&
+        data.items is list &&
+        data.items.size() <= 100 &&
+        isValidNullableString(data, 'note', 0, 500) &&
+        data.occurredAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Server-Managed Closed Beta Entitlement (/beta_access/{userId})
+    // =========================================================================
+
+    match /beta_access/{userId} {
+      // Signed-in users (including unapproved, suspended, revoked, or wrong-device
+      // sessions) may read ONLY their own status doc to render gate/recovery UI.
+      allow get: if isAuthenticated() && request.auth.uid == userId;
+      allow list: if false;
+      // Admin SDK / trusted backend ONLY; clients can never self-approve or alter state.
+      allow create, update, delete: if false;
+    }
+
     // =========================================================================
     // Collection Rules (Strict Single-User Ownership under /users/{userId})
     // =========================================================================
@@ -752,11 +918,10 @@ service cloud.firestore {
         allow create: if isOwner(userId) &&
           uidUnchanged() &&
           isValidTransaction(request.resource.data, transactionId);
-        allow update: if isOwner(userId) &&
-          uidNotModified() &&
-          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
-          isValidTransaction(request.resource.data, transactionId);
-        allow delete: if isOwner(userId);
+        // Corrections use a reversal and a new ID. A repeated set/delete
+        // must reject the entire batch, including its wallet increments.
+        allow update: if false;
+        allow delete: if isOwner(userId) && resource != null;
       }
 
       match /savings_goals/{goalId} {
@@ -833,6 +998,22 @@ service cloud.firestore {
           isValidPlannedPurchase(request.resource.data, itemId);
         allow delete: if isOwner(userId);
       }
+
+      match /split_bills/{billId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidSplitBill(request.resource.data, billId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+          isValidSplitBill(request.resource.data, billId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /meta/{docId} {
+        allow delete: if isOwner(userId) && docId == 'summary';
+      }
     }
 
     // =========================================================================
@@ -848,6 +1029,8 @@ service cloud.firestore {
 
     function isSharedMember(walletId) {
       return isAuthenticated() &&
+        hasBetaAccess() &&
+        exists(sharedWalletPath(walletId)) &&
         request.auth.uid in get(sharedWalletPath(walletId)).data.memberIds;
     }
 
@@ -862,7 +1045,8 @@ service cloud.firestore {
     }
 
     function isValidSharedWallet(data, walletId) {
-      return hasOnlyAllowedFields([
+      let keys = data.keys();
+      return keys.hasOnly([
           'id',
           'name',
           'themeKey',
@@ -874,7 +1058,7 @@ service cloud.firestore {
           'createdAt',
           'updatedAt'
         ]) &&
-        hasRequiredFields([
+        keys.hasAll([
           'id',
           'name',
           'themeKey',
@@ -887,6 +1071,7 @@ service cloud.firestore {
         ]) &&
         isValidDocId(data.id, walletId) &&
         validString(data.name, 1, 80) &&
+        data.themeKey is string &&
         data.themeKey in ['yellow', 'mint', 'blue', 'violet', 'coral'] &&
         isValidNumberRange(data.balance, -1000000000000000, 1000000000000000) &&
         data.memberIds is list &&
@@ -900,84 +1085,92 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
-    // Everything that changed in this update.
-    function sharedChanges() {
-      return request.resource.data.diff(resource.data).affectedKeys();
-    }
-
-    // Whose entry in the members map changed.
-    function changedMembers() {
-      return request.resource.data.members.diff(resource.data.members).affectedKeys();
-    }
-
-    // Any member moves the balance, always together with an entry.
-    function isBalanceUpdate(uid) {
-      return uid in resource.data.memberIds &&
-        sharedChanges().hasOnly(['balance', 'updatedAt']);
+    // Any active member moves the balance, always together with an entry.
+    function isBalanceUpdate(changes) {
+      return changes.hasOnly(['balance', 'updatedAt']);
     }
 
     // The owner renames or recolors the wallet.
-    function isOwnerEdit(uid) {
-      return uid == resource.data.ownerId &&
-        sharedChanges().hasOnly(['name', 'themeKey', 'updatedAt']);
+    function isOwnerEdit(uid, oldData, changes) {
+      return uid == oldData.ownerId &&
+        changes.hasOnly(['name', 'themeKey', 'updatedAt']);
     }
 
-    // A member refreshes their own name and photo.
-    function isOwnProfileUpdate(uid) {
-      return uid in resource.data.memberIds &&
-        sharedChanges().hasOnly(['members', 'updatedAt']) &&
-        changedMembers().hasOnly([uid]) &&
-        isValidSharedMember(request.resource.data.members[uid]) &&
-        !('leftAt' in request.resource.data.members[uid]) &&
-        request.resource.data.members[uid].joinedAt == resource.data.members[uid].joinedAt;
+    // An active member refreshes their own name and photo.
+    function isOwnProfileUpdate(uid, oldData, newData, changes) {
+      return changes.hasOnly(['members', 'updatedAt']) &&
+        newData.members.diff(oldData.members).affectedKeys().hasOnly([uid]) &&
+        isValidSharedMember(newData.members[uid]) &&
+        !('leftAt' in newData.members[uid]) &&
+        newData.members[uid].joinedAt == oldData.members[uid].joinedAt;
     }
 
-    // Someone new joins with a code made by the current owner. The code must
-    // be gone once this batch is done, so it works exactly once.
-    function isJoining(uid) {
-      let code = request.resource.data.joinCode;
-      let invite = get(invitePath(code)).data;
-      return !(uid in resource.data.memberIds) &&
-        sharedChanges().hasOnly(['memberIds', 'members', 'joinCode', 'updatedAt']) &&
-        request.resource.data.memberIds == resource.data.memberIds.concat([uid]) &&
-        changedMembers().hasOnly([uid]) &&
-        isValidSharedMember(request.resource.data.members[uid]) &&
-        !('leftAt' in request.resource.data.members[uid]) &&
-        invite.walletId == resource.data.id &&
-        invite.createdBy == resource.data.ownerId &&
-        invite.expiresAt > request.time &&
-        !existsAfter(invitePath(code));
+    // Validates the single departed member entry for either leaving (target == uid)
+    // or owner removal (target != uid, owner keeps ownerId & target's name intact).
+    function isValidDepartedMember(uid, target, oldData, newData) {
+      return newData.members.diff(oldData.members).affectedKeys().hasOnly([target]) &&
+        target in newData.members &&
+        isValidSharedMember(newData.members[target]) &&
+        'leftAt' in newData.members[target] &&
+        (target == uid
+          ? (uid == oldData.ownerId || newData.ownerId == oldData.ownerId)
+          : (uid == oldData.ownerId &&
+             newData.ownerId == oldData.ownerId &&
+             newData.members[target].name == oldData.members[target].name));
     }
 
-    // One person, and only that person, is gone from memberIds.
-    function isWithout(uid) {
-      return uid in resource.data.memberIds &&
-        !(uid in request.resource.data.memberIds) &&
-        request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1 &&
-        resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
-        changedMembers().hasOnly([uid]) &&
-        isValidSharedMember(request.resource.data.members[uid]) &&
-        'leftAt' in request.resource.data.members[uid];
+    function isSingleDeparture(uid, oldData, newData, gone) {
+      return gone.size() == 1 &&
+        isValidDepartedMember(uid, gone[0], oldData, newData);
     }
 
-    // A member leaves. An owner who leaves hands the wallet to someone still in
-    // it (isValidSharedWallet keeps ownerId inside memberIds).
-    function isLeaving(uid) {
-      return isWithout(uid) &&
-        sharedChanges().hasOnly(['memberIds', 'members', 'ownerId', 'updatedAt']) &&
-        (uid == resource.data.ownerId ||
-          request.resource.data.ownerId == resource.data.ownerId);
+    // Unifies isLeaving and isRemoving so members.diff() and isValidSharedMember()
+    // are evaluated once, guarded behind cheap affectedKeys and memberIds checks.
+    function isMemberDeparture(uid, oldData, newData, changes) {
+      return changes.hasOnly(['memberIds', 'members', 'ownerId', 'updatedAt']) &&
+        newData.memberIds.size() == oldData.memberIds.size() - 1 &&
+        oldData.memberIds.hasAll(newData.memberIds) &&
+        isSingleDeparture(uid, oldData, newData, oldData.memberIds.removeAll(newData.memberIds));
     }
 
-    // The owner removes somebody else, without touching their name.
-    function isRemoving(uid) {
-      let gone = resource.data.memberIds.removeAll(request.resource.data.memberIds);
-      return uid == resource.data.ownerId &&
-        gone.size() == 1 &&
-        gone[0] != uid &&
-        sharedChanges().hasOnly(['memberIds', 'members', 'updatedAt']) &&
-        isWithout(gone[0]) &&
-        request.resource.data.members[gone[0]].name == resource.data.members[gone[0]].name;
+    function isMatchingInvite(invite, oldData) {
+      return invite.walletId == oldData.id &&
+        invite.createdBy == oldData.ownerId &&
+        invite.expiresAt > request.time;
+    }
+
+    function isValidJoinInvite(code, oldData) {
+      let path = invitePath(code);
+      return exists(path) &&
+        !existsAfter(path) &&
+        isMatchingInvite(get(path).data, oldData);
+    }
+
+    // Someone new joins with a single-use code made by the current owner.
+    // Cheap key/member guards run before members.diff() and invite lookups.
+    function isJoining(uid, oldData, newData, changes) {
+      return changes.hasOnly(['memberIds', 'members', 'joinCode', 'updatedAt']) &&
+        'joinCode' in newData &&
+        newData.joinCode is string &&
+        newData.joinCode.matches('^[A-HJKMNP-Z2-9]{8}$') &&
+        newData.memberIds == oldData.memberIds.concat([uid]) &&
+        newData.members.diff(oldData.members).affectedKeys().hasOnly([uid]) &&
+        isValidSharedMember(newData.members[uid]) &&
+        !('leftAt' in newData.members[uid]) &&
+        isValidJoinInvite(newData.joinCode, oldData);
+    }
+
+    function canUpdateSharedWallet(uid, walletId) {
+      let oldData = resource.data;
+      let newData = request.resource.data;
+      let changes = newData.diff(oldData).affectedKeys();
+      return isValidSharedWallet(newData, walletId) &&
+        (uid in oldData.memberIds
+          ? (isBalanceUpdate(changes) ||
+             isOwnerEdit(uid, oldData, changes) ||
+             isOwnProfileUpdate(uid, oldData, newData, changes) ||
+             isMemberDeparture(uid, oldData, newData, changes))
+          : isJoining(uid, oldData, newData, changes));
     }
 
     function isValidSharedEntry(data, walletId, entryId) {
@@ -1036,24 +1229,21 @@ service cloud.firestore {
 
     match /shared_wallets/{walletId} {
       allow read: if isAuthenticated() &&
+        hasBetaAccess() &&
         request.auth.uid in resource.data.memberIds;
       allow create: if isAuthenticated() &&
+        hasBetaAccess() &&
         isValidSharedWallet(request.resource.data, walletId) &&
         !('joinCode' in request.resource.data) &&
         request.resource.data.ownerId == request.auth.uid &&
         request.resource.data.memberIds == [request.auth.uid] &&
         request.resource.data.members.keys().hasOnly([request.auth.uid]) &&
         isValidSharedMember(request.resource.data.members[request.auth.uid]);
-      allow update: if isAuthenticated() &&
-        isValidSharedWallet(request.resource.data, walletId) &&
-        (isBalanceUpdate(request.auth.uid) ||
-          isOwnerEdit(request.auth.uid) ||
-          isOwnProfileUpdate(request.auth.uid) ||
-          isLeaving(request.auth.uid) ||
-          isRemoving(request.auth.uid) ||
-          isJoining(request.auth.uid));
+      allow update: if hasBetaAccess() &&
+        canUpdateSharedWallet(request.auth.uid, walletId);
       // Nobody can delete a wallet that other people still use.
       allow delete: if isAuthenticated() &&
+        hasBetaAccess() &&
         request.auth.uid == resource.data.ownerId &&
         resource.data.memberIds.size() == 1;
 
@@ -1071,9 +1261,10 @@ service cloud.firestore {
     }
 
     match /wallet_invites/{code} {
-      allow get: if isAuthenticated();
+      allow get: if isAuthenticated() && hasBetaAccess();
       allow list: if false;
       allow create: if isAuthenticated() &&
+        hasBetaAccess() &&
         code.matches('^[A-HJKMNP-Z2-9]{8}$') &&
         hasOnlyAllowedFields([
           'walletId',
@@ -1103,6 +1294,7 @@ service cloud.firestore {
       allow update: if false;
       // Deleted by its maker, or by the person using it to join.
       allow delete: if isAuthenticated() &&
+        hasBetaAccess() &&
         (resource.data.createdBy == request.auth.uid ||
           (getAfter(sharedWalletPath(resource.data.walletId)).data.joinCode == code &&
             request.auth.uid in getAfter(sharedWalletPath(resource.data.walletId)).data.memberIds));

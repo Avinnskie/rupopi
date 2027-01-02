@@ -18,7 +18,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { invite, member, sharedWallet, transaction } from "./data.mjs";
-import { openTestEnvironment } from "./setup.mjs";
+import { openTestEnvironment, seedBetaUsers } from "./setup.mjs";
 
 const HOME = "shared_wallets/home";
 const CODE = "K7QM2XHD";
@@ -33,6 +33,7 @@ after(() => env?.cleanup());
 
 beforeEach(async () => {
   await env.clearFirestore();
+  await seedBetaUsers(env, ["avi", "sinta", "eve", "budi"]);
   avi = env.authenticatedContext("avi").firestore();
   sinta = env.authenticatedContext("sinta").firestore();
   eve = env.authenticatedContext("eve").firestore();

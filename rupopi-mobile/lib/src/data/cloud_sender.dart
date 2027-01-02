@@ -27,12 +27,26 @@ bool isOfflineError(Object error) =>
 /// ditunggu sebentar. Kalau ternyata ditolak belakangan, [onLateFailure] yang
 /// memberi tahu.
 class CloudSender {
-  CloudSender({required this.readable, this.onLateFailure});
+  CloudSender({
+    required this.readable,
+    this.onLateFailure,
+    this.onPendingCountChanged,
+  });
 
   final SaveFailure Function(Object error) readable;
   void Function(SaveFailure failure)? onLateFailure;
+  void Function(int pendingCount)? onPendingCountChanged;
 
   int _queued = 0;
+
+  int get pendingCount => _queued;
+  bool get hasPendingWrites => _queued > 0;
+
+  void _setQueued(int next) {
+    if (_queued == next) return;
+    _queued = next;
+    onPendingCountChanged?.call(_queued);
+  }
 
   Future<void> send(Future<void> write) async {
     var isWaiting = true;
@@ -50,8 +64,12 @@ class CloudSender {
           : const Duration(seconds: 4),
       onTimeout: () {
         isWaiting = false;
-        _queued++;
-        unawaited(guarded.whenComplete(() => _queued--));
+        _setQueued(_queued + 1);
+        unawaited(
+          guarded.whenComplete(() {
+            _setQueued(_queued > 0 ? _queued - 1 : 0);
+          }),
+        );
       },
     );
   }

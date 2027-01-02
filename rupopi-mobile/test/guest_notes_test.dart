@@ -244,7 +244,12 @@ void main() {
     }
     final app = await signedIn();
     await app.moveGuestNotes();
+    // Seluruh 230 transaksi berada di bulan berjalan, sehingga jendela aktif
+    // memuat 100% tanpa pemotongan dan seluruh hitungan tetap akurat.
     expect(app.transactions, hasLength(230));
+    expect(app.totalTransactionCount, 230);
+    expect(app.totalAllTimeExpense, 230000);
+    expect(app.currentMonthExpense, 230000);
     expect(
       app.wallets.firstWhere((w) => w.name == demoBank.name).balance,
       -230000,

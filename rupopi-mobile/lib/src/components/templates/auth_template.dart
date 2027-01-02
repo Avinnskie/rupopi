@@ -350,23 +350,11 @@ class _AuthTemplateState extends State<AuthTemplate>
           final ctaRaw = ((t - 0.66) / 0.30).clamp(0.0, 1.0);
           final ctaEase = Curves.easeOutCubic.transform(ctaRaw);
 
-          return Column(
-            children: [
-              // Upper ~52% interactive floating sticker cloud on pure white
-              Expanded(
-                flex: 52,
-                child: OnboardingStickerCloud(
-                  entranceProgress: t,
-                  mascotController: _welcomeMascotCtrl,
-                ),
-              ),
-
-              // Lower centered editorial headline + unified login/register CTAs
-              Padding(
-                padding: const EdgeInsets.fromLTRB(26, 2, 26, 14),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+          final lowerBlock = Padding(
+            padding: const EdgeInsets.fromLTRB(26, 2, 26, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                     Opacity(
                       opacity: textEase,
                       child: Transform.translate(
@@ -492,8 +480,41 @@ class _AuthTemplateState extends State<AuthTemplate>
                     ),
                   ],
                 ),
-              ),
-            ],
+              );
+
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxHeight < 600) {
+                return SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: 220,
+                        width: double.infinity,
+                        child: OnboardingStickerCloud(
+                          entranceProgress: t,
+                          mascotController: _welcomeMascotCtrl,
+                        ),
+                      ),
+                      lowerBlock,
+                    ],
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  Expanded(
+                    flex: 52,
+                    child: OnboardingStickerCloud(
+                      entranceProgress: t,
+                      mascotController: _welcomeMascotCtrl,
+                    ),
+                  ),
+                  lowerBlock,
+                ],
+              );
+            },
           );
         },
       ),

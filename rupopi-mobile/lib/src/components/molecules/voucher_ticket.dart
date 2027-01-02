@@ -50,9 +50,15 @@ class _VoucherTicketState extends State<VoucherTicket> {
   VoucherInsight get insight => widget.insight;
 
   /// Letak garis sobekan. Dibaca saat menggambar, setelah tinggi badan tiket
-  /// diketahui.
-  double _seam() =>
-      (_bodyKey.currentContext!.findRenderObject()! as RenderBox).size.height;
+  /// diketahui. Mengembalikan 0 bila layout belum siap agar tidak memicu
+  /// `RenderBox was not laid out`.
+  double _seam() {
+    final obj = _bodyKey.currentContext?.findRenderObject();
+    if (obj is RenderBox && obj.hasSize) {
+      return obj.size.height;
+    }
+    return 0;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +232,8 @@ class _TicketPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final y = seam();
+    final rawY = seam();
+    final y = rawY > 0 && rawY < size.height ? rawY : size.height * 0.52;
     final notches = Path()
       ..addOval(Rect.fromCircle(center: Offset(0, y), radius: _notch))
       ..addOval(Rect.fromCircle(center: Offset(size.width, y), radius: _notch));

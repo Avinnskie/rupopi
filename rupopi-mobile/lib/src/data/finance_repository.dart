@@ -20,24 +20,32 @@ import 'wallet_model.dart';
 import 'wallet_setup_draft.dart';
 
 class FinanceRepository {
-  FinanceRepository({
-    this._firestore,
-    this._auth,
-  });
+  FinanceRepository({this._firestore, this._auth});
 
   static const _legacyLocalKey = 'sakuflow_local_snapshot_v2';
   static const _guestLocalKey = 'rupopi_local_snapshot_guest_v3';
+  static const _manualOfflinePrefKey = 'rupopi_manual_offline_mode_v1';
 
   final FirebaseFirestore? _firestore;
   final FirebaseAuth? _auth;
+
+  bool _manualOfflineMode = false;
+  DateTime? _lastSyncedAt;
+
+  bool get isManualOfflineMode => _manualOfflineMode;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
+  int get pendingWriteCount => _sender.pendingCount;
+  bool get hasPendingWrites => _sender.hasPendingWrites;
+
+  set onPendingWriteCountChanged(void Function(int count)? report) =>
+      _sender.onPendingCountChanged = report;
 
   String? get _activeUserId => _auth?.currentUser?.uid;
 
   /// Per-UID isolated local cache key so multiple SaaS accounts on one device
   /// never read or overwrite each other's offline snapshot.
-  String get _scopedLocalKey => _activeUserId != null
-      ? localKeyOf(_activeUserId!)
-      : _guestLocalKey;
+  String get _scopedLocalKey =>
+      _activeUserId != null ? localKeyOf(_activeUserId!) : _guestLocalKey;
 
   static String localKeyOf(String uid) => 'rupopi_local_snapshot_uid_$uid';
 
@@ -45,6 +53,9 @@ class FinanceRepository {
 
   DocumentReference<Map<String, dynamic>> _userDoc(String uid) =>
       _firestore!.collection('users').doc(uid);
+
+  DocumentReference<Map<String, dynamic>> _summaryDoc(String uid) =>
+      _userDoc(uid).collection('meta').doc('summary');
 
   CollectionReference<Map<String, dynamic>> _walletsCol(String uid) =>
       _userDoc(uid).collection('wallets');
@@ -67,16 +78,75 @@ class FinanceRepository {
   CollectionReference<Map<String, dynamic>> _plannedPurchasesCol(String uid) =>
       _userDoc(uid).collection('planned_purchases');
 
+  CollectionReference<Map<String, dynamic>> _splitBillsCol(String uid) =>
+      _userDoc(uid).collection('split_bills');
+
+  /// Memuat preferensi Mode Offline manual dan menyinkronkan status jaringan
+  /// Firestore sebelum snapshot pertama diambil.
+  Future<bool> loadManualOfflinePreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(_manualOfflinePrefKey) ?? false;
+      _manualOfflineMode = saved;
+      if (saved && _firestore != null) {
+        try {
+          await _firestore.disableNetwork();
+        } catch (_) {
+          // Tidak semua platform/mock mendukung disableNetwork.
+        }
+      }
+      return saved;
+    } catch (_) {
+      return _manualOfflineMode;
+    }
+  }
+
+  /// Mengaktifkan atau mematikan Mode Offline secara sadar (misalnya saat
+  /// hemat kuota atau tanpa sinyal) menggunakan `disableNetwork`/`enableNetwork`.
+  Future<void> setManualOfflineMode(bool enabled) async {
+    _manualOfflineMode = enabled;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_manualOfflinePrefKey, enabled);
+    } catch (_) {
+      // Non-fatal jika SharedPreferences tidak tersedia.
+    }
+    final db = _firestore;
+    if (db == null) return;
+    try {
+      if (enabled) {
+        await db.disableNetwork();
+      } else {
+        await db.enableNetwork();
+      }
+    } catch (_) {
+      // Abaikan jika platform tidak mendukung toggle jaringan eksplisit.
+    }
+  }
+
+  /// Menunggu antrean tulis offline terkirim saat kembali online (maksimal 8 dtk).
+  Future<void> flushPendingWrites() async {
+    final db = _firestore;
+    if (!isCloudSyncActive || db == null || _manualOfflineMode) return;
+    try {
+      await db.waitForPendingWrites().timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Jika jaringan belum stabil, Firestore akan melanjutkan di latar.
+    }
+  }
+
   /// Tanpa [withStarters], akun yang masih kosong dibiarkan kosong. Dipakai
   /// selama onboarding, karena dompetnya sedang dipilih sendiri.
+  ///
+  /// Satu snapshot transaksi lengkap menjadi dasar semua laporan. Cache
+  /// Firestore dapat terpotong karena eviksi, jadi hanya salinan lokal
+  /// bertanda lengkap yang boleh dipakai saat offline.
   Future<FinanceSnapshot> loadSnapshot({bool withStarters = true}) async {
     if (isCloudSyncActive) {
       return _loadCloudSnapshot(_activeUserId!, withStarters: withStarters);
     }
-
     final local = await _loadLocalSnapshot();
     if (local != null) return local;
-
     final seeded = DemoSeedData.createInitialSnapshot();
     await saveLocalSnapshot(seeded);
     return seeded;
@@ -93,18 +163,22 @@ class FinanceRepository {
     required bool withStarters,
   }) async {
     staleReason = null;
+    if (_manualOfflineMode) {
+      staleReason = const SaveFailure(
+        'Mode offline aktif. Menampilkan catatan yang tersimpan di perangkat.',
+      );
+      final local = await _loadLocalSnapshot();
+      if (local != null) return local;
+      throw staleReason!;
+    }
     try {
-      final (snapshot: cloud, isFromCache: isFromCache) =
-          await _fetchFromFirestore(uid);
-      if (cloud.wallets.isNotEmpty) {
-        if (isFromCache) staleReason = SaveFailure.offline;
-        await saveLocalSnapshot(cloud);
-        return cloud;
-      }
+      final cloud = await _fetchFromFirestore(uid);
+      if (uid != _activeUserId) throw SaveFailure.offline;
+      _lastSyncedAt = DateTime.now();
+      if (cloud.wallets.isNotEmpty) return cloud;
       // Kosong menurut HP belum tentu kosong di server. Dompet awal hanya
       // dibuat kalau server yang bilang kosong, supaya saldo lama tidak
       // tertimpa nol.
-      if (isFromCache) throw SaveFailure.offline;
       if (!withStarters) return cloud;
 
       final starterWallets = _buildStarterCloudWallets();
@@ -118,10 +192,15 @@ class FinanceRepository {
         entrustedFunds: cloud.entrustedFunds,
         plannedPurchases: cloud.plannedPurchases,
       );
-      await saveLocalSnapshot(started);
       return started;
     } catch (error) {
       staleReason = _readable(error);
+      if (error is FirebaseException && error.code == 'permission-denied') {
+        throw const SaveFailure(
+          'Akses ditolak. Masuk ulang untuk memeriksa sesi.',
+        );
+      }
+      if (uid != _activeUserId) throw staleReason!;
       final local = await _loadLocalSnapshot();
       if (local != null) return local;
       throw staleReason!;
@@ -131,7 +210,14 @@ class FinanceRepository {
   static SaveFailure _readable(Object error) {
     if (error is SaveFailure) return error;
     if (isOfflineError(error)) return SaveFailure.offline;
-    return const SaveFailure('Server belum bisa dihubungi. Coba lagi sebentar.');
+    if (error is FormatException) {
+      return const SaveFailure(
+        'Riwayat transaksi belum lengkap. Coba sinkronkan lagi.',
+      );
+    }
+    return const SaveFailure(
+      'Server belum bisa dihubungi. Coba lagi sebentar.',
+    );
   }
 
   late final CloudSender _sender = CloudSender(readable: _readable);
@@ -170,8 +256,20 @@ class FinanceRepository {
     );
 
     return [
-      starter('bank', 'Rekening Utama', WalletType.bank, WalletCardTheme.yellow, 0),
-      starter('ewallet', 'E-Wallet', WalletType.ewallet, WalletCardTheme.mint, 1),
+      starter(
+        'bank',
+        'Rekening Utama',
+        WalletType.bank,
+        WalletCardTheme.yellow,
+        0,
+      ),
+      starter(
+        'ewallet',
+        'E-Wallet',
+        WalletType.ewallet,
+        WalletCardTheme.mint,
+        1,
+      ),
       starter('cash', 'Dompet Tunai', WalletType.cash, WalletCardTheme.blue, 2),
     ];
   }
@@ -191,8 +289,7 @@ class FinanceRepository {
   /// Memindahkan [notes] ke akun yang sekarang berisi [into]. Yang sudah ada di
   /// akun tidak pernah ditimpa.
   ///
-  /// Setiap kiriman ditunggu sampai diterima server. Catatan tamunya baru
-  /// dihapus dari HP setelah semuanya sampai.
+  /// Setiap kiriman ditunggu sampai diterima server.
   Future<void> moveGuestNotes(
     GuestNotes notes, {
     required FinanceSnapshot into,
@@ -200,18 +297,24 @@ class FinanceRepository {
     final moved = notes.forAccount(_activeUserId!);
     bool isNew(String id, Iterable<String> existing) => !existing.contains(id);
 
-    // Budget dari bulan lama masih diteruskan ke bulan ini, jadi kategori yang
-    // sudah punya budget di akun dilewati, bulan berapa pun itu.
     final movedBudgetIds = {for (final b in moved.budgets) b.id};
     final budgetedCategories = {
       for (final b in into.budgets)
         if (!movedBudgetIds.contains(b.id)) b.categoryId,
     };
 
-    final steps = <void Function(CloudChanges)>[
+    final existingTxIds = {for (final t in into.transactions) t.id};
+    final newTransactions = [
       for (final t in moved.transactions)
-        if (isNew(t.id, into.transactions.map((e) => e.id)))
-          (cloud) => cloud.saveTransaction(t),
+        if (!existingTxIds.contains(t.id)) t,
+    ];
+
+    for (var i = 0; i < newTransactions.length; i += 200) {
+      final chunk = newTransactions.skip(i).take(200);
+      await _commitConfirmed((cloud) => chunk.forEach(cloud.saveTransaction));
+    }
+
+    final otherSteps = <void Function(CloudChanges)>[
       for (final b in moved.budgets)
         if (!budgetedCategories.contains(b.categoryId) &&
             isNew(b.id, into.budgets.map((e) => e.id)))
@@ -226,9 +329,9 @@ class FinanceRepository {
         if (isNew(p.id, into.plannedPurchases.map((e) => e.id)))
           (cloud) => cloud.savePlannedPurchase(p),
     ];
-    for (var i = 0; i < steps.length; i += 200) {
+    for (var i = 0; i < otherSteps.length; i += 200) {
       await _commitConfirmed((cloud) {
-        for (final step in steps.skip(i).take(200)) {
+        for (final step in otherSteps.skip(i).take(200)) {
           step(cloud);
         }
       });
@@ -236,10 +339,17 @@ class FinanceRepository {
 
     for (final goal in moved.savingsGoals) {
       if (!isNew(goal.id, into.savingsGoals.map((e) => e.id))) continue;
+      final firstChunk = goal.contributions.take(350).toList();
       await _commitConfirmed((cloud) {
         cloud.saveSavingsGoal(goal);
-        goal.contributions.take(400).forEach(cloud.saveContribution);
+        firstChunk.forEach(cloud.saveContribution);
       });
+      for (var i = 350; i < goal.contributions.length; i += 350) {
+        final chunk = goal.contributions.skip(i).take(350);
+        await _commitConfirmed((cloud) {
+          chunk.forEach(cloud.saveContribution);
+        });
+      }
     }
 
     // Dompet dikirim terakhir. Kalau pemindahannya terputus dan diulang, saldo
@@ -260,7 +370,6 @@ class FinanceRepository {
         for (final (i, w) in wallets.indexed) {
           cloud.saveWallet(w.copyWith(sortOrder: into.wallets.length + i));
         }
-        // Dompet awal yang masih kosong tidak dibutuhkan lagi.
         for (final w in into.wallets) {
           if (StarterWallets.isStarter(w) &&
               w.balance == 0 &&
@@ -291,7 +400,6 @@ class FinanceRepository {
   Future<FinanceSnapshot?> _loadLocalSnapshot({bool ofGuest = false}) async {
     final prefs = await SharedPreferences.getInstance();
     var raw = prefs.getString(ofGuest ? _guestLocalKey : _scopedLocalKey);
-    // One-time migration for guest mode from legacy local key
     if ((raw == null || raw.isEmpty) && (ofGuest || _activeUserId == null)) {
       raw = prefs.getString(_legacyLocalKey);
     }
@@ -303,8 +411,11 @@ class FinanceRepository {
           .whereType<Map<String, dynamic>>()
           .map(WalletModel.fromMap)
           .toList();
-      final transactions = (decoded['transactions'] as List? ?? [])
-          .whereType<Map<String, dynamic>>()
+      if (!ofGuest && isCloudSyncActive && decoded['completeLedger'] != true) {
+        return null;
+      }
+      final transactions = (decoded['transactions'] as List)
+          .cast<Map<String, dynamic>>()
           .map(TransactionModel.fromMap)
           .toList();
       final goals = (decoded['savings_goals'] as List? ?? [])
@@ -327,7 +438,6 @@ class FinanceRepository {
           .whereType<Map<String, dynamic>>()
           .map(PlannedPurchaseModel.fromMap)
           .toList();
-
       return FinanceSnapshot(
         wallets: wallets,
         transactions: transactions,
@@ -343,6 +453,7 @@ class FinanceRepository {
   }
 
   Future<void> saveLocalSnapshot(FinanceSnapshot snapshot) async {
+    final key = _scopedLocalKey;
     final prefs = await SharedPreferences.getInstance();
     final payload = {
       'wallets': snapshot.wallets.map((w) => w.toMap()).toList(),
@@ -352,12 +463,13 @@ class FinanceRepository {
           .toList(),
       'budgets': snapshot.budgets.map((b) => b.toMap()).toList(),
       'bills_debts': snapshot.billsDebts.map((b) => b.toMap()).toList(),
-      'entrusted_funds':
-          snapshot.entrustedFunds.map((e) => e.toMap()).toList(),
-      'planned_purchases':
-          snapshot.plannedPurchases.map((p) => p.toMap()).toList(),
+      'entrusted_funds': snapshot.entrustedFunds.map((e) => e.toMap()).toList(),
+      'planned_purchases': snapshot.plannedPurchases
+          .map((p) => p.toMap())
+          .toList(),
+      'completeLedger': true,
     };
-    await prefs.setString(_scopedLocalKey, jsonEncode(payload));
+    await prefs.setString(key, jsonEncode(payload));
   }
 
   Future<void> resetLocalDemo() async {
@@ -369,15 +481,12 @@ class FinanceRepository {
   }
 
   /// Purges every Firestore document & subcollection owned by the signed-in
-  /// user along with their local offline cache (used for permanent account
-  /// deletion required by App Store & Google Play policies).
+  /// user (including `/users/{uid}/meta/summary`) along with their local
+  /// offline cache (required by App Store & Google Play policies).
   Future<void> deleteAllCloudDataForCurrentUser() async {
     final uid = _activeUserId;
     if (!isCloudSyncActive || uid == null) return;
 
-    // Daftarnya diambil dari server, bukan dari cache HP, supaya tidak ada
-    // yang terlewat. Kalau sinyal putus di tengah jalan, akunnya masih ada dan
-    // penghapusan bisa diulang.
     const fromServer = GetOptions(source: Source.server);
     const patience = Duration(seconds: 30);
 
@@ -396,9 +505,9 @@ class FinanceRepository {
       }
     }
 
-    // Delete nested contributions under each savings goal first
-    final goalsSnap =
-        await _savingsGoalsCol(uid).get(fromServer).timeout(patience);
+    final goalsSnap = await _savingsGoalsCol(
+      uid,
+    ).get(fromServer).timeout(patience);
     for (final goalDoc in goalsSnap.docs) {
       await deleteCollection(goalDoc.reference.collection('contributions'));
     }
@@ -410,6 +519,16 @@ class FinanceRepository {
     await deleteCollection(_billsDebtsCol(uid));
     await deleteCollection(_entrustedFundsCol(uid));
     await deleteCollection(_plannedPurchasesCol(uid));
+    await deleteCollection(_splitBillsCol(uid));
+
+    // Hapus juga ringkasan agregat `/users/{uid}/meta/summary` secara eksplisit
+    // karena aturan keamanan hanya membuka `docId == 'summary'` (bukan `list`).
+    try {
+      await _summaryDoc(uid).delete().timeout(patience);
+    } on FirebaseException catch (e) {
+      if (e.code != 'not-found') rethrow;
+    }
+
     await _userDoc(uid).delete().timeout(patience);
 
     final prefs = await SharedPreferences.getInstance();
@@ -427,15 +546,36 @@ class FinanceRepository {
       try {
         items.add(read(doc));
       } catch (error) {
-        debugPrint('Dokumen ${doc.id} dilewati: ${error.runtimeType}');
+        if (kDebugMode) {
+          debugPrint('Dokumen ${doc.id} dilewati: ${error.runtimeType}');
+        }
       }
     }
     return items;
   }
 
-  Future<({FinanceSnapshot snapshot, bool isFromCache})> _fetchFromFirestore(
-    String uid,
-  ) async {
+  /// Menghapus target tabungan beserta setorannya secara bertahap (<= 350 per
+  /// batch) agar target dengan >= 499 setoran tidak gagal melewati batas batch.
+  Future<void> deleteSavingsGoalChunked(SavingsGoalModel goal) async {
+    if (!isCloudSyncActive) return;
+    final goalDoc = _savingsGoalsCol(_activeUserId!).doc(goal.id);
+    final contributions = goal.contributions;
+    if (contributions.length <= 350) {
+      await commit((cloud) => cloud.removeSavingsGoal(goal));
+      return;
+    }
+    for (var i = 0; i < contributions.length; i += 350) {
+      final chunk = contributions.skip(i).take(350);
+      final batch = _firestore!.batch();
+      for (final c in chunk) {
+        batch.delete(goalDoc.collection('contributions').doc(c.id));
+      }
+      await _sender.send(batch.commit());
+    }
+    await commit((cloud) => cloud.removeSavingsGoalDocOnly(goal.id));
+  }
+
+  Future<FinanceSnapshot> _fetchFromFirestore(String uid) async {
     final results = await Future.wait<QuerySnapshot<Map<String, dynamic>>>([
       _walletsCol(uid).get(),
       _transactionsCol(uid).get(),
@@ -445,17 +585,26 @@ class FinanceRepository {
       _entrustedFundsCol(uid).get(),
       _plannedPurchasesCol(uid).get(),
     ]);
+    if (results.any((snap) => snap.metadata.isFromCache)) {
+      throw SaveFailure.offline;
+    }
+
+    // Jangan melewati transaksi yang gagal dibaca atau memfilter dokumen
+    // tanpa occurredAt lewat orderBy. Riwayat yang rusak harus gagal utuh.
+    final transactions =
+        results[1].docs.map(TransactionModel.fromFirestore).toList()
+          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
     final wallets = _readAll(results[0], WalletModel.fromFirestore)
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-
-    final transactions = _readAll(results[1], TransactionModel.fromFirestore)
-      ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
     final contributions = await Future.wait([
       for (final doc in results[2].docs)
         doc.reference.collection('contributions').get(),
     ]);
+    if (contributions.any((snap) => snap.metadata.isFromCache)) {
+      throw SaveFailure.offline;
+    }
     final contributionsByGoal = {
       for (final (i, doc) in results[2].docs.indexed)
         doc.id: _readAll(contributions[i], SavingsContribution.fromFirestore)
@@ -472,23 +621,23 @@ class FinanceRepository {
     final budgets = _readAll(results[3], BudgetModel.fromFirestore);
     final billsDebts = _readAll(results[4], BillDebtModel.fromFirestore)
       ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
-    final entrustedFunds = _readAll(results[5], EntrustedFundModel.fromFirestore)
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final plannedPurchases =
-        _readAll(results[6], PlannedPurchaseModel.fromFirestore)
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final entrustedFunds = _readAll(
+      results[5],
+      EntrustedFundModel.fromFirestore,
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final plannedPurchases = _readAll(
+      results[6],
+      PlannedPurchaseModel.fromFirestore,
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    return (
-      snapshot: FinanceSnapshot(
-        wallets: wallets,
-        transactions: transactions,
-        savingsGoals: goals,
-        budgets: budgets,
-        billsDebts: billsDebts,
-        entrustedFunds: entrustedFunds,
-        plannedPurchases: plannedPurchases,
-      ),
-      isFromCache: results.any((snap) => snap.metadata.isFromCache),
+    return FinanceSnapshot(
+      wallets: wallets,
+      transactions: transactions,
+      savingsGoals: goals,
+      budgets: budgets,
+      billsDebts: billsDebts,
+      entrustedFunds: entrustedFunds,
+      plannedPurchases: plannedPurchases,
     );
   }
 }
@@ -514,11 +663,10 @@ class CloudChanges {
 
   /// Mengubah sebagian isi dompet saja, supaya HP yang datanya belum terbaru
   /// tidak ikut menimpa saldo.
-  void updateWallet(String id, Map<String, Object> fields) =>
-      _batch.update(_doc('wallets', id), {
-        ...fields,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+  void updateWallet(String id, Map<String, Object> fields) => _batch.update(
+    _doc('wallets', id),
+    {...fields, 'updatedAt': FieldValue.serverTimestamp()},
+  );
 
   /// Saldo digeser di server, bukan ditimpa. Dua HP yang mencatat bersamaan
   /// jadi sama-sama terhitung.
@@ -570,6 +718,10 @@ class CloudChanges {
       _batch.delete(doc.collection('contributions').doc(contribution.id));
     }
     _batch.delete(doc);
+  }
+
+  void removeSavingsGoalDocOnly(String goalId) {
+    _batch.delete(_doc('savings_goals', goalId));
   }
 
   void saveBudget(BudgetModel budget) =>

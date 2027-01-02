@@ -52,6 +52,8 @@ class AccountTemplate extends StatelessWidget {
     this.notificationValue,
     this.appLockValue,
     this.appearanceValue,
+    this.offlineModeValue,
+    this.onToggleOfflineMode,
     this.onOpenStreak,
     this.onOpenHistory,
     this.onOpenVouchers,
@@ -108,6 +110,8 @@ class AccountTemplate extends StatelessWidget {
   final String? notificationValue;
   final String? appLockValue;
   final String? appearanceValue;
+  final String? offlineModeValue;
+  final VoidCallback? onToggleOfflineMode;
 
   final VoidCallback? onOpenStreak;
   final VoidCallback? onOpenHistory;
@@ -420,6 +424,13 @@ class AccountTemplate extends StatelessWidget {
         title: 'Tampilan',
         value: appearanceValue,
         onTap: onOpenAppearance,
+      ),
+    if (onToggleOfflineMode != null)
+      SettingsRow(
+        icon: Icons.cloud_off_rounded,
+        title: 'Mode Offline',
+        value: offlineModeValue,
+        onTap: onToggleOfflineMode,
       ),
     if (onOpenWidgets != null)
       SettingsRow(

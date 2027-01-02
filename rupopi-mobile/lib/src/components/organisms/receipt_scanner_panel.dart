@@ -13,6 +13,7 @@ import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/receipt_ocr_service.dart';
 import 'package:sakuflow/src/lib/receipt_text_reader.dart';
+import 'package:sakuflow/src/lib/web_camera_bridge.dart';
 
 import '../../data/category_catalog.dart';
 import '../../data/cloud_sender.dart';
@@ -59,6 +60,8 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
   FlashMode _flashMode = FlashMode.off;
   bool _isInitializingCamera = false;
   bool _isCapturing = false;
+  bool _isWebCameraReady = false;
+  bool _webSupportsTorch = false;
   Offset? _focusPoint;
   Timer? _focusTimer;
 
@@ -85,8 +88,10 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
   int _failedScanAttempts = 0;
   String? _statusMessage;
 
-  bool get _supportsLiveCamera =>
+  bool get _supportsNativeLiveCamera =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  bool get _supportsLiveCamera => kIsWeb || _supportsNativeLiveCamera;
 
   @override
   void initState() {
@@ -94,11 +99,11 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     WidgetsBinding.instance.addObserver(this);
     widget.backController?.attach(_handleBack);
 
+    if (AppPlatform.isWeb) warmUpReceiptReader();
     if (_supportsLiveCamera) {
       _initLiveCamera();
     } else {
       _cameraState = _CameraViewState.unavailable;
-      if (AppPlatform.isWeb) warmUpReceiptReader();
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -157,6 +162,9 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     widget.backController?.detach(_handleBack);
     WidgetsBinding.instance.removeObserver(this);
     _focusTimer?.cancel();
+    if (kIsWeb) {
+      unawaited(stopWebCamera());
+    }
     final ctrl = _cameraController;
     _cameraController = null;
     ctrl?.dispose();
@@ -170,6 +178,13 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
   }
 
   Future<void> _disposeCameraController() async {
+    if (kIsWeb) {
+      _isWebCameraReady = false;
+      _webSupportsTorch = false;
+      _flashMode = FlashMode.off;
+      await stopWebCamera();
+      return;
+    }
     final prev = _cameraController;
     _cameraController = null;
     _flashMode = FlashMode.off;
@@ -182,8 +197,53 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     }
   }
 
+  Future<void> _initWebCamera() async {
+    if (!kIsWeb || _isInitializingCamera || !mounted) return;
+    _isInitializingCamera = true;
+    setState(() {
+      _cameraState = _CameraViewState.initializing;
+      _isWebCameraReady = false;
+      _webSupportsTorch = false;
+      _flashMode = FlashMode.off;
+      _statusMessage = null;
+    });
+
+    await _disposeCameraController();
+
+    try {
+      final result = await openWebCamera();
+      if (!mounted || _scanResult != null || _analyzingImagePath != null) {
+        unawaited(stopWebCamera());
+        return;
+      }
+
+      switch (result.status) {
+        case WebCameraOpenStatus.ready:
+          setState(() {
+            _isWebCameraReady = true;
+            _webSupportsTorch = result.supportsTorch;
+            _flashMode = FlashMode.off;
+            _cameraState = _CameraViewState.ready;
+          });
+        case WebCameraOpenStatus.permissionDenied:
+          setState(() => _cameraState = _CameraViewState.permissionDenied);
+        case WebCameraOpenStatus.unavailable:
+          setState(() => _cameraState = _CameraViewState.unavailable);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _cameraState = _CameraViewState.unavailable);
+    } finally {
+      _isInitializingCamera = false;
+    }
+  }
+
   Future<void> _initLiveCamera() async {
-    if (!_supportsLiveCamera || _isInitializingCamera || !mounted) return;
+    if (kIsWeb) {
+      await _initWebCamera();
+      return;
+    }
+    if (!_supportsNativeLiveCamera || _isInitializingCamera || !mounted) return;
     _isInitializingCamera = true;
     setState(() {
       _cameraState = _CameraViewState.initializing;
@@ -280,11 +340,26 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
   }
 
   Future<void> _toggleFlash() async {
-    final ctrl = _cameraController;
-    if (ctrl == null || !ctrl.value.isInitialized) return;
     final nextMode = _flashMode == FlashMode.torch
         ? FlashMode.off
         : FlashMode.torch;
+
+    if (kIsWeb) {
+      if (!_isWebCameraReady || !_webSupportsTorch) return;
+      final ok = await setWebCameraTorch(nextMode == FlashMode.torch);
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _flashMode = nextMode);
+      } else {
+        setState(() {
+          _statusMessage = 'Lampu kilat tidak tersedia di kamera ini.';
+        });
+      }
+      return;
+    }
+
+    final ctrl = _cameraController;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
     try {
       await ctrl.setFlashMode(nextMode);
       if (mounted) {
@@ -328,10 +403,39 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
     if (_isScanning || _isCapturing) return;
     HapticFeedback.mediumImpact();
 
+    if (kIsWeb && _isWebCameraReady) {
+      setState(() {
+        _isCapturing = true;
+        _statusMessage = null;
+      });
+      String? capturedPath;
+      try {
+        capturedPath = await captureWebCameraPhoto();
+        if (_flashMode == FlashMode.torch) {
+          unawaited(setWebCameraTorch(false));
+        }
+      } catch (_) {
+        capturedPath = null;
+      }
+      if (!mounted) return;
+      setState(() => _isCapturing = false);
+      if (capturedPath == null || capturedPath.isEmpty) {
+        setState(() {
+          _failedScanAttempts += 1;
+          _statusMessage = _failedScanAttempts >= 2
+              ? 'Scan gagal beberapa kali. Gunakan Input Manual untuk mencatat struk ini.'
+              : 'Gagal mengambil foto struk. Coba ulangi atau gunakan Input Manual.';
+        });
+        return;
+      }
+      await _analyzeReceiptImage(capturedPath);
+      return;
+    }
+
     final ctrl = _cameraController;
     if (ctrl == null || !ctrl.value.isInitialized) {
       await _scanFromDevice(
-        // Di web tombolnya membuka kamera bawaan HP.
+        // Di web tombolnya membuka kamera bawaan HP saat live kamera tidak aktif.
         _cameraState == _CameraViewState.unavailable && !AppPlatform.isWeb
             ? ImageSource.gallery
             : ImageSource.camera,
@@ -938,8 +1042,12 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
   Widget _buildLiveCameraView(BuildContext context) {
     final isCameraReady =
         _cameraState == _CameraViewState.ready &&
-        _cameraController != null &&
-        _cameraController!.value.isInitialized;
+        (kIsWeb
+            ? _isWebCameraReady
+            : (_cameraController != null &&
+                  _cameraController!.value.isInitialized));
+    final showFlashButton =
+        !AppPlatform.isWeb || (isCameraReady && _webSupportsTorch);
 
     return ColoredBox(
       color: const Color(0xFF0C0F13),
@@ -953,7 +1061,9 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapUp: (d) => _handleTapToFocus(d, constraints),
-                  child: _buildCameraFeed(_cameraController!),
+                  child: kIsWeb
+                      ? const WebCameraPreview()
+                      : _buildCameraFeed(_cameraController!),
                 )
               else
                 const DecoratedBox(
@@ -1085,8 +1195,8 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
                                   ),
                                 ),
                               ),
-                              // Di web lampu kilatnya diatur kamera bawaan HP.
-                              if (AppPlatform.isWeb)
+                              // Di web lampu kilat hanya tampil bila kamera browser mendukung torch.
+                              if (!showFlashButton)
                                 const SizedBox(width: 38, height: 38)
                               else
                                 Tooltip(

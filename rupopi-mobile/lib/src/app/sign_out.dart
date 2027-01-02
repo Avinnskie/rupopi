@@ -8,11 +8,15 @@ import '../components/providers/index.dart';
 /// layar utama, dan notifikasi yang sudah dijadwalkan.
 Future<void> signOutAndClear(BuildContext context) async {
   final finance = context.read<FinanceProvider>();
+  final splitBills = context.read<SplitBillProvider?>();
+  final beta = context.read<BetaAccessProvider?>();
   final auth = context.read<AuthProvider>();
   final notifications = context.read<NotificationProvider>();
   finance.clearSessionState();
+  splitBills?.clearSessionState();
   await auth.signOut();
   if (auth.isSignedInCloud) return;
+  await beta?.syncForUser(null, isFirebaseReady: auth.isFirebaseReady);
   await clearTraces(notifications);
 }
 

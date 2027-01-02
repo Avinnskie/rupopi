@@ -6,6 +6,7 @@ import 'package:sakuflow/src/lib/rupopi_assets.dart';
 
 import '../../data/category_catalog.dart';
 import '../../data/planned_purchase_model.dart';
+import '../../data/savings_goal_model.dart';
 import '../atoms/index.dart';
 import '../molecules/incomplete_balance_note.dart';
 import '../organisms/index.dart';
@@ -28,6 +29,10 @@ class PlanningTemplate extends StatelessWidget {
     required this.onFillBalancesTap,
     required this.onScanPlannedPurchase,
     required this.onDeletePlannedPurchase,
+    this.linkedGoalForWishlist,
+    this.onStartSavingWishlist,
+    this.onOpenLinkedGoal,
+    this.onShareGoalAchieved,
   });
 
   final PlanningTab activeTab;
@@ -43,6 +48,10 @@ class PlanningTemplate extends StatelessWidget {
   final VoidCallback onFillBalancesTap;
   final ValueChanged<PlannedPurchaseModel> onScanPlannedPurchase;
   final ValueChanged<String> onDeletePlannedPurchase;
+  final SavingsGoalModel? Function(PlannedPurchaseModel)? linkedGoalForWishlist;
+  final ValueChanged<PlannedPurchaseModel>? onStartSavingWishlist;
+  final ValueChanged<SavingsGoalModel>? onOpenLinkedGoal;
+  final ValueChanged<SavingsGoalModel>? onShareGoalAchieved;
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +249,7 @@ class PlanningTemplate extends StatelessWidget {
               if (plannedPurchases.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const Text(
-                  'Ditinjau Saat Kiriman Masuk',
+                  'Wishlist & Rencana Belanja',
                   style: TextStyle(
                     color: SakuColors.ink,
                     fontSize: 15,
@@ -258,13 +267,29 @@ class PlanningTemplate extends StatelessWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < plannedPurchases.length; i++) ...[
-                        _PlannedPurchaseRow(
-                          item: plannedPurchases[i],
-                          onScan: () =>
-                              onScanPlannedPurchase(plannedPurchases[i]),
-                          onDelete: () =>
-                              onDeletePlannedPurchase(plannedPurchases[i].id),
-                        ),
+                        () {
+                          final item = plannedPurchases[i];
+                          final linkedGoal = linkedGoalForWishlist?.call(item);
+                          return _PlannedPurchaseRow(
+                            item: item,
+                            linkedGoal: linkedGoal,
+                            onStartSaving: linkedGoal == null &&
+                                    onStartSavingWishlist != null
+                                ? () => onStartSavingWishlist!(item)
+                                : null,
+                            onOpenLinkedGoal: linkedGoal != null &&
+                                    onOpenLinkedGoal != null
+                                ? () => onOpenLinkedGoal!(linkedGoal)
+                                : null,
+                            onShareAchieved: linkedGoal != null &&
+                                    linkedGoal.isCompleted &&
+                                    onShareGoalAchieved != null
+                                ? () => onShareGoalAchieved!(linkedGoal)
+                                : null,
+                            onScan: () => onScanPlannedPurchase(item),
+                            onDelete: () => onDeletePlannedPurchase(item.id),
+                          );
+                        }(),
                         if (i < plannedPurchases.length - 1)
                           const Divider(
                             height: 1,
@@ -360,17 +385,34 @@ class _PlanningQuickAction extends StatelessWidget {
 class _PlannedPurchaseRow extends StatelessWidget {
   const _PlannedPurchaseRow({
     required this.item,
+    this.linkedGoal,
+    this.onStartSaving,
+    this.onOpenLinkedGoal,
+    this.onShareAchieved,
     required this.onScan,
     required this.onDelete,
   });
 
   final PlannedPurchaseModel item;
+  final SavingsGoalModel? linkedGoal;
+  final VoidCallback? onStartSaving;
+  final VoidCallback? onOpenLinkedGoal;
+  final VoidCallback? onShareAchieved;
   final VoidCallback onScan;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final cat = CategoryCatalog.byId(item.categoryId);
+    final goal = linkedGoal;
+    final goalPct = goal != null ? (goal.progress * 100).round() : null;
+    final achieved = goal?.isCompleted ?? false;
+    final subtitleText = goal != null
+        ? (achieved
+              ? '${SakuFormatters.rupiah(item.price)} · Tercapai 100%'
+              : '${SakuFormatters.rupiah(item.price)} · Ditabung $goalPct%')
+        : '${SakuFormatters.rupiah(item.price)} · ${SakuFormatters.shortDate(item.reviewDate)}';
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
@@ -383,39 +425,118 @@ class _PlannedPurchaseRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: SakuColors.ink,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onOpenLinkedGoal,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: SakuColors.ink,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  '${SakuFormatters.rupiah(item.price)} - ${SakuFormatters.shortDate(item.reviewDate)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: SakuColors.inkMuted,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitleText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: achieved
+                          ? SakuColors.positive
+                          : SakuColors.inkMuted,
+                      fontSize: 11.5,
+                      fontWeight: achieved ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 6),
+          if (achieved && onShareAchieved != null) ...[
+            BouncyTap(
+              onTap: onShareAchieved!,
+              scaleDown: 0.95,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: SakuColors.inkFill,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'Bagikan',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ] else if (goal != null && onOpenLinkedGoal != null) ...[
+            BouncyTap(
+              onTap: onOpenLinkedGoal!,
+              scaleDown: 0.95,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: SakuColors.rupiSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$goalPct%',
+                  style: const TextStyle(
+                    color: SakuColors.ink,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ] else if (onStartSaving != null) ...[
+            BouncyTap(
+              onTap: onStartSaving!,
+              scaleDown: 0.95,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: SakuColors.rupiSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'Nabung',
+                  style: TextStyle(
+                    color: SakuColors.ink,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
           BouncyTap(
             onTap: onScan,
             scaleDown: 0.95,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: SakuColors.lime,
                 borderRadius: BorderRadius.circular(999),

@@ -51,10 +51,10 @@ class FirebaseBootstrap {
           : starting);
       _initialized = true;
 
-      // Enable offline persistence for resilient mobile personal finance usage
+      // Enable bounded offline persistence (40 MB) to prevent unbounded local cache growth.
       firestoreOrNull?.settings = const Settings(
         persistenceEnabled: true,
-        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+        cacheSizeBytes: 40 * 1024 * 1024,
       );
     } catch (_) {
       _initialized = false;

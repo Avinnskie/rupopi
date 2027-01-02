@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'finance_repository.dart';
+import 'split_bill_repository.dart';
 import 'wallet_setup_draft.dart';
 
 /// Mengosongkan catatan satu akun dari HP ini setelah pemiliknya keluar.
@@ -37,7 +38,22 @@ class AccountCleaner {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(FinanceRepository.localKeyOf(uid));
+      await prefs.remove(SplitBillRepository.localKeyOf(uid));
       await WalletSetupStore.clearAll(uid);
+      // Bersihkan preferensi tampilan/keuangan global agar tidak bocor antar-akun.
+      for (final key in const [
+        'sakuflow_hidden_wallet_ids_v1',
+        'sakuflow_hide_total_wallet_balance_v1',
+        'rupopi_next_allowance_date_v1',
+        'rupopi_allowance_cycle_day_v1',
+        'rupopi_dismissed_checkins_v1',
+        'rupopi_local_usage_goals_v1',
+        'rupopi_local_custom_goal_note_v1',
+        'rupopi_manual_offline_mode_v1',
+        'rupopi_beta_offline_grace_v1',
+      ]) {
+        await prefs.remove(key);
+      }
 
       // Catatan yang belum terkirim hanya ada di cache Firestore, jadi cache
       // itu dibiarkan sampai semuanya sampai di server. Tidak ada orang lain
@@ -54,7 +70,9 @@ class AccountCleaner {
       await _firestore?.clearPersistence().timeout(_patience);
     } catch (error) {
       // Keluar akun tidak boleh gagal hanya karena pembersihan ini.
-      debugPrint('Data akun belum bersih: ${error.runtimeType}');
+      if (kDebugMode) {
+        debugPrint('Data akun belum bersih: ${error.runtimeType}');
+      }
     }
   }
 }

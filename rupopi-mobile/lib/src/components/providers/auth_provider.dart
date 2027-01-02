@@ -15,6 +15,7 @@ import 'package:sakuflow/src/data/user_profile_model.dart';
 import 'package:sakuflow/src/lib/auth_validators.dart';
 import 'package:sakuflow/src/lib/browser_page.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/rupopi_avatar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
@@ -64,6 +65,7 @@ class AuthProvider extends ChangeNotifier {
     if (_user == null && !_guestHasPayday) return null;
     return profile?.allowanceCycleDay;
   }
+
   bool get isSignedInCloud => _user != null;
   bool get isGuestDemo => _user == null;
   bool get hasChosenGuestMode => _hasChosenGuestMode;
@@ -81,9 +83,7 @@ class AuthProvider extends ChangeNotifier {
   /// Show lightweight 1-step SaaS onboarding only for newly signed-up cloud
   /// accounts that haven't completed onboarding yet.
   bool get needsOnboarding =>
-      isSignedInCloud &&
-      _profile != null &&
-      !_profile!.onboardingCompleted;
+      isSignedInCloud && _profile != null && !_profile!.onboardingCompleted;
 
   bool get isEmailVerified => _user?.emailVerified ?? false;
 
@@ -106,7 +106,8 @@ class AuthProvider extends ChangeNotifier {
   bool get hasCustomProfilePhoto =>
       (_localAvatarPath != null && _localAvatarPath!.isNotEmpty);
 
-  String get _avatarScopeKey => '$_localAvatarPrefPrefix${_user?.uid ?? 'guest'}';
+  String get _avatarScopeKey =>
+      '$_localAvatarPrefPrefix${_user?.uid ?? 'guest'}';
 
   Future<void> _loadLocalAvatar() async {
     try {
@@ -235,8 +236,9 @@ class AuthProvider extends ChangeNotifier {
       final savedGoals = prefs.getStringList(_localGoalsPrefKey) ?? const [];
       final savedNote = prefs.getString(_localGoalNotePrefKey);
       _localUsageGoals = List.unmodifiable(savedGoals);
-      _localCustomGoalNote =
-          savedNote != null && savedNote.trim().isNotEmpty ? savedNote : null;
+      _localCustomGoalNote = savedNote != null && savedNote.trim().isNotEmpty
+          ? savedNote
+          : null;
       notifyListeners();
     } catch (_) {
       // Non-fatal if SharedPreferences unavailable
@@ -248,10 +250,9 @@ class AuthProvider extends ChangeNotifier {
     String? customNote,
   ) async {
     _localUsageGoals = List.unmodifiable(goals);
-    _localCustomGoalNote =
-        customNote != null && customNote.trim().isNotEmpty
-            ? customNote.trim()
-            : null;
+    _localCustomGoalNote = customNote != null && customNote.trim().isNotEmpty
+        ? customNote.trim()
+        : null;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_localGoalsPrefKey, _localUsageGoals);
@@ -295,13 +296,13 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     final name = fullName?.trim();
     if (allowanceCycleDay != null) _guestHasPayday = true;
-    _guestProfile = (_guestProfile ??
-            const UserProfileModel(uid: 'guest', fullName: ''))
-        .copyWith(
-          fullName: name == guestName ? null : name,
-          monthlyIncomeTarget: monthlyIncomeTarget,
-          allowanceCycleDay: allowanceCycleDay?.clamp(1, 31),
-        );
+    _guestProfile =
+        (_guestProfile ?? const UserProfileModel(uid: 'guest', fullName: ''))
+            .copyWith(
+              fullName: name == guestName ? null : name,
+              monthlyIncomeTarget: monthlyIncomeTarget,
+              allowanceCycleDay: allowanceCycleDay?.clamp(1, 31),
+            );
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -344,7 +345,8 @@ class AuthProvider extends ChangeNotifier {
       AuthValidators.validateName(displayName) == null &&
       displayName != _user?.email?.split('@').first;
 
-  String get emailLabel => _user?.email ?? _profile?.email ?? 'Belum masuk akun';
+  String get emailLabel =>
+      _user?.email ?? _profile?.email ?? 'Belum masuk akun';
 
   String get syncStatusLabel {
     if (isSignedInCloud) return 'Data tersimpan otomatis';
@@ -426,19 +428,20 @@ class AuthProvider extends ChangeNotifier {
     await _cleaning;
 
     final docRef = db.collection('users').doc(user.uid);
-    final resolvedProvider = authProviderOverride ??
+    final resolvedProvider =
+        authProviderOverride ??
         (user.providerData.any((p) => p.providerId == 'apple.com')
             ? 'apple'
             : user.providerData.any((p) => p.providerId == 'google.com')
-                ? 'google'
-                : 'password');
+            ? 'google'
+            : 'password');
     final resolvedName = (user.displayName?.trim().isNotEmpty == true)
         ? user.displayName!.trim()
         : (fallbackName?.trim().isNotEmpty == true)
-            ? fallbackName!.trim()
-            : (_guestProfile?.fullName.trim().isNotEmpty == true)
-                ? _guestProfile!.fullName.trim()
-                : (user.email?.split('@').first ?? 'Pengguna Rupopi');
+        ? fallbackName!.trim()
+        : (_guestProfile?.fullName.trim().isNotEmpty == true)
+        ? _guestProfile!.fullName.trim()
+        : (user.email?.split('@').first ?? 'Pengguna Rupopi');
 
     try {
       final snap = await docRef.get();
@@ -447,9 +450,12 @@ class AuthProvider extends ChangeNotifier {
         // Existing legacy users who already used the app before onboarding was
         // introduced won't be interrupted if they already have wallets/data.
         var onboardingDone = existing.onboardingCompleted;
-        if (!onboardingDone && !(snap.data()?.containsKey('onboardingCompleted') ?? false)) {
-          final existingWallets =
-              await docRef.collection('wallets').limit(1).get();
+        if (!onboardingDone &&
+            !(snap.data()?.containsKey('onboardingCompleted') ?? false)) {
+          final existingWallets = await docRef
+              .collection('wallets')
+              .limit(1)
+              .get();
           if (existingWallets.docs.isNotEmpty) {
             onboardingDone = true;
           }
@@ -581,7 +587,8 @@ class AuthProvider extends ChangeNotifier {
       if (msg.contains('cancel')) {
         _errorMessage = null;
       } else {
-        _errorMessage = 'Login Google gagal. Pastikan koneksi stabil lalu coba lagi.';
+        _errorMessage =
+            'Login Google gagal. Pastikan koneksi stabil lalu coba lagi.';
       }
       return false;
     } finally {
@@ -640,8 +647,10 @@ class AuthProvider extends ChangeNotifier {
 
       final given = appleCredential.givenName?.trim() ?? '';
       final family = appleCredential.familyName?.trim() ?? '';
-      final appleFullName =
-          [given, family].where((p) => p.isNotEmpty).join(' ').trim();
+      final appleFullName = [
+        given,
+        family,
+      ].where((p) => p.isNotEmpty).join(' ').trim();
 
       if (_user != null) {
         if (appleFullName.isNotEmpty &&
@@ -729,8 +738,8 @@ class AuthProvider extends ChangeNotifier {
         fallback: e.message,
       );
       return false;
-    } catch (e) {
-      _errorMessage = 'Gagal masuk: $e';
+    } catch (_) {
+      _errorMessage = 'Gagal masuk. Periksa koneksi internetmu lalu coba lagi.';
       return false;
     } finally {
       _isLoading = false;
@@ -750,7 +759,10 @@ class AuthProvider extends ChangeNotifier {
     final confirmErr = confirmPassword != null
         ? AuthValidators.validateConfirmPassword(password, confirmPassword)
         : null;
-    if (nameErr != null || emailErr != null || passErr != null || confirmErr != null) {
+    if (nameErr != null ||
+        emailErr != null ||
+        passErr != null ||
+        confirmErr != null) {
       _errorMessage = nameErr ?? emailErr ?? passErr ?? confirmErr;
       notifyListeners();
       return false;
@@ -800,8 +812,9 @@ class AuthProvider extends ChangeNotifier {
         fallback: e.message,
       );
       return false;
-    } catch (e) {
-      _errorMessage = 'Gagal mendaftar: $e';
+    } catch (_) {
+      _errorMessage =
+          'Gagal mendaftar. Periksa koneksi internetmu lalu coba lagi.';
       return false;
     } finally {
       _isLoading = false;
@@ -940,7 +953,8 @@ class AuthProvider extends ChangeNotifier {
         }
       }
 
-      final base = _profile ??
+      final base =
+          _profile ??
           UserProfileModel(
             uid: user.uid,
             fullName: displayName,
@@ -983,8 +997,8 @@ class AuthProvider extends ChangeNotifier {
         fallback: e.message,
       );
       return false;
-    } catch (e) {
-      _errorMessage = 'Gagal menyimpan profil: $e';
+    } catch (_) {
+      _errorMessage = 'Gagal menyimpan profil. Coba lagi sebentar.';
       return false;
     } finally {
       _isLoading = false;
@@ -1001,8 +1015,10 @@ class AuthProvider extends ChangeNotifier {
     if (user == null || user.email == null) return false;
 
     final passErr = AuthValidators.validateSignUpPassword(newPassword);
-    final confirmErr =
-        AuthValidators.validateConfirmPassword(newPassword, confirmPassword);
+    final confirmErr = AuthValidators.validateConfirmPassword(
+      newPassword,
+      confirmPassword,
+    );
     if (currentPassword.isEmpty || passErr != null || confirmErr != null) {
       _errorMessage = currentPassword.isEmpty
           ? 'Masukkan kata sandi saat ini terlebih dahulu.'
@@ -1097,12 +1113,14 @@ class AuthProvider extends ChangeNotifier {
       return answer.authorizationCode;
     }
     if (hasGoogleProvider && kIsWeb) {
-      // Di web cukup yang baru saja masuk. Batas dari Firebase lima menit.
+      // Di web cukup yang baru saja masuk (<4 menit), atau konfirmasi ulang via popup Google.
       final signedInAt = user.metadata.lastSignInTime;
       if (signedInAt != null &&
           DateTime.now().difference(signedInAt).inMinutes.abs() < 4) {
         return null;
       }
+      await user.reauthenticateWithPopup(GoogleAuthProvider());
+      return null;
     } else if (hasGoogleProvider) {
       await _ensureGoogleInitialized();
       final googleUser = await GoogleSignIn.instance.authenticate();
@@ -1119,6 +1137,7 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> deleteAccount({
     String? currentPassword,
     required Future<void> Function() onDeleteCloudData,
+    bool deletedByServer = false,
   }) async {
     final user = _user;
     if (user == null) return false;
@@ -1138,13 +1157,19 @@ class AuthProvider extends ChangeNotifier {
         try {
           // Apple meminta izinnya dicabut saat akun dihapus. Kalau gagal,
           // penghapusannya tetap diteruskan.
-          await FirebaseBootstrap.authOrNull
-              ?.revokeTokenWithAuthorizationCode(appleCode);
+          await FirebaseBootstrap.authOrNull?.revokeTokenWithAuthorizationCode(
+            appleCode,
+          );
         } catch (_) {}
       }
       await cleaner.prepare(user.uid);
-      await user.delete();
+      if (deletedByServer) {
+        await FirebaseBootstrap.authOrNull?.signOut();
+      } else {
+        await user.delete();
+      }
       await (_cleaning = cleaner.clean(user.uid));
+      await ProductAnalytics.instance.resetSession();
 
       if (!kIsWeb && _googleInitialized) {
         try {
@@ -1187,6 +1212,7 @@ class AuthProvider extends ChangeNotifier {
       await auth.signOut();
     }
     if (uid != null) await (_cleaning = cleaner.clean(uid));
+    await ProductAnalytics.instance.resetSession();
     _user = null;
     _profile = null;
     _guestProfile = null;

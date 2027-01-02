@@ -2,6 +2,7 @@ import '../data/bill_debt_model.dart';
 import '../data/budget_model.dart';
 import '../data/category_catalog.dart';
 import '../data/entrusted_fund_model.dart';
+import '../data/finance_summary.dart';
 import '../data/savings_goal_model.dart';
 import '../data/transaction_model.dart';
 import '../data/wallet_model.dart';
@@ -559,8 +560,6 @@ class FinancePlannerEngine {
   }) {
     final ref = now ?? DateTime.now();
     final today = DateTime(ref.year, ref.month, ref.day);
-    final yesterday = DateTime(today.year, today.month, today.day - 1);
-
     final activeDays = <DateTime>{};
     for (final tx in transactions) {
       final d = DateTime(
@@ -572,7 +571,35 @@ class FinancePlannerEngine {
         activeDays.add(d);
       }
     }
+    return _buildLoggingStreak(activeDays, today);
+  }
 
+  /// Menghitung streak persis identik dengan [computeLoggingStreak] memakai peta
+  /// `YYYY-MM-DD -> jumlah transaksi` dari [FinanceSummary.dayCounts], sehingga
+  /// rekor terpanjang dan total hari aktif tetap 100% akurat saat riwayat lama
+  /// belum dimuat seluruhnya.
+  static LoggingStreakSummary computeLoggingStreakFromDayCounts({
+    required Map<String, int> dayCounts,
+    DateTime? now,
+  }) {
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final activeDays = <DateTime>{};
+    for (final entry in dayCounts.entries) {
+      if (entry.value <= 0) continue;
+      final parsed = FinanceSummary.parseDayKey(entry.key);
+      if (parsed != null && !parsed.isAfter(today)) {
+        activeDays.add(parsed);
+      }
+    }
+    return _buildLoggingStreak(activeDays, today);
+  }
+
+  static LoggingStreakSummary _buildLoggingStreak(
+    Set<DateTime> activeDays,
+    DateTime today,
+  ) {
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
     final loggedToday = activeDays.contains(today);
 
     int currentStreak = 0;

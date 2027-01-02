@@ -14,7 +14,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { member, sharedWallet, transaction, wallet } from "./data.mjs";
-import { openTestEnvironment } from "./setup.mjs";
+import { openTestEnvironment, seedBetaAccess } from "./setup.mjs";
 
 const sizes = (process.env.PENGGUNA ?? "5,25,50,100,250").split(",").map(Number);
 const ENTRIES_PER_USER = 5;
@@ -54,6 +54,7 @@ function save(db, entryPath, walletPath, data) {
 
 async function user(i) {
   const uid = `u${i}`;
+  await seedBetaAccess(env, uid);
   const home = `shared_wallets/h${Math.floor(i / MEMBERS_PER_HOME)}`;
   const db = env.authenticatedContext(uid).firestore();
   const mine = `users/${uid}`;

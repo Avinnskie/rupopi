@@ -30,7 +30,7 @@ class PinSecret {
   }
 
   static const int pinLength = 6;
-  static const int defaultIterations = 20000;
+  static const int defaultIterations = 100000;
 
   final Uint8List salt;
   final Uint8List hash;

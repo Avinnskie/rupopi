@@ -6,7 +6,7 @@
 
   <meta charset="UTF-8">
   <!-- Untuk halaman pembuka di bawah. Flutter menggantinya saat mulai. -->
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rupopi</title>
   <meta name="description" content="Catat pengeluaran, atur budget, dan pantau tabungan bareng Rupi.">
   <!-- Khusus peserta uji coba, jadi tidak perlu muncul di hasil pencarian. -->
@@ -36,213 +36,493 @@
   </script>
   <style>
     :root {
-      --latar: #FFFFFF; --kartu: #F7F5F2; --tinta: #29222E; --redup: #6B6272;
-      --garis: #ECE8E4; --isi: #29222E; --lencana: #FFF1CF; --lencana-tinta: #9A6500;
+      --latar: #FFFFFF;
+      --kaca: rgba(255, 255, 255, 0.94);
+      --permukaan: #F7F5F2;
+      --tinta: #29222E;
+      --redup: #766D7D;
+      --garis: #EFECE8;
+      --rupi: #FFC546;
+      --aksen: #A36B00;
+      --on-rupi: #29222E;
+      --bayangan-toast: 0 10px 30px rgba(41, 34, 46, 0.10);
       color-scheme: light dark;
     }
+
     @media (prefers-color-scheme: dark) {
       :root:not([data-tema="light"]) {
-        --latar: #16121A; --kartu: #1F1A24; --tinta: #F6F1F8; --redup: #B5ABBE;
-        --garis: #3A3342; --isi: #443A4D; --lencana: #3B2F16; --lencana-tinta: #FFD27A;
+        --latar: #16121A;
+        --kaca: rgba(28, 23, 33, 0.92);
+        --permukaan: #211C27;
+        --tinta: #F6F1F8;
+        --redup: #9E94A8;
+        --garis: #2A2432;
+        --aksen: #FFC546;
+        --bayangan-toast: 0 12px 32px rgba(0, 0, 0, 0.42);
       }
     }
+
     :root[data-tema="dark"] {
-      --latar: #16121A; --kartu: #1F1A24; --tinta: #F6F1F8; --redup: #B5ABBE;
-      --garis: #3A3342; --isi: #443A4D; --lencana: #3B2F16; --lencana-tinta: #FFD27A;
+      --latar: #16121A;
+      --kaca: rgba(28, 23, 33, 0.92);
+      --permukaan: #211C27;
+      --tinta: #F6F1F8;
+      --redup: #9E94A8;
+      --garis: #2A2432;
+      --aksen: #FFC546;
+      --bayangan-toast: 0 12px 32px rgba(0, 0, 0, 0.42);
     }
-    html, body { margin: 0; min-height: 100%; background: var(--latar); }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--latar);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
     #pembuka {
-      position: fixed; inset: 0; z-index: 2; overflow-y: auto; touch-action: pan-y;
-      display: flex; background: var(--latar); color: var(--tinta);
-      font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      overflow-y: auto;
+      touch-action: pan-y;
+      display: flex;
+      background: var(--latar);
+      color: var(--tinta);
+      font: 400 15px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       -webkit-text-size-adjust: 100%;
     }
-    #pembuka[hidden], #pembuka [hidden] { display: none; }
+    #pembuka[hidden], #pembuka [hidden] { display: none !important; }
+
     #pembuka > div {
-      box-sizing: border-box; width: 100%; max-width: 440px; margin: auto;
-      padding: 32px 24px max(24px, env(safe-area-inset-bottom)); text-align: center;
+      width: 100%;
+      max-width: 360px;
+      margin: auto;
+      padding: max(40px, calc(24px + env(safe-area-inset-top))) 28px max(36px, calc(24px + env(safe-area-inset-bottom)));
+      text-align: left;
     }
-    #pembuka img { width: 84px; height: 84px; border-radius: 22px; }
-    #memuat p { margin: 14px 0 0; color: var(--redup); font-size: 14px; }
+
+    #memuat {
+      text-align: center !important;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    #memuat img {
+      width: 56px;
+      height: 56px;
+      border-radius: 15px;
+      border: 1px solid var(--garis);
+    }
+    #memuat p {
+      margin: 0;
+      color: var(--redup);
+      font-size: 13.5px;
+      font-weight: 400;
+    }
+
+    .ikon {
+      display: block;
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid var(--garis);
+      margin-bottom: 28px;
+    }
+
+    .label-atas {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      color: var(--aksen);
+    }
+
     .layar-info h1 {
-      margin: 18px 0 6px; font-size: 25px; line-height: 1.2; letter-spacing: -.02em;
+      margin: 0 0 8px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      font-size: 24px;
+      font-weight: 400;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--tinta);
+      text-wrap: balance;
     }
-    .layar-info p { margin: 0; color: var(--redup); font-size: 15px; }
-    .layar-info h1, .layar-info p, .layar-info small { text-wrap: balance; }
-    .lencana-perangkat {
-      display: inline-flex; align-items: center; gap: 6px;
-      margin-top: 14px; padding: 6px 12px; border-radius: 999px;
-      background: var(--lencana); color: var(--lencana-tinta);
-      font-size: 13px; font-weight: 700;
+
+    .subjudul {
+      margin: 0;
+      color: var(--redup);
+      font-size: 14.5px;
+      font-weight: 400;
+      line-height: 1.55;
+      text-wrap: pretty;
     }
-    .layar-info ol {
-      margin: 22px 0 16px; padding: 4px 18px; list-style: none; counter-reset: langkah;
-      text-align: left; background: var(--kartu); border: 1px solid var(--garis);
-      border-radius: 22px;
+
+    .info-browser {
+      margin: 28px 0 0;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--permukaan);
+      color: var(--tinta);
+      font-size: 13.5px;
+      font-weight: 400;
+      line-height: 1.5;
     }
-    .layar-info li {
-      display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; padding: 14px 0;
+    .info-browser span {
+      display: block;
+      margin-top: 2px;
+      color: var(--redup);
+      font-size: 13px;
+    }
+
+    .langkah {
+      margin: 36px 0 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: langkah;
+    }
+    .langkah li {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      column-gap: 12px;
+      padding: 16px 0;
       counter-increment: langkah;
+      align-items: baseline;
+      border-top: 1px solid var(--garis);
     }
-    .layar-info li + li { border-top: 1px solid var(--garis); }
-    .layar-info li::before {
-      content: counter(langkah); width: 28px; height: 28px; border-radius: 50%;
-      background: #FFC546; color: #29222E; font-weight: 700; font-size: 14px;
-      line-height: 28px; text-align: center;
+    .langkah li:last-child {
+      border-bottom: 1px solid var(--garis);
     }
-    .layar-info li small { display: block; color: var(--redup); font-size: 14px; margin-top: 2px; }
-    .layar-info svg { width: 17px; height: 17px; vertical-align: -3px; }
-    .layar-info button {
-      margin-top: 18px; min-height: 48px; padding: 0 22px; border: 0;
-      border-radius: 999px; background: transparent; color: var(--tinta);
-      font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline;
-      text-underline-offset: 3px; cursor: pointer;
+    .langkah li::before {
+      content: "0" counter(langkah);
+      font-size: 12px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      color: var(--aksen);
     }
-    .layar-info button:focus-visible, #ajakan-pasang button:focus-visible {
-      outline: 3px solid #FFC546; outline-offset: 2px;
+    .langkah-teks {
+      color: var(--tinta);
+      font-size: 14.5px;
+      font-weight: 400;
+      line-height: 1.5;
     }
+    .langkah-teks svg {
+      width: 15px;
+      height: 15px;
+      vertical-align: -2.5px;
+      margin: 0 2px;
+      color: var(--tinta);
+    }
+    .langkah-detail {
+      display: block;
+      margin-top: 3px;
+      color: var(--redup);
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .catatan {
+      margin: 20px 0 0;
+      color: var(--redup);
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.55;
+      text-wrap: pretty;
+    }
+
+    .aksi {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 28px;
+    }
+    .tombol-utama {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 46px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--rupi);
+      color: var(--on-rupi);
+      font: 500 14px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      cursor: pointer;
+      transition: opacity 160ms ease;
+    }
+    .tombol-utama:hover { opacity: 0.9; }
+
+    .tombol-teks {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--redup);
+      font: 400 14px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      cursor: pointer;
+      transition: color 160ms ease;
+    }
+    .tombol-teks:hover { color: var(--tinta); }
+
+    .tombol-utama:focus-visible,
+    .tombol-teks:focus-visible,
+    #ajakan-pasang button:focus-visible {
+      outline: 2px solid var(--rupi);
+      outline-offset: 3px;
+      border-radius: 8px;
+    }
+
+    /* Notifikasi pasang melayang: satu baris ringkas */
     #ajakan-pasang {
-      position: fixed; z-index: 1; left: 10px; right: 10px;
-      top: calc(10px + env(safe-area-inset-top)); max-width: 440px; margin: 0 auto;
-      display: grid; grid-template-columns: 46px 1fr; gap: 0 12px; align-items: center;
-      box-sizing: border-box; padding: 14px; border: 1px solid var(--garis);
-      border-radius: 24px; background: var(--latar); color: var(--tinta);
-      box-shadow: 0 14px 40px rgba(22, 18, 26, .22);
-      font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      animation: turun .38s cubic-bezier(.2, .9, .3, 1.15);
+      position: fixed;
+      z-index: 30;
+      left: 12px;
+      right: 12px;
+      top: calc(12px + env(safe-area-inset-top));
+      max-width: 400px;
+      margin: 0 auto;
+      padding: 10px 10px 10px 12px;
+      border-radius: 18px;
+      background: var(--kaca);
+      border: 1px solid var(--garis);
+      color: var(--tinta);
+      box-shadow: var(--bayangan-toast);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font: 400 13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      animation: turun 320ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    #ajakan-pasang img { width: 46px; height: 46px; border-radius: 14px; }
-    #ajakan-pasang b { display: block; font-size: 15.5px; letter-spacing: -.01em; }
-    #ajakan-pasang span { display: block; color: var(--redup); }
-    #ajakan-pasang .aksi {
-      grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;
+    #ajakan-pasang img {
+      display: block;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--garis);
+      flex: none;
     }
-    #ajakan-pasang button {
-      min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px;
-      font: inherit; font-weight: 700; cursor: pointer;
+    #ajakan-pasang .teks {
+      min-width: 0;
+      flex: 1;
     }
-    #ajakan-pasang .nanti { background: var(--kartu); color: var(--tinta); }
-    #ajakan-pasang .pasang { background: #FFC546; color: #29222E; }
-    @keyframes turun { from { transform: translateY(-130%); } }
-    @media (prefers-reduced-motion: reduce) { #ajakan-pasang { animation: none; } }
+    #ajakan-pasang b {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--tinta);
+    }
+    #ajakan-pasang .uraian {
+      display: block;
+      margin-top: 1px;
+      color: var(--redup);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #ajakan-pasang .pasang {
+      flex: none;
+      min-height: 36px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--rupi);
+      color: var(--on-rupi);
+      font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      cursor: pointer;
+      transition: opacity 160ms ease;
+    }
+    #ajakan-pasang .pasang:hover { opacity: 0.9; }
+    #ajakan-pasang .tutup {
+      flex: none;
+      width: 36px;
+      height: 36px;
+      margin-left: -4px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--redup);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 160ms ease;
+    }
+    #ajakan-pasang .tutup:hover { color: var(--tinta); }
+    #ajakan-pasang .tutup svg { width: 15px; height: 15px; }
+
+    @keyframes turun {
+      from { transform: translateY(-115%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #ajakan-pasang { animation: none; }
+      .tombol-utama, .tombol-teks, #ajakan-pasang .pasang, #ajakan-pasang .tutup { transition: none; }
+    }
   </style>
   <script src="install.js"></script>
+  <script src="camera.js" defer></script>
   <script src="ocr/receipt_ocr.js" defer></script>
 </head>
 <body>
   <div id="pembuka">
     <div id="memuat" role="status">
-      <img src="icons/Icon-192.png" alt="">
+      <img src="icons/Icon-192.png" alt="Rupopi">
       <p>Menyiapkan Rupopi...</p>
     </div>
 
     <div id="pasang" class="layar-info" hidden>
-      <img src="icons/Icon-192.png" alt="">
-      <h1>Pasang Rupopi dulu, yuk</h1>
-      <p>Tidak lewat App Store, cukup tiga langkah dari Safari.</p>
-      <ol>
+      <img class="ikon" src="icons/Icon-192.png" alt="Rupopi">
+      <h1>Pasang Rupopi</h1>
+      <p class="subjudul">Buka layar penuh dari Layar Utama, tanpa lewat App Store.</p>
+
+      <div id="info-bukan-safari" class="info-browser" hidden>
+        Buka di Safari dulu
+        <span>Salin app.rupopi.com lalu tempel di Safari agar bisa dipasang.</span>
+      </div>
+
+      <ol class="langkah">
         <li>
           <div>
-            Ketuk <b>Bagikan</b>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>
-            <small>Tidak terlihat? Ketuk tombol titik tiga dulu.</small>
+            <div class="langkah-teks">
+              Ketuk Bagikan
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>
+              di bawah
+            </div>
+            <span class="langkah-detail">Atau ketuk titik tiga dulu jika tidak terlihat.</span>
           </div>
         </li>
         <li>
           <div>
-            Pilih <b>Tambah ke Layar Utama</b>
-            <small>Atau <span lang="en">Add to Home Screen</span>. Kalau ada pilihan <span lang="en">Open as Web App</span>, biarkan menyala.</small>
+            <div class="langkah-teks">
+              Pilih Tambah ke Layar Utama
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
+            </div>
+            <span class="langkah-detail">Biarkan <span lang="en">Open as Web App</span> menyala.</span>
           </div>
         </li>
         <li>
           <div>
-            Buka Rupopi dari ikonnya, lalu masuk
-            <small>Akun yang masuk di Safari tidak ikut pindah.</small>
+            <div class="langkah-teks">Buka dari ikonnya, lalu masuk</div>
+            <span class="langkah-detail">Login di Safari tidak ikut terbawa ke ikon baru.</span>
           </div>
         </li>
       </ol>
-      <p>Datang dari Threads, Instagram, atau WhatsApp? Buka halaman ini di Safari dulu.</p>
-      <button type="button" id="lewati">Buka di browser saja</button>
+
+      <p id="catatan-safari" class="catatan">Dari Instagram, Threads, atau WhatsApp? Buka di Safari dulu.</p>
+
+      <div class="aksi">
+        <button type="button" id="salin-tautan" class="tombol-utama" hidden>Salin app.rupopi.com</button>
+        <button type="button" id="lewati" class="tombol-teks">Buka di browser saja →</button>
+      </div>
     </div>
 
     <div id="pasang-android" class="layar-info" hidden>
-      <img src="icons/Icon-192.png" alt="">
-      <h1>Pasang Rupopi di HP-mu</h1>
-      <p>Tidak lewat Play Store, cukup dari menu browser.</p>
-      <ol>
+      <img class="ikon" src="icons/Icon-192.png" alt="Rupopi">
+      <h1>Pasang Rupopi</h1>
+      <p class="subjudul">Pasang langsung dari menu browser, tanpa Play Store.</p>
+
+      <ol class="langkah">
         <li>
           <div>
-            Ketuk <b>titik tiga</b> di pojok browser
-            <small>Biasanya di kanan atas atau kanan bawah.</small>
+            <div class="langkah-teks">Ketuk titik tiga di pojok browser</div>
+            <span class="langkah-detail">Di kanan atas atau kanan bawah layar.</span>
           </div>
         </li>
         <li>
           <div>
-            Pilih <b>Tambahkan ke layar utama</b>
-            <small>Atau <b>Instal aplikasi</b>.</small>
+            <div class="langkah-teks">Pilih Instal aplikasi</div>
+            <span class="langkah-detail">Atau Tambahkan ke layar utama.</span>
           </div>
         </li>
         <li>
           <div>
-            Buka Rupopi dari ikonnya
-            <small>Tidak perlu masuk lagi.</small>
+            <div class="langkah-teks">Buka dari ikonnya</div>
+            <span class="langkah-detail">Akunmu tetap masuk.</span>
           </div>
         </li>
       </ol>
-      <button type="button" id="tutup-android">Kembali ke Rupopi</button>
+
+      <div class="aksi">
+        <button type="button" id="tutup-android" class="tombol-teks">← Kembali ke Rupopi</button>
+      </div>
     </div>
 
     <div id="pindah" class="layar-info" hidden>
-      <img src="icons/Icon-192.png" alt="">
-      <h1>Rupopi pindah alamat</h1>
-      <p>Akun dan catatanmu tetap sama. Hanya ikonnya yang perlu diganti.</p>
-      <ol>
+      <img class="ikon" src="icons/Icon-192.png" alt="Rupopi">
+      <span class="label-atas">Alamat baru</span>
+      <h1>Rupopi pindah ke app.rupopi.com</h1>
+      <p class="subjudul">Akun dan catatanmu tetap sama. Cukup ganti ikonnya.</p>
+
+      <ol class="langkah">
         <li>
           <div>
-            Buka <b>app.rupopi.com</b>
-            <small>Di iPhone pakai Safari, di Android pakai Chrome.</small>
+            <div class="langkah-teks">Buka app.rupopi.com</div>
+            <span class="langkah-detail">Di iPhone pakai Safari, di Android pakai Chrome.</span>
           </div>
         </li>
         <li>
           <div>
-            Pasang ke Layar Utama, lalu masuk
-            <small>Pakai akun yang sama seperti sebelumnya.</small>
+            <div class="langkah-teks">Pasang ke Layar Utama, lalu masuk</div>
+            <span class="langkah-detail">Pakai akun yang sama seperti sebelumnya.</span>
           </div>
         </li>
         <li>
           <div>
-            Hapus ikon yang lama
-            <small>Yaitu ikon yang baru saja kamu buka ini.</small>
+            <div class="langkah-teks">Hapus ikon yang lama</div>
+            <span class="langkah-detail">Ikon yang baru saja kamu buka ini.</span>
           </div>
         </li>
       </ol>
-      <p>Sempat mencatat tanpa internet? Buka yang lama sekali lagi sampai catatannya terkirim.</p>
-      <button type="button" id="buka-lama">Buka yang lama dulu</button>
+
+      <p class="catatan">Sempat mencatat tanpa internet? Buka yang lama sekali lagi sampai terkirim.</p>
+
+      <div class="aksi">
+        <button type="button" id="buka-lama" class="tombol-teks">Buka yang lama dulu →</button>
+      </div>
     </div>
 
     <div id="desktop" class="layar-info" hidden>
-      <img src="icons/Icon-192.png" alt="">
-      <div>
-        <span class="lencana-perangkat" id="info-perangkat">Terdeteksi: Komputer</span>
-      </div>
+      <img class="ikon" src="icons/Icon-192.png" alt="Rupopi">
+      <span class="label-atas" id="info-perangkat">Komputer</span>
       <h1>Rupopi dibuat untuk HP</h1>
-      <p>Kamu sedang membuka versi web dari komputer. Tampilan dan fiturnya dirancang khusus untuk layar HP.</p>
-      <ol>
+      <p class="subjudul">Tampilan dan fiturnya dirancang untuk layar HP.</p>
+
+      <ol class="langkah">
         <li>
           <div>
-            Pakai <b>iPhone</b>?
-            <small>Buka <b>app.rupopi.com</b> di Safari, lalu pilih Tambah ke Layar Utama.</small>
+            <div class="langkah-teks">iPhone</div>
+            <span class="langkah-detail">Buka app.rupopi.com di Safari, lalu Tambah ke Layar Utama.</span>
           </div>
         </li>
         <li>
           <div>
-            Pakai <b>Android</b>?
-            <small>Gunakan aplikasi Rupopi di HP Android, atau buka halaman ini lewat browser HP.</small>
+            <div class="langkah-teks">Android</div>
+            <span class="langkah-detail">Pakai aplikasi Rupopi, atau buka app.rupopi.com di browser HP.</span>
           </div>
         </li>
       </ol>
-      <p>Kalau tetap dilanjutkan di komputer, tata letaknya mungkin kurang pas dan fitur HP seperti pindai struk tidak tersedia.</p>
-      <button type="button" id="lanjut-desktop">Tetap buka di komputer</button>
+
+      <p class="catatan">Di komputer, tata letaknya mungkin kurang pas dan fitur khusus HP seperti widget dan pengingat tidak tersedia.</p>
+
+      <div class="aksi">
+        <button type="button" id="lanjut-desktop" class="tombol-teks">Tetap buka di komputer →</button>
+      </div>
     </div>
   </div>
 
@@ -257,6 +537,9 @@
       var movedNotice = document.getElementById('pindah');
       var desktopNotice = document.getElementById('desktop');
       var deviceBadge = document.getElementById('info-perangkat');
+      var nonSafariNotice = document.getElementById('info-bukan-safari');
+      var safariNote = document.getElementById('catatan-safari');
+      var copyLinkButton = document.getElementById('salin-tautan');
 
       function start() {
         if (hasStarted) {
@@ -264,7 +547,9 @@
           return;
         }
         hasStarted = true;
+        try { performance.mark('rupopi_bootstrap_start'); } catch (_) {}
         guide.hidden = true;
+        androidGuide.hidden = true;
         movedNotice.hidden = true;
         desktopNotice.hidden = true;
         loading.hidden = false;
@@ -279,12 +564,35 @@
       }
 
       window.addEventListener('flutter-first-frame', function () {
+        try {
+          performance.mark('rupopi_first_frame');
+          performance.measure('rupopi_startup_ms', 'rupopi_bootstrap_start', 'rupopi_first_frame');
+        } catch (_) {}
         opener.hidden = true;
       });
       skipGuide.addEventListener('click', start);
       document.getElementById('tutup-android').addEventListener('click', start);
       document.getElementById('buka-lama').addEventListener('click', start);
       document.getElementById('lanjut-desktop').addEventListener('click', start);
+
+      if (copyLinkButton) {
+        copyLinkButton.addEventListener('click', function () {
+          var target = 'https://app.rupopi.com';
+          var done = function () {
+            copyLinkButton.textContent = 'Tersalin — buka di Safari';
+            setTimeout(function () {
+              copyLinkButton.textContent = 'Salin app.rupopi.com';
+            }, 2600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(target).then(done, function () {
+              prompt('Salin alamat ini lalu buka di Safari:', target);
+            });
+          } else {
+            prompt('Salin alamat ini lalu buka di Safari:', target);
+          }
+        });
+      }
 
       var isInstalled = navigator.standalone === true ||
         window.matchMedia('(display-mode: standalone)').matches;
@@ -333,7 +641,20 @@
         return { kind: 'unknown', label: 'Perangkat ini' };
       }
 
+      function isIosNonSafari() {
+        var ua = navigator.userAgent || '';
+        var otherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|Instagram|FBAN|FBAV|Line\/|WhatsApp|Barcelona|TikTok|Snapchat/i.test(ua);
+        var hasSafari = /Safari/i.test(ua);
+        return otherBrowser || !hasSafari;
+      }
+
       var device = detectDevice();
+
+      if (device.kind === 'ios' && isIosNonSafari()) {
+        if (nonSafariNotice) nonSafariNotice.hidden = false;
+        if (copyLinkButton) copyLinkButton.hidden = false;
+        if (safariNote) safariNote.hidden = true;
+      }
 
       if (window.rupopiInstall) window.rupopiInstall.setup({
         kind: device.kind,
@@ -341,9 +662,11 @@
         // Dibuka lagi dari dalam aplikasi, jadi tombolnya kembali ke sana.
         showGuide: function () {
           loading.hidden = true;
+          movedNotice.hidden = true;
+          desktopNotice.hidden = true;
           guide.hidden = device.kind !== 'ios';
           androidGuide.hidden = device.kind === 'ios';
-          skipGuide.textContent = 'Kembali ke Rupopi';
+          skipGuide.textContent = '← Kembali ke Rupopi';
           opener.hidden = false;
           opener.scrollTop = 0;
         },

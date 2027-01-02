@@ -23,6 +23,11 @@ abstract class SharedWalletStore {
 
   Stream<List<SharedEntry>> watchEntries(String walletId, DateTime since);
 
+  /// Mengambil satu dokumen dompet bersama terbaru dari server (fallback cache
+  /// saat offline), dipakai segera setelah gabung dari perangkat lain agar
+  /// layar tidak menunggu stream pertama selesai.
+  Future<SharedWalletModel?> fetchWallet(String walletId);
+
   Future<void> createWallet(SharedWalletModel wallet);
 
   Future<void> updateWallet(
@@ -105,6 +110,18 @@ class FirestoreSharedWalletStore implements SharedWalletStore {
   set onLateFailure(void Function(SaveFailure failure) report) =>
       _sender.onLateFailure = report;
 
+  /// Jumlah tulisan dompet bersama yang masih mengantre offline.
+  int get pendingWriteCount => _sender.pendingCount;
+
+  set onPendingWriteCountChanged(void Function(int count)? report) =>
+      _sender.onPendingCountChanged = report;
+
+  /// Emisi setiap kali ID token diperbarui (mis. sesudah `signInWithCustomToken`
+  /// pada gerbang closed beta) agar listener dompet bersama yang sempat ditolak
+  /// langsung tersambung otomatis di perangkat baru.
+  Stream<String?> watchTokenChanges() =>
+      _auth.idTokenChanges().map((user) => user?.uid);
+
   CollectionReference<Map<String, dynamic>> get _wallets =>
       _db.collection('shared_wallets');
 
@@ -121,19 +138,54 @@ class FirestoreSharedWalletStore implements SharedWalletStore {
   @override
   Stream<List<SharedWalletModel>> watchWallets(String uid) => _wallets
       .where('memberIds', arrayContains: uid)
-      .snapshots()
+      .snapshots(includeMetadataChanges: true)
       .map((snap) => snap.docs.map(SharedWalletModel.fromFirestore).toList());
 
   @override
-  Stream<List<SharedEntry>> watchEntries(String walletId, DateTime since) =>
-      _entries(walletId)
-          .where(
-            'occurredAt',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(since),
-          )
-          .orderBy('occurredAt', descending: true)
-          .snapshots()
-          .map((snap) => snap.docs.map(SharedEntry.fromFirestore).toList());
+  Stream<List<SharedEntry>> watchEntries(String walletId, DateTime since) {
+    var seenServer = false;
+    return _entries(walletId)
+        .where(
+          'occurredAt',
+          isGreaterThanOrEqualTo: Timestamp.fromDate(since),
+        )
+        .orderBy('occurredAt', descending: true)
+        .snapshots(includeMetadataChanges: true)
+        .where((snap) {
+          if (!snap.metadata.isFromCache) {
+            seenServer = true;
+            return true;
+          }
+          // Jangan menampilkan laporan kosong palsu dari cache dingin sebelum
+          // server menjawab, tetapi tetap tampilkan catatan yang sudah ada di
+          // cache atau baru dicatat saat perangkat offline.
+          return seenServer ||
+              snap.metadata.hasPendingWrites ||
+              snap.docs.isNotEmpty;
+        })
+        .map((snap) => snap.docs.map(SharedEntry.fromFirestore).toList());
+  }
+
+  @override
+  Future<SharedWalletModel?> fetchWallet(String walletId) async {
+    try {
+      final doc = await _online(
+        _wallets.doc(walletId).get(const GetOptions(source: Source.server)),
+      );
+      if (!doc.exists || doc.data() == null) return null;
+      return SharedWalletModel.fromFirestore(doc);
+    } catch (_) {
+      try {
+        final cached = await _wallets
+            .doc(walletId)
+            .get(const GetOptions(source: Source.cache));
+        if (!cached.exists || cached.data() == null) return null;
+        return SharedWalletModel.fromFirestore(cached);
+      } catch (_) {
+        return null;
+      }
+    }
+  }
 
   Future<void> _send(Future<void> write) => _sender.send(write);
 

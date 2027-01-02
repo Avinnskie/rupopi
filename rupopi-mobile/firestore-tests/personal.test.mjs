@@ -5,6 +5,8 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  disableNetwork,
+  enableNetwork,
   getDoc,
   getDocs,
   increment,
@@ -19,10 +21,11 @@ import {
   contribution,
   goal,
   profile,
+  splitBill,
   transaction,
   wallet,
 } from "./data.mjs";
-import { openTestEnvironment } from "./setup.mjs";
+import { openTestEnvironment, seedBetaUsers } from "./setup.mjs";
 
 let env;
 let mine;
@@ -34,6 +37,7 @@ after(() => env?.cleanup());
 
 beforeEach(async () => {
   await env.clearFirestore();
+  await seedBetaUsers(env, ["avi", "eve", "budi"]);
   mine = env.authenticatedContext("avi").firestore();
   stranger = env.authenticatedContext("eve").firestore();
   guest = env.unauthenticatedContext().firestore();
@@ -238,6 +242,53 @@ describe("tulisan yang dikirim aplikasi", () => {
     await assertSucceeds(batch.commit());
   });
 
+  test("penulisan ulang dan pembalikan ganda ditolak bersama perubahan saldo", async () => {
+    const ref = doc(mine, "users/avi/transactions/t1");
+    const walletRef = doc(mine, "users/avi/wallets/w1");
+    const apply = (remove) => {
+      const batch = writeBatch(mine);
+      if (remove) batch.delete(ref);
+      else batch.set(ref, transaction("t1"));
+      batch.update(walletRef, {
+        balance: increment(remove ? 25000 : -25000),
+        updatedAt: serverTimestamp(),
+      });
+      return batch.commit();
+    };
+    await assertFails(apply(false));
+    const results = await Promise.allSettled([apply(true), apply(true)]);
+    if (results.filter(r => r.status === "fulfilled").length !== 1) {
+      throw new Error("Pembalikan harus terjadi tepat satu kali");
+    }
+    if ((await getDoc(walletRef)).data().balance !== 125000) throw new Error("Saldo salah");
+  });
+
+  test("antrean offline dan transaksi serentak menjaga saldo dan riwayat", async () => {
+    const other = env.authenticatedContext("avi").firestore();
+    const record = (db, id, amount) => {
+      const batch = writeBatch(db);
+      batch.set(doc(db, `users/avi/transactions/${id}`), transaction(id, { amount }));
+      batch.update(doc(db, "users/avi/wallets/w1"), {
+        balance: increment(-amount),
+        updatedAt: serverTimestamp(),
+      });
+      return batch.commit();
+    };
+    await disableNetwork(mine);
+    const queued = record(mine, "offline", 10000);
+    await Promise.all([record(other, "b", 20000), record(other, "c", 30000)]);
+    await enableNetwork(mine);
+    await queued;
+    const ledger = await getDocs(collection(other, "users/avi/transactions"));
+    if (ledger.size !== 4) throw new Error("Riwayat tidak lengkap");
+    const balance = (await getDoc(doc(other, "users/avi/wallets/w1"))).data().balance;
+    if (balance !== 40000) throw new Error("Saldo tidak sesuai");
+    await assertFails(record(other, "offline", 10000));
+    if ((await getDoc(doc(other, "users/avi/wallets/w1"))).data().balance !== balance) {
+      throw new Error("Saldo berubah setelah pengiriman ulang");
+    }
+  });
+
   test("kalau catatannya ditolak, saldonya juga tidak berubah", async () => {
     const ref = doc(mine, "users/avi/wallets/w1");
     const batch = writeBatch(mine);
@@ -363,5 +414,18 @@ describe("tulisan yang dikirim aplikasi", () => {
     batch.delete(doc(mine, "users/avi/transactions/t1"));
     batch.delete(doc(mine, "users/avi"));
     await assertSucceeds(batch.commit());
+  });
+
+  test("split_bills hanya milik pemilik, menolak skema tidak valid & perubahan createdAt", async () => {
+    const ref = doc(mine, "users/avi/split_bills/sb1");
+    await assertSucceeds(setDoc(ref, splitBill("sb1")));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(getDoc(doc(stranger, "users/avi/split_bills/sb1")));
+    await assertFails(setDoc(doc(stranger, "users/avi/split_bills/sb2"), splitBill("sb2")));
+    await assertFails(setDoc(doc(mine, "users/avi/split_bills/sb_bad"), splitBill("sb_bad", { method: "random" })));
+    await assertFails(setDoc(doc(mine, "users/avi/split_bills/sb_empty"), splitBill("sb_empty", { participants: [] })));
+    await assertSucceeds(updateDoc(ref, { status: "settled", updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { createdAt: new Date(2020, 0, 1), updatedAt: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(ref));
   });
 });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
 
+import '../components/organisms/index.dart';
 import '../components/providers/finance_provider.dart';
 import '../components/templates/index.dart';
 
@@ -45,6 +46,10 @@ class _InsightPageState extends State<InsightPage> {
     _dateFilter = widget.initialFilter ?? InsightDateFilter.thisMonth();
   }
 
+  void _onDateFilterChanged(InsightDateFilter filter) {
+    setState(() => _dateFilter = filter);
+  }
+
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
@@ -56,10 +61,15 @@ class _InsightPageState extends State<InsightPage> {
       activeTab: _activeTab,
       onTabChanged: (tab) => setState(() => _activeTab = tab),
       dateFilter: _dateFilter,
-      onDateFilterChanged: (filter) => setState(() => _dateFilter = filter),
+      onDateFilterChanged: _onDateFilterChanged,
       transactions: filteredTransactions,
       walletsById: finance.walletsById,
       onDeleteTransaction: finance.deleteTransaction,
+      onShareRecap: () => SocialShareStudioPage.openSpendingRecap(
+        context,
+        finance: finance,
+        filter: _dateFilter,
+      ),
     );
   }
 }

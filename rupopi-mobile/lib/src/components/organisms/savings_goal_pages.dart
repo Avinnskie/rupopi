@@ -8,6 +8,7 @@ import '../../data/savings_goal_model.dart';
 import '../atoms/index.dart';
 import '../molecules/index.dart';
 import '../providers/finance_provider.dart';
+import 'social_share_studio_page.dart';
 import 'success_confirmation_overlay.dart';
 
 /// Rincian satu target tabungan beserta riwayat setorannya.
@@ -34,12 +35,59 @@ class SavingsGoalPage extends StatelessWidget {
 
     return SakuPage(
       title: 'Target Tabungan',
-      footer: PillButton(
-        label: 'Setor Tabungan',
-        icon: Icons.add_rounded,
-        expand: true,
-        onPressed: () => SavingsDepositPage.open(context, goal),
+      trailing: RoundIconButton(
+        icon: Icons.ios_share_rounded,
+        label: 'Bagikan progres tabungan',
+        onTap: () => SocialShareStudioPage.openGoalAchieved(context, goal: goal),
       ),
+      footer: goal.isCompleted
+          ? Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 50,
+                    child: OutlinedButton(
+                      onPressed: () => SavingsDepositPage.open(context, goal),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: SakuColors.ink,
+                        side: const BorderSide(color: SakuColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      child: const Text(
+                        'Setor Lagi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: PillButton(
+                    label: 'Bagikan Pencapaian',
+                    icon: Icons.ios_share_rounded,
+                    expand: true,
+                    onPressed: () => SocialShareStudioPage.openGoalAchieved(
+                      context,
+                      goal: goal,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : PillButton(
+              label: 'Setor Tabungan',
+              icon: Icons.add_rounded,
+              expand: true,
+              onPressed: () => SavingsDepositPage.open(context, goal),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

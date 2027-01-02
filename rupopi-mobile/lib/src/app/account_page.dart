@@ -10,8 +10,8 @@ import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/home_widget_sync_service.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
 import 'package:sakuflow/src/lib/payday.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/rupopi_avatar.dart';
-import 'package:sakuflow/src/lib/voucher_insight.dart';
 
 import '../components/atoms/index.dart';
 import '../components/organisms/app_lock_settings_page.dart';
@@ -69,16 +69,14 @@ class AccountPage extends StatelessWidget {
       activity: ProfileActivity(
         streakDays: streak.currentStreakDays,
         longestStreakDays: streak.longestStreakDays,
-        noteCount: finance.transactions.length,
-        voucherSaved: finance.transactions
-            .where(VoucherInsight.usesVoucher)
-            .fold(0.0, (sum, t) => sum + t.discountAmount),
+        noteCount: finance.totalTransactionCount,
+        voucherSaved: finance.totalAllTimeOutflowVoucherSavings,
       ),
       paydayDay: auth.allowanceCycleDay,
       incomeThisMonth: finance.currentMonthIncome,
       accountContents: [
         ('Dompet', finance.wallets.length),
-        ('Catatan', finance.transactions.length),
+        ('Catatan', finance.totalTransactionCount),
         ('Tabungan', finance.savingsGoals.length),
         ('Budget', finance.budgets.length),
         ('Tagihan & utang', finance.billsDebts.length),
@@ -87,6 +85,32 @@ class AccountPage extends StatelessWidget {
       notificationValue: notifications.settingsValue,
       appLockValue: appLock.summary,
       appearanceValue: appearance?.mode.label,
+      offlineModeValue: !auth.isSignedInCloud
+          ? null
+          : finance.isManualOfflineMode
+          ? (finance.pendingSyncCount > 0
+                ? 'Aktif · ${finance.pendingSyncCount} antrean'
+                : 'Aktif · Hemat kuota')
+          : finance.pendingSyncCount > 0
+          ? 'Mati · ${finance.pendingSyncCount} menunggu sinkron'
+          : 'Mati · Otomatis sinkron',
+      onToggleOfflineMode: !auth.isSignedInCloud
+          ? null
+          : () async {
+              final next = !finance.isManualOfflineMode;
+              await finance.setManualOfflineMode(next);
+              if (!context.mounted) return;
+              SakuToast.show(
+                context,
+                title: next ? 'Mode offline aktif' : 'Kembali ke mode online',
+                subtitle: next
+                    ? 'Catatan tetap aman di perangkat dan akan disinkron saat online'
+                    : 'Menyinkronkan perubahan dengan cloud',
+                icon: next
+                    ? Icons.cloud_off_rounded
+                    : Icons.cloud_done_outlined,
+              );
+            },
       onOpenStreak: () => StreakDetailPage.open(
         context,
         streak: streak,
@@ -240,11 +264,30 @@ class AccountPage extends StatelessWidget {
         }
       },
       onDeleteAccount: ({String? currentPassword}) async {
+        final lock = context.read<AppLockProvider?>();
+        final beta = context.read<BetaAccessProvider?>();
+        final splitBills = context.read<SplitBillProvider?>();
+        final researchId = ProductAnalytics.instance.researchId;
+        final currentUser = auth.user;
         final ok = await auth.deleteAccount(
           currentPassword: currentPassword,
-          onDeleteCloudData: finance.deleteAllCloudDataForCurrentUser,
+          deletedByServer: beta != null,
+          onDeleteCloudData: () async {
+            if (beta == null) {
+              await finance.deleteAllCloudDataForCurrentUser();
+              return;
+            }
+            await beta.deleteAccount(currentUser!, researchId: researchId);
+            finance.clearSessionState();
+          },
         );
-        if (ok) await clearTraces(notifications);
+        if (ok) {
+          splitBills?.clearSessionState();
+          await clearTraces(notifications);
+          await lock?.disable();
+          await ProductAnalytics.instance.clearAllLocalData();
+          await beta?.clearLocalInstallation();
+        }
         if (context.mounted) {
           if (ok) {
             Navigator.of(context).popUntil((route) => route.isFirst);

@@ -44,16 +44,16 @@ class ReceiptLineItem {
   double get subtotal => price;
 
   Map<String, dynamic> toMap() => {
-        'name': name,
-        'quantity': quantity,
-        'price': price,
-      };
+    'name': name,
+    'quantity': quantity,
+    'price': price,
+  };
 
   Map<String, dynamic> toFirestore() => {
-        'name': name.trim().isEmpty ? 'Item' : name.clip(160),
-        'quantity': quantity.clamp(0, 100000),
-        'price': price < 0 ? 0 : price,
-      };
+    'name': name.trim().isEmpty ? 'Item' : name.clip(160),
+    'quantity': quantity.clamp(0, 100000),
+    'price': price < 0 ? 0 : price,
+  };
 
   /// Aturan server hanya memeriksa sebagian barang, jadi isinya bisa saja
   /// aneh. Satu struk aneh tidak boleh menggagalkan seluruh catatan.
@@ -183,7 +183,10 @@ class TransactionModel {
       'note': note?.clip(500),
       'occurredAt': Timestamp.fromDate(occurredAt),
       'isFromReceipt': isFromReceipt,
-      'receiptItems': receiptItems.take(100).map((e) => e.toFirestore()).toList(),
+      'receiptItems': receiptItems
+          .take(100)
+          .map((e) => e.toFirestore())
+          .toList(),
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
@@ -218,17 +221,19 @@ class TransactionModel {
       id: map['id'] as String,
       walletId: (map['walletId'] ?? map['wallet_id']) as String,
       destinationWalletId:
-          (map['destinationWalletId'] ?? map['destination_wallet_id']) as String?,
+          (map['destinationWalletId'] ?? map['destination_wallet_id'])
+              as String?,
       title: map['title'] as String,
       merchant: map['merchant'] as String?,
       categoryId:
-          (map['categoryId'] ?? map['category_id']) as String? ?? 'other_expense',
+          (map['categoryId'] ?? map['category_id']) as String? ??
+          'other_expense',
       type: TransactionTypeX.fromCode(map['type'] as String? ?? 'expense'),
       amount: (map['amount'] as num?)?.toDouble() ?? 0,
       discountAmount:
           ((map['discountAmount'] ?? map['discount_amount']) as num?)
-                  ?.toDouble() ??
-              0,
+              ?.toDouble() ??
+          0,
       isEntrusted:
           (map['isEntrusted'] ?? map['is_entrusted']) as bool? ?? false,
       note: map['note'] as String?,
@@ -243,6 +248,14 @@ class TransactionModel {
     DocumentSnapshot<Map<String, dynamic>> doc,
   ) {
     final data = doc.data() ?? <String, dynamic>{};
+    final date = data['occurredAt'] ?? data['occurred_at'];
+    if (data['amount'] is! num ||
+        !(data['amount'] as num).isFinite ||
+        !(date is Timestamp ||
+            date is String && DateTime.tryParse(date) != null) ||
+        !TransactionType.values.any((type) => type.code == data['type'])) {
+      throw const FormatException('Data transaksi tidak lengkap.');
+    }
     return TransactionModel.fromMap({...data, 'id': doc.id});
   }
 }

@@ -144,9 +144,7 @@ class AuthValidators {
       case 'unauthorized-domain':
         return 'Login Google belum bisa dari alamat ini. Masuk dengan email dulu.';
       default:
-        return fallback?.trim().isNotEmpty == true
-            ? fallback!
-            : 'Terjadi kendala autentikasi ($code). Silakan coba lagi.';
+        return 'Terjadi kendala autentikasi. Silakan coba lagi sebentar.';
     }
   }
 }

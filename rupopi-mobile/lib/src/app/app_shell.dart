@@ -48,6 +48,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   FinanceProvider? _financeRef;
   NotificationProvider? _notificationRef;
   AuthProvider? _authRef;
+  BetaAccessProvider? _betaRef;
   SharedWalletProvider? _sharedRef;
   AppLockProvider? _lockRef;
   StreamSubscription<HomeWidgetAction>? _widgetClickSub;
@@ -73,6 +74,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       }
 
       _sharedRef = context.read<SharedWalletProvider?>();
+      _betaRef = context.read<BetaAccessProvider?>();
+      _sharedRef?.reconnectIfNeeded();
       _handleProfileChanged();
       auth.addListener(_handleProfileChanged);
       finance.addListener(_handleFinanceChanged);
@@ -91,6 +94,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     AuthProvider auth,
   ) async {
     await finance.initialize();
+    if (!mounted || finance.loadFailed) return;
     final cycleDay = auth.allowanceCycleDay;
     if (cycleDay != null) await finance.adoptAllowanceCycleDay(cycleDay);
     if (!mounted) return;
@@ -123,8 +127,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ]);
     if (!mounted) return;
     _handleNotificationTap();
-    final initialWidgetAction =
-        await HomeWidgetSyncService.instance.getInitialLaunchAction();
+    final initialWidgetAction = await HomeWidgetSyncService.instance
+        .getInitialLaunchAction();
     if (initialWidgetAction != null && mounted) {
       _dispatchHomeWidgetAction(initialWidgetAction);
       return;
@@ -168,7 +172,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _handleFinanceChanged() {
     final finance = _financeRef;
-    if (finance == null || finance.isLoading) return;
+    if (finance == null || finance.isLoading || finance.loadFailed) return;
     unawaited(_takeQuickLogs());
     final notice = finance.takeNotice();
     if (notice != null && mounted) {
@@ -184,7 +188,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _syncDebounce = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
       final activeFinance = _financeRef;
-      if (activeFinance == null || activeFinance.isLoading) return;
+      if (activeFinance == null ||
+          activeFinance.isLoading ||
+          activeFinance.loadFailed)
+        return;
       unawaited(
         HomeWidgetSyncService.instance.syncFromFinance(
           activeFinance,
@@ -215,8 +222,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _runWhenUnlocked(() => _openHomeWidgetAction(action));
 
   /// Menutup halaman yang masih terbuka supaya tab yang dituju kelihatan.
-  void _showShell() =>
-      Navigator.of(context).popUntil((route) => route.isFirst);
+  void _showShell() => Navigator.of(context).popUntil((route) => route.isFirst);
 
   void _openHomeWidgetAction(HomeWidgetAction action) {
     if (!mounted) return;
@@ -315,6 +321,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       );
       _hasQuickLogsToCheck = true;
       unawaited(_takeQuickLogs());
+      final finance = _financeRef;
+      if (finance == null || !finance.isManualOfflineMode) {
+        _sharedRef?.reconnectIfNeeded();
+        final auth = _authRef;
+        if (auth != null) {
+          unawaited(
+            _betaRef?.revalidateIfOfflineGrace(
+              auth.user,
+              isFirebaseReady: auth.isFirebaseReady,
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -414,9 +433,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         backgroundColor: SakuColors.canvas,
         extendBody: true,
         body: isLoading
-            ? const RupiLoadingView(
-                message: 'Memuat catatanmu...',
-              )
+            ? const RupiLoadingView(message: 'Memuat catatanmu...')
             : loadProblem != null
             ? RupiLoadingView(
                 message: loadProblem,

@@ -60,7 +60,9 @@ class BalanceScanService {
       ]);
     } catch (error) {
       // Satu gambar yang rusak tidak menggagalkan gambar lainnya.
-      debugPrint('Screenshot dilewati: ${error.runtimeType}');
+      if (kDebugMode) {
+        debugPrint('Screenshot dilewati: ${error.runtimeType}');
+      }
       return const BalanceReading();
     }
   }

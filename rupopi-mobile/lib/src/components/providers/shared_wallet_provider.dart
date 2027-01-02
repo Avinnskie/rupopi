@@ -27,6 +27,8 @@ class SharedWalletProvider extends ChangeNotifier {
     final source = _store;
     if (source is FirestoreSharedWalletStore) {
       source.onLateFailure = _handleLateFailure;
+      source.onPendingWriteCountChanged = _handlePendingWriteCountChanged;
+      _tokenSub = source.watchTokenChanges().listen(_handleTokenChanged);
     }
     _accountSub = source?.watchAccount().listen(
       _handleAccount,
@@ -50,10 +52,13 @@ class SharedWalletProvider extends ChangeNotifier {
   String? _uid;
   SharedWalletStatus _status = SharedWalletStatus.signedOut;
   String? _notice;
+  int _pendingWriteCount = 0;
   List<SharedWalletModel> _wallets = const [];
   final Map<String, List<SharedEntry>> _entries = {};
   StreamSubscription<String?>? _accountSub;
+  StreamSubscription<String?>? _tokenSub;
   StreamSubscription<List<SharedWalletModel>>? _walletsSub;
+  Timer? _walletsRetryTimer;
   final Map<String, StreamSubscription<List<SharedEntry>>> _entrySubs = {};
   final Map<String, Timer> _retries = {};
   (String, String?)? _me;
@@ -63,6 +68,10 @@ class SharedWalletProvider extends ChangeNotifier {
   String? get uid => _uid;
   SharedWalletStatus get status => _status;
   List<SharedWalletModel> get wallets => List.unmodifiable(_wallets);
+
+  /// Jumlah catatan dompet bersama yang masih mengantre offline.
+  int get pendingWriteCount => _pendingWriteCount;
+  bool get hasPendingWrites => _pendingWriteCount > 0;
 
   /// Kabar tentang tulisan yang ternyata ditolak setelah sempat tertunda.
   String? get notice => _notice;
@@ -95,6 +104,23 @@ class SharedWalletProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _handlePendingWriteCountChanged(int count) {
+    if (_isDisposed) return;
+    _pendingWriteCount = count;
+    notifyListeners();
+  }
+
+  void _handleTokenChanged(String? uid) {
+    if (_isDisposed || uid == null) return;
+    // Ketika sesi diperbarui (mis. sesudah redeem/pindah perangkat memakai
+    // customToken), listener dompet bersama yang sempat gagal permission-denied
+    // harus langsung tersambung ulang tanpa menunggu ketukan manual.
+    if (uid == _uid &&
+        (_status == SharedWalletStatus.unavailable || _walletsSub == null)) {
+      reconnect();
+    }
+  }
+
   void clearNotice() {
     if (_notice == null) return;
     _notice = null;
@@ -116,6 +142,8 @@ class SharedWalletProvider extends ChangeNotifier {
   }
 
   void _stopListening() {
+    _walletsRetryTimer?.cancel();
+    _walletsRetryTimer = null;
     unawaited(_walletsSub?.cancel());
     _walletsSub = null;
     for (final sub in _entrySubs.values) {
@@ -128,27 +156,51 @@ class SharedWalletProvider extends ChangeNotifier {
     _retries.clear();
   }
 
-  void _listenWallets(String uid) {
-    _walletsSub = _store!.watchWallets(uid).listen((wallets) {
-      _wallets = [...wallets]
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-      final ids = {for (final w in _wallets) w.id};
-      for (final id in _entrySubs.keys.toList()) {
-        if (ids.contains(id)) continue;
-        unawaited(_entrySubs.remove(id)!.cancel());
-        _entries.remove(id);
-      }
-      for (final id in ids) {
-        if (!_entrySubs.containsKey(id)) _listenEntries(id);
-      }
-      _syncMe();
-      _setStatus(SharedWalletStatus.ready);
-    }, onError: (_) => _setStatus(SharedWalletStatus.unavailable));
+  void _listenWallets(String uid, {int attempt = 0}) {
+    _walletsRetryTimer?.cancel();
+    unawaited(_walletsSub?.cancel());
+    _walletsSub = _store!.watchWallets(uid).listen(
+      (wallets) {
+        _walletsRetryTimer?.cancel();
+        _wallets = [...wallets]
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
+        final ids = {for (final w in _wallets) w.id};
+        for (final id in _entrySubs.keys.toList()) {
+          if (ids.contains(id)) continue;
+          unawaited(_entrySubs.remove(id)!.cancel());
+          _entries.remove(id);
+        }
+        for (final id in ids) {
+          if (!_entrySubs.containsKey(id)) _listenEntries(id);
+        }
+        _syncMe();
+        _setStatus(SharedWalletStatus.ready);
+      },
+      onError: (_) {
+        _walletsSub = null;
+        _setStatus(SharedWalletStatus.unavailable);
+        // Coba sambung ulang otomatis dengan backoff bila kegagalan terjadi
+        // sesaat saat token beta sedang disegarkan atau sinyal berpindah.
+        if (_isDisposed || _uid != uid || attempt >= 4) return;
+        _walletsRetryTimer?.cancel();
+        _walletsRetryTimer = Timer(
+          Duration(seconds: 1 << attempt),
+          () {
+            if (_isDisposed || _uid != uid) return;
+            _listenWallets(uid, attempt: attempt + 1);
+          },
+        );
+      },
+    );
   }
 
   void _listenEntries(String walletId, {int attempt = 0}) {
+    final oldest = oldestMonth();
     _entrySubs[walletId] = _store!
-        .watchEntries(walletId, oldestMonth())
+        // Perbandingan bulan terlama memerlukan satu bulan tambahan.
+        .watchEntries(walletId, DateTime(oldest.year, oldest.month - 1))
         .listen(
           (entries) {
             _entries[walletId] = [...entries]
@@ -183,6 +235,16 @@ class SharedWalletProvider extends ChangeNotifier {
     _listenWallets(uid);
   }
 
+  /// Menyambung ulang hanya bila listener sempat putus/ditolak (mis. sesudah
+  /// login/redeem beta atau aplikasi kembali aktif dari latar belakang).
+  void reconnectIfNeeded() {
+    final uid = _uid;
+    if (uid == null) return;
+    if (_status == SharedWalletStatus.unavailable || _walletsSub == null) {
+      reconnect();
+    }
+  }
+
   (SharedWalletStore, String) _ready() {
     final store = _store;
     final uid = _uid;
@@ -213,7 +275,11 @@ class SharedWalletProvider extends ChangeNotifier {
     );
     await store.createWallet(wallet);
     if (!owns(wallet.id)) {
-      _wallets = [..._wallets, wallet];
+      _wallets = [..._wallets, wallet]
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      if (!_entrySubs.containsKey(wallet.id)) {
+        _listenEntries(wallet.id);
+      }
       notifyListeners();
     }
     return wallet;
@@ -301,12 +367,27 @@ class SharedWalletProvider extends ChangeNotifier {
     SharedInvite invite, {
     required String myName,
     String? myPhotoUrl,
-  }) {
+  }) async {
     final (store, uid) = _ready();
-    return store.join(
-      invite,
-      SharedMember(id: uid, name: myName, photoUrl: myPhotoUrl),
-    );
+    final me = SharedMember(id: uid, name: myName, photoUrl: myPhotoUrl);
+    await store.join(invite, me);
+    // Ambil dokumen dompet terbaru segera setelah bergabung dari perangkat lain
+    // agar layar SharedWalletPage tidak sempat menampilkan "sudah tidak ada"
+    // sebelum stream realtime mengirimkan pembaruan pertama.
+    final joined = await store.fetchWallet(invite.walletId);
+    if (!_isDisposed && joined != null) {
+      _wallets = [
+        for (final w in _wallets)
+          if (w.id != joined.id) w,
+        joined,
+      ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      if (!_entrySubs.containsKey(joined.id)) {
+        _listenEntries(joined.id);
+      }
+      _setStatus(SharedWalletStatus.ready);
+    } else if (!_isDisposed && _status == SharedWalletStatus.unavailable) {
+      reconnect();
+    }
   }
 
   Future<void> leave(String walletId) async {
@@ -390,6 +471,7 @@ class SharedWalletProvider extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _stopListening();
+    unawaited(_tokenSub?.cancel());
     unawaited(_accountSub?.cancel());
     super.dispose();
   }

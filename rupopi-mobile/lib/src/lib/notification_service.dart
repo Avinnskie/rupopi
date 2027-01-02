@@ -188,7 +188,9 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
           ),
         );
       } catch (e) {
-        debugPrint('[RupopiNotif] createChannel ${category.channelId} failed: $e');
+        if (kDebugMode) {
+          debugPrint('[RupopiNotif] createChannel ${category.channelId} failed: $e');
+        }
       }
     }
   }
@@ -224,7 +226,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
       _initialized = true;
       return true;
     } catch (e) {
-      debugPrint('[RupopiNotif] initialize failed: $e');
+      if (kDebugMode) debugPrint('[RupopiNotif] initialize failed: $e');
       return false;
     }
   }
@@ -251,7 +253,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
         );
       }
     } catch (e) {
-      debugPrint('[RupopiNotif] checkPermissions failed: $e');
+      if (kDebugMode) debugPrint('[RupopiNotif] checkPermissions failed: $e');
     }
     return const NotificationPermissionStatus();
   }
@@ -275,7 +277,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
         return enabled ?? granted ?? true;
       }
     } catch (e) {
-      debugPrint('[RupopiNotif] requestPermission failed: $e');
+      if (kDebugMode) debugPrint('[RupopiNotif] requestPermission failed: $e');
       return false;
     }
     return false;
@@ -293,7 +295,9 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
       await android?.requestExactAlarmsPermission();
       return await android?.canScheduleExactNotifications() ?? false;
     } catch (e) {
-      debugPrint('[RupopiNotif] requestExactAlarmPermission failed: $e');
+      if (kDebugMode) {
+        debugPrint('[RupopiNotif] requestExactAlarmPermission failed: $e');
+      }
       return false;
     }
   }
@@ -306,7 +310,9 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
         return await _androidPlugin?.openAppNotificationSettings() ?? false;
       }
     } catch (e) {
-      debugPrint('[RupopiNotif] openSystemNotificationSettings failed: $e');
+      if (kDebugMode) {
+        debugPrint('[RupopiNotif] openSystemNotificationSettings failed: $e');
+      }
     }
     return false;
   }
@@ -320,7 +326,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
         return _payloadOf(details?.notificationResponse);
       }
     } catch (e) {
-      debugPrint('[RupopiNotif] getLaunchPayload failed: $e');
+      if (kDebugMode) debugPrint('[RupopiNotif] getLaunchPayload failed: $e');
     }
     return null;
   }
@@ -356,7 +362,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
       );
       return true;
     } catch (e) {
-      debugPrint('[RupopiNotif] showInstant failed: $e');
+      if (kDebugMode) debugPrint('[RupopiNotif] showInstant failed: $e');
       return false;
     }
   }
@@ -434,13 +440,15 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
               matchDateTimeComponents: matchComponents,
             );
           } else {
-            debugPrint('[RupopiNotif] zonedSchedule ${plan.id} failed: $e');
+            if (kDebugMode) {
+              debugPrint('[RupopiNotif] zonedSchedule ${plan.id} failed: $e');
+            }
           }
         }
       }
       await _shareWithWidget(plans);
     } catch (e) {
-      debugPrint('[RupopiNotif] syncScheduled failed: $e');
+      if (kDebugMode) debugPrint('[RupopiNotif] syncScheduled failed: $e');
     }
   }
 
@@ -467,7 +475,7 @@ class FlutterLocalNotificationService implements LocalNotificationClient {
       await _plugin.cancelAll();
       await _shareWithWidget(const []);
     } catch (e) {
-      debugPrint('[RupopiNotif] cancelAll failed: $e');
+      if (kDebugMode) debugPrint('[RupopiNotif] cancelAll failed: $e');
     }
   }
 }

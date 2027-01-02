@@ -22,6 +22,7 @@ class InsightTemplate extends StatelessWidget {
     required this.transactions,
     required this.walletsById,
     required this.onDeleteTransaction,
+    this.onShareRecap,
   });
 
   final InsightTab activeTab;
@@ -31,6 +32,7 @@ class InsightTemplate extends StatelessWidget {
   final List<TransactionModel> transactions;
   final Map<String, WalletModel> walletsById;
   final ValueChanged<String> onDeleteTransaction;
+  final VoidCallback? onShareRecap;
 
   Future<void> _choosePeriod(BuildContext context) async {
     final picked = await InsightPeriodPage.open(context, dateFilter);
@@ -44,11 +46,28 @@ class InsightTemplate extends StatelessWidget {
     return SakuPage(
       title: 'Insight',
       scrollable: false,
-      trailing: RoundIconButton(
-        icon: Icons.calendar_today_outlined,
-        label: 'Pilih periode',
-        onTap: () => _choosePeriod(context),
-      ),
+      trailing: onShareRecap == null
+          ? RoundIconButton(
+              icon: Icons.calendar_today_outlined,
+              label: 'Pilih periode',
+              onTap: () => _choosePeriod(context),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RoundIconButton(
+                  icon: Icons.ios_share_rounded,
+                  label: 'Bagikan rekap',
+                  onTap: onShareRecap!,
+                ),
+                const SizedBox(width: 6),
+                RoundIconButton(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Pilih periode',
+                  onTap: () => _choosePeriod(context),
+                ),
+              ],
+            ),
       header: Column(
         children: [
           Padding(

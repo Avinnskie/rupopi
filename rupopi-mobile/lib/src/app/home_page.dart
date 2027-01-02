@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_platform.dart';
@@ -283,6 +285,11 @@ class _HomePageState extends State<HomePage> {
       },
       onDeleteTransaction: finance.deleteTransaction,
       onRefresh: finance.syncNow,
+      isOffline: finance.isOffline,
+      isManualOffline: finance.isManualOfflineMode,
+      pendingSyncCount: finance.pendingSyncCount,
+      isSyncing: finance.isSyncing,
+      onDisableOfflineTap: () => unawaited(finance.setManualOfflineMode(false)),
     );
   }
 }

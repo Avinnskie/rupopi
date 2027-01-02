@@ -88,6 +88,8 @@ void main() {
       expect(shown, contains(DefaultFirebaseOptions.webDomain));
       expect(shown, isNot(contains('sakuflow-42219')));
       expect(page, contains("'https://${DefaultFirebaseOptions.webDomain}'"));
+      expect(page, contains('camera.js'));
+      expect(File('web/camera.js').existsSync(), isTrue);
     });
   });
 

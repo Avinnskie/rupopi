@@ -123,3 +123,32 @@ export const invite = (walletId, uid, more = {}) => ({
   expiresAt: Timestamp.fromMillis(Date.now() + 24 * 3600 * 1000),
   ...more,
 });
+
+export const splitBill = (id, more = {}) => ({
+  id,
+  title: "Makan Malam Bareng",
+  merchant: "Warung Kopi",
+  walletId: "w1",
+  sharedWalletId: null,
+  sourceTransactionId: null,
+  payerId: "p1",
+  method: "byItem",
+  status: "open",
+  subtotal: 120000,
+  taxAmount: 12000,
+  serviceChargeAmount: 6000,
+  discountAmount: 10000,
+  totalAmount: 128000,
+  participants: [
+    { id: "p1", name: "Avi", isPayer: true, paidAmount: 128000, isSettled: true },
+    { id: "p2", name: "Budi", isPayer: false, paidAmount: 0, isSettled: false },
+  ],
+  items: [
+    { id: "i1", name: "Nasi Goreng", unitPrice: 60000, quantity: 2, assignedParticipantIds: ["p1", "p2"] },
+  ],
+  note: null,
+  occurredAt: Timestamp.now(),
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+  ...more,
+});

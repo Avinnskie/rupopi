@@ -47,7 +47,7 @@ class BiometricService {
       final ok = await LocalAuthentication().authenticate(
         localizedReason: reason,
         biometricOnly: true,
-        sensitiveTransaction: false,
+        sensitiveTransaction: true,
         authMessages: const [
           AndroidAuthMessages(
             signInTitle: 'Buka Rupopi',

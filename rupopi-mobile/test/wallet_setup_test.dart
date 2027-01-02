@@ -516,13 +516,16 @@ void main() {
         isNot(contains('rupopi_wallet_setup_v1_${auth.user!.uid}')),
       );
 
-      expect(events.map((e) => e.name), [
+      final walletEvents = events
+          .where((e) => e.name.startsWith('wallet_'))
+          .toList();
+      expect(walletEvents.map((e) => e.name), [
         'wallet_setup_started',
         'wallet_selection_completed',
         'wallet_balance_setup_completed',
         'wallet_setup_completed',
       ]);
-      expect(events.last.params, {
+      expect(walletEvents.last.params, {
         'source': 'onboarding',
         'wallet_count': 4,
         'filled_count': 2,
