@@ -7,6 +7,7 @@ import { Search } from "lucide-react";
 import { ThemeToggle } from "@/components/atoms";
 import { RupiMascot } from "@/components/landing/RupiMascot";
 import { HEADING } from "@/components/landing/styles";
+import { ControlCenterInsights } from "@/components/organisms";
 import { ApiError, post } from "@/lib/early-access/client";
 import {
   COHORTS,
@@ -19,14 +20,29 @@ import {
   type Status,
 } from "@/lib/early-access/options";
 import type { AdminRegistration, Quota } from "@/lib/early-access/types";
+import type { DeletionRequestRow, UxResearchItem } from "@/server/early-access/research";
+import type { TelemetryDashboardData } from "@/server/early-access/telemetry";
 import { QuotaPanel } from "./QuotaPanel";
 import { RegistrationDetail } from "./RegistrationDetail";
 import { StatusTag } from "./StatusTag";
+
+type DashboardTab = "beta" | "overview" | "retention" | "reliability";
+
+const DASHBOARD_TABS: readonly { value: DashboardTab; label: string }[] = [
+  { value: "beta", label: "Manajemen Beta" },
+  { value: "overview", label: "Ringkasan & Funnel" },
+  { value: "retention", label: "Retensi & Target" },
+  { value: "reliability", label: "Reliabilitas & Riset UX" },
+];
 
 interface ControlCenterProps {
   registrations: AdminRegistration[];
   quota: Quota;
   isCapped: boolean;
+  telemetry: TelemetryDashboardData;
+  initialResearch: UxResearchItem[];
+  deletionRequests: DeletionRequestRow[];
+  financeBridgeReady: boolean;
   email: string;
   mode: "open" | "trial" | "closed";
   missing: string[];
@@ -57,8 +73,20 @@ function Filter({
   );
 }
 
-export function ControlCenter({ registrations, quota: initialQuota, isCapped, email, mode, missing }: Readonly<ControlCenterProps>) {
+export function ControlCenter({
+  registrations,
+  quota: initialQuota,
+  isCapped,
+  telemetry,
+  initialResearch,
+  deletionRequests,
+  financeBridgeReady,
+  email,
+  mode,
+  missing,
+}: Readonly<ControlCenterProps>) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<DashboardTab>("beta");
   const [rows, setRows] = useState(registrations);
   const [quota, setQuota] = useState(initialQuota);
   const [status, setStatus] = useState<Status | "">("pending_review");
@@ -127,6 +155,34 @@ export function ControlCenter({ registrations, quota: initialQuota, isCapped, em
         </p>
       </div>
 
+      <nav aria-label="Modul Control Center" className="-mx-gutter overflow-x-auto px-gutter no-scrollbar">
+        <div className="flex w-max gap-2 py-1">
+          {DASHBOARD_TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              aria-pressed={activeTab === t.value}
+              onClick={() => setActiveTab(t.value)}
+              className={`min-h-11 cursor-pointer whitespace-nowrap rounded-full px-4 text-[15px] font-semibold ${activeTab === t.value ? "bg-rupi text-night" : "bg-card text-ink-main"}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {activeTab !== "beta" ? (
+        <ControlCenterInsights
+          tab={activeTab}
+          registrations={rows}
+          quota={quota}
+          telemetry={telemetry}
+          initialResearch={initialResearch}
+          deletionRequests={deletionRequests}
+          financeBridgeReady={financeBridgeReady}
+        />
+      ) : (
+        <>
       <QuotaPanel quota={quota} onChange={setQuota} />
 
       <section aria-label="Pendaftar" className="flex flex-col gap-4">
@@ -210,6 +266,8 @@ export function ControlCenter({ registrations, quota: initialQuota, isCapped, em
           </ul>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }

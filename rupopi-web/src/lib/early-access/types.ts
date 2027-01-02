@@ -23,6 +23,12 @@ export interface AdminRegistration {
   holdsSeat: boolean;
   isVerified: boolean;
   isLinkPending: boolean;
+  hasInvitePending: boolean;
+  inviteExpiresAt: number | null;
+  activatedUid: string | null;
+  hasActiveDevice: boolean;
+  deviceRegisteredAt: number | null;
+  researchConsent: boolean;
   createdAt: number;
   statusAt: number;
   purgeAfter: number | null;
@@ -41,7 +47,22 @@ export interface AuditEntry {
   id: string;
   at: number;
   actor: string;
-  action: "register" | "duplicate" | "status" | "cohort" | "verification" | "verify" | "release" | "erase" | "quota";
+  action:
+    | "register"
+    | "duplicate"
+    | "status"
+    | "cohort"
+    | "verification"
+    | "verify"
+    | "invite"
+    | "redeem"
+    | "device_register"
+    | "device_reset"
+    | "entitlement_sync"
+    | "delete_request"
+    | "release"
+    | "erase"
+    | "quota";
   registration: string | null;
   from: Status | null;
   to: Status | null;

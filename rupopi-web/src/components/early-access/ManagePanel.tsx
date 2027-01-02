@@ -38,6 +38,11 @@ const STATUS: Record<Status, { title: string; body: string; mood: RupiMood }> = 
     body: "Terima kasih sudah mencoba Rupopi. Ceritakan apa pun yang mengganjal, ya.",
     mood: "happy",
   },
+  suspended: {
+    title: "Akses ditangguhkan sementara",
+    body: "Akses betamu sedang ditangguhkan sementara, tetapi kursimu masih disimpan. Hubungi tim Rupopi untuk pemulihan.",
+    mood: "shy",
+  },
   rejected: {
     title: "Belum terpilih",
     body: "Untuk tahap ini kami belum bisa mengajakmu. Terima kasih sudah mendaftar.",

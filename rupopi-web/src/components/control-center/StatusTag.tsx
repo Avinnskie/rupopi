@@ -8,6 +8,7 @@ const TINT: Record<Status, string> = {
   approved: "bg-tint-sky text-ink-main",
   invited: "bg-tint-lavender text-ink-main",
   activated: "bg-tint-mint text-ink-main",
+  suspended: "bg-tint-peach text-ink-main",
   rejected: "bg-mist text-ink-soft",
   revoked: "bg-danger-bg text-danger-text",
   withdrawn: "bg-mist text-ink-soft",

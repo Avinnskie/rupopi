@@ -19,29 +19,33 @@ export function usePwaInstall() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // Register Service Worker for offline shell & instant PWA launch
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
 
-    const nav = window.navigator as Navigator & { standalone?: boolean };
-    const standalone =
-      nav.standalone === true ||
-      window.matchMedia("(display-mode: standalone)").matches;
-    setIsStandalone(standalone);
+    const initTimer = window.setTimeout(() => {
+      const nav = window.navigator as Navigator & { standalone?: boolean };
+      const standalone =
+        nav.standalone === true ||
+        window.matchMedia("(display-mode: standalone)").matches;
+      setIsStandalone(standalone);
 
-    const ua = window.navigator.userAgent;
-    const isIos = /iPad|iPhone|iPod/.test(ua);
-    setIsIosSafari(isIos && !standalone);
+      const ua = window.navigator.userAgent;
+      const isIos = /iPad|iPhone|iPod/.test(ua);
+      setIsIosSafari(isIos && !standalone);
 
-    setDismissed(window.localStorage.getItem(DISMISS_KEY) === "1");
+      setDismissed(window.localStorage.getItem(DISMISS_KEY) === "1");
+    }, 0);
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+    };
   }, []);
 
   const dismiss = useCallback(() => {

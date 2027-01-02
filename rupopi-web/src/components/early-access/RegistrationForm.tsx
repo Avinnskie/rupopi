@@ -297,7 +297,7 @@ export function RegistrationForm({ isTrial }: Readonly<{ isTrial: boolean }>) {
               label="Email"
               hint={
                 draft.platform === "iphone"
-                  ? "Undangannya dikirim ke sini. Lebih mudah kalau sama dengan email Apple Account-mu."
+                  ? "Undangannya dikirim ke sini. Pengguna iPhone mengakses Rupopi lewat versi web/PWA (app.rupopi.com) dengan email ini."
                   : "Undangannya dikirim ke sini. Pakai email akun Google di HP-mu, ya."
               }
               type="email"

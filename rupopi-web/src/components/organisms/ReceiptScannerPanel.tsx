@@ -118,12 +118,15 @@ export function ReceiptScannerPanel({
   }, []);
 
   useEffect(() => {
-    if (!scanResult) {
-      startCamera();
-    } else {
-      stopCamera();
-    }
+    const timer = window.setTimeout(() => {
+      if (!scanResult) {
+        void startCamera();
+      } else {
+        stopCamera();
+      }
+    }, 0);
     return () => {
+      window.clearTimeout(timer);
       stopCamera();
     };
   }, [scanResult, startCamera, stopCamera]);

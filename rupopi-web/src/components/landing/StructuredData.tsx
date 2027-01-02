@@ -38,7 +38,7 @@ export function StructuredData() {
         url: `${SITE.url}/`,
         description: SITE.description,
         applicationCategory: "FinanceApplication",
-        operatingSystem: "Android, iOS",
+        operatingSystem: "Android, iOS (Web App / PWA)",
         inLanguage: "id",
         image: `${SITE.url}/icons/icon-512.png`,
         screenshot: ["hp-beranda", "hp-rencana", "hp-suara"].map(

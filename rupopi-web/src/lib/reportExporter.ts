@@ -1,5 +1,3 @@
-import * as XLSX from "xlsx";
-
 import {
   getCategoryById,
   TX_TYPE_LABELS,
@@ -8,6 +6,27 @@ import {
   type WalletModel,
 } from "@/data";
 import { shortDate } from "./formatters";
+
+const escapeCsv = (val: string | number | null | undefined) => {
+  const s = String(val ?? "");
+  // Cegah formula injection saat dibuka di Excel/Sheets.
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  if (safe.includes(",") || safe.includes('"') || safe.includes("\n")) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+};
+
+const escapeXml = (val: string | number | null | undefined) => {
+  const s = String(val ?? "");
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return safe
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+};
 
 export function buildCsvContent(
   transactions: TransactionModel[],
@@ -24,14 +43,6 @@ export function buildCsvContent(
     "Hemat Voucher",
     "Catatan",
   ];
-
-  const escapeCsv = (val: string | number | null | undefined) => {
-    const s = String(val ?? "");
-    if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
 
   const rows = transactions.map((tx) => {
     const cat = getCategoryById(tx.categoryId);
@@ -72,62 +83,99 @@ export function downloadCsvReport(
   return fileName;
 }
 
+function buildWorksheetXml(name: string, headers: string[], rows: (string | number)[][]): string {
+  const cell = (v: string | number) =>
+    typeof v === "number" && Number.isFinite(v)
+      ? `<Cell><Data ss:Type="Number">${v}</Data></Cell>`
+      : `<Cell><Data ss:Type="String">${escapeXml(v)}</Data></Cell>`;
+  const allRows = [headers, ...rows]
+    .map((row) => `<Row>${row.map(cell).join("")}</Row>`)
+    .join("");
+  return `<Worksheet ss:Name="${escapeXml(name)}"><Table>${allRows}</Table></Worksheet>`;
+}
+
+/**
+ * Ekspor workbook multi-sheet berformat SpreadsheetML XML (`.xls`) tanpa
+ * bergantung pada pustaka `xlsx` yang memiliki kerentanan Prototype Pollution & ReDoS.
+ */
 export function downloadExcelReport(
   snapshot: FinanceSnapshot,
   walletsById: Record<string, WalletModel>
 ): string {
-  const wb = XLSX.utils.book_new();
+  const sheets = [
+    buildWorksheetXml(
+      "Transaksi",
+      ["Tanggal", "Judul", "Merchant", "Tipe", "Kategori", "Dompet", "Nominal", "Hemat Voucher", "Catatan"],
+      snapshot.transactions.map((tx) => [
+        shortDate(tx.occurredAt),
+        tx.title,
+        tx.merchant ?? "",
+        TX_TYPE_LABELS[tx.type],
+        getCategoryById(tx.categoryId).label,
+        walletsById[tx.walletId]?.name ?? "-",
+        Math.round(tx.amount),
+        Math.round(tx.discountAmount ?? 0),
+        tx.note ?? "",
+      ])
+    ),
+    buildWorksheetXml(
+      "Dompet",
+      ["Dompet", "Tipe", "Suffix", "Saldo", "Status"],
+      snapshot.wallets.map((w) => [
+        w.name,
+        w.type,
+        w.accountSuffix,
+        Math.round(w.balance),
+        w.isFrozen ? "Dibekukan" : w.isActive ? "Aktif" : "Nonaktif",
+      ])
+    ),
+    buildWorksheetXml(
+      "Tabungan",
+      ["Target", "Terkumpul", "NominalTarget", "Progress"],
+      snapshot.savingsGoals.map((g) => [
+        g.title,
+        Math.round(g.currentAmount),
+        Math.round(g.targetAmount),
+        `${Math.min(100, Math.round((g.currentAmount / Math.max(1, g.targetAmount)) * 100))}%`,
+      ])
+    ),
+    buildWorksheetXml(
+      "Budget",
+      ["Bulan", "Kategori", "Batas"],
+      snapshot.budgets.map((b) => [
+        b.monthKey,
+        getCategoryById(b.categoryId).label,
+        Math.round(b.limitAmount),
+      ])
+    ),
+    buildWorksheetXml(
+      "Tagihan",
+      ["Judul", "Pihak", "Jenis", "Total", "Terbayar", "JatuhTempo", "Status"],
+      snapshot.billsDebts.map((b) => [
+        b.title,
+        b.counterparty,
+        b.kind,
+        Math.round(b.amount),
+        Math.round(b.paidAmount),
+        shortDate(b.dueDate),
+        b.status,
+      ])
+    ),
+  ];
 
-  const txRows = snapshot.transactions.map((tx) => ({
-    Tanggal: shortDate(tx.occurredAt),
-    Judul: tx.title,
-    Merchant: tx.merchant ?? "",
-    Tipe: TX_TYPE_LABELS[tx.type],
-    Kategori: getCategoryById(tx.categoryId).label,
-    Dompet: walletsById[tx.walletId]?.name ?? "-",
-    Nominal: Math.round(tx.amount),
-    "Hemat Voucher": Math.round(tx.discountAmount ?? 0),
-    Catatan: tx.note ?? "",
-  }));
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheets.join("")}</Workbook>`;
 
-  const walletRows = snapshot.wallets.map((w) => ({
-    Dompet: w.name,
-    Tipe: w.type,
-    Suffix: w.accountSuffix,
-    Saldo: Math.round(w.balance),
-    Status: w.isFrozen ? "Dibekukan" : w.isActive ? "Aktif" : "Nonaktif",
-  }));
-
-  const goalRows = snapshot.savingsGoals.map((g) => ({
-    Target: g.title,
-    Terkumpul: Math.round(g.currentAmount),
-    NominalTarget: Math.round(g.targetAmount),
-    Progress: `${Math.min(100, Math.round((g.currentAmount / Math.max(1, g.targetAmount)) * 100))}%`,
-  }));
-
-  const budgetRows = snapshot.budgets.map((b) => ({
-    Bulan: b.monthKey,
-    Kategori: getCategoryById(b.categoryId).label,
-    Batas: Math.round(b.limitAmount),
-  }));
-
-  const billRows = snapshot.billsDebts.map((b) => ({
-    Judul: b.title,
-    Pihak: b.counterparty,
-    Jenis: b.kind,
-    Total: Math.round(b.amount),
-    Terbayar: Math.round(b.paidAmount),
-    JatuhTempo: shortDate(b.dueDate),
-    Status: b.status,
-  }));
-
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txRows), "Transaksi");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(walletRows), "Dompet");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(goalRows), "Tabungan");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(budgetRows), "Budget");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(billRows), "Tagihan");
-
-  const fileName = `rupopi-laporan-${new Date().toISOString().slice(0, 10)}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  const blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const fileName = `rupopi-laporan-${new Date().toISOString().slice(0, 10)}.xls`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
   return fileName;
 }

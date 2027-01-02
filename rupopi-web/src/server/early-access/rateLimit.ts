@@ -21,6 +21,14 @@ const LIMITS = {
     { per: "all", max: 2000, window: 24 * HOUR },
   ],
   signIn: [{ per: "ip", max: 20, window: HOUR }],
+  telemetry: [
+    { per: "ip", max: 120, window: HOUR },
+    { per: "all", max: 10000, window: 24 * HOUR },
+  ],
+  deleteRequest: [
+    { per: "ip", max: 10, window: HOUR },
+    { per: "all", max: 200, window: 24 * HOUR },
+  ],
 } as const;
 
 /**

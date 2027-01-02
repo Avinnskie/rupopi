@@ -84,22 +84,24 @@ export const STATUSES = [
   { value: "approved", label: "Approved" },
   { value: "invited", label: "Invited" },
   { value: "activated", label: "Activated" },
+  { value: "suspended", label: "Suspended" },
   { value: "rejected", label: "Rejected" },
   { value: "revoked", label: "Revoked" },
   { value: "withdrawn", label: "Withdrawn" },
 ] as const satisfies readonly Choice[];
 export type Status = Value<typeof STATUSES>;
 
-/** Status yang memakai kursi peserta. */
-export const SEATED: readonly Status[] = ["approved", "invited", "activated"];
+/** Status yang memakai kursi peserta. Suspended tetap menahan kursi agar bisa dipulihkan. */
+export const SEATED: readonly Status[] = ["approved", "invited", "activated", "suspended"];
 
 /** Perpindahan status yang boleh dilakukan admin. Yang lain ditolak server. */
 export const TRANSITIONS: Record<Status, readonly Status[]> = {
   pending_review: ["approved", "waitlisted", "rejected", "withdrawn"],
   waitlisted: ["approved", "rejected", "withdrawn"],
   approved: ["invited", "waitlisted", "withdrawn"],
-  invited: ["activated", "revoked", "withdrawn"],
-  activated: ["revoked", "withdrawn"],
+  invited: ["activated", "suspended", "revoked", "withdrawn"],
+  activated: ["suspended", "revoked", "withdrawn"],
+  suspended: ["activated", "revoked", "withdrawn"],
   rejected: ["waitlisted"],
   revoked: ["waitlisted"],
   withdrawn: [],

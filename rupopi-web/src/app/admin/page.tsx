@@ -3,17 +3,32 @@ import { connection } from "next/server";
 import { ControlCenter } from "@/components/control-center/ControlCenter";
 import { SignIn } from "@/components/control-center/SignIn";
 import { isStorageReady, missingForOpening, registrationMode, webConfig } from "@/server/early-access/config";
+import { isFinanceBridgeReady } from "@/server/early-access/entitlement";
 import { overview } from "@/server/early-access/registrations";
+import { listDeletionRequests, listUxResearch } from "@/server/early-access/research";
 import { currentAdmin } from "@/server/early-access/session";
+import { getControlCenterTelemetry } from "@/server/early-access/telemetry";
 
-/** Data pendaftar baru dibaca setelah server memastikan yang membuka adalah admin. */
+/** Data pendaftar & telemetri baru dibaca setelah server memastikan yang membuka adalah admin. */
 export default async function AdminPage() {
   await connection();
   const admin = await currentAdmin();
   if (!admin) return <SignIn config={isStorageReady ? webConfig : null} />;
+
+  const [regOverview, telemetry, research, deletionRequests] = await Promise.all([
+    overview(),
+    getControlCenterTelemetry(),
+    listUxResearch(),
+    listDeletionRequests(),
+  ]);
+
   return (
     <ControlCenter
-      {...await overview()}
+      {...regOverview}
+      telemetry={telemetry}
+      initialResearch={research}
+      deletionRequests={deletionRequests}
+      financeBridgeReady={isFinanceBridgeReady()}
       email={admin.email}
       mode={registrationMode()}
       missing={missingForOpening()}

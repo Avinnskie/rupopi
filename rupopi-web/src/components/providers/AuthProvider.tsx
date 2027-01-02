@@ -236,14 +236,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    const guestTimer = window.setTimeout(() => {
       setIsGuestMode(window.localStorage.getItem(GUEST_STORAGE_KEY) === "1");
-    }
+    }, 0);
 
     const auth = getFirebaseAuth();
     if (!auth) {
-      setIsInitializing(false);
-      return;
+      const initTimer = window.setTimeout(() => setIsInitializing(false), 0);
+      return () => {
+        window.clearTimeout(guestTimer);
+        window.clearTimeout(initTimer);
+      };
     }
 
     // Resolve pending iOS PWA redirect sign-in if returning from Google OAuth
@@ -252,6 +255,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      window.clearTimeout(guestTimer);
       setUser(nextUser);
       if (nextUser) {
         setIsGuestMode(false);

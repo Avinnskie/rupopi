@@ -23,8 +23,8 @@ export default function AppClosedPage() {
           Versi web ditutup dulu
         </h1>
         <p className="text-pretty text-[17px] leading-relaxed text-ink-soft">
-          Rupopi sekarang hanya lewat aplikasi di HP. Catatan di akunmu tetap tersimpan, dan muncul
-          lagi saat kamu masuk di aplikasinya.
+          Versi web lama di halaman ini sudah ditutup. Peserta closed beta iPhone mengakses Rupopi lewat PWA di{" "}
+          <strong className="text-ink-main">app.rupopi.com</strong>, dan peserta Android memakai aplikasi beta Android.
         </p>
       </div>
       <Link

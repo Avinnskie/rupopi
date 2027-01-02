@@ -84,7 +84,8 @@ export function ProfileTemplate() {
   const [deletePass, setDeletePass] = useState("");
 
   useEffect(() => {
-    if (profile) {
+    if (!profile) return;
+    const timer = window.setTimeout(() => {
       setFullName(profile.fullName);
       setIncomeText(
         profile.monthlyIncomeTarget > 0
@@ -92,7 +93,8 @@ export function ProfileTemplate() {
           : ""
       );
       setCycleDay(profile.allowanceCycleDay || 1);
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [profile]);
 
   const initialLetter = (displayName.trim()[0] || "R").toUpperCase();

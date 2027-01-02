@@ -8,3 +8,5 @@ export { ProfileTemplate } from "./ProfileTemplate";
 export { InsightTemplate } from "./InsightTemplate";
 export { AppShellTemplate } from "./AppShellTemplate";
 export { AppEntryTemplate } from "./AppEntryTemplate";
+export { PrivacyPolicyTemplate } from "./PrivacyPolicyTemplate";
+export { DeleteAccountTemplate } from "./DeleteAccountTemplate";

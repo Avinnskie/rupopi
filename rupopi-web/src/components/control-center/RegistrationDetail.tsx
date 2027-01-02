@@ -35,13 +35,19 @@ const ACTIONS: Record<AuditEntry["action"], string> = {
   cohort: "Pindah batch",
   verification: "Tautan verifikasi dibuat",
   verify: "Email dipastikan pemiliknya",
+  invite: "Kode undangan dibuat",
+  redeem: "Undangan ditukarkan & akun diaktifkan",
+  device_register: "Perangkat aktif didaftarkan/diganti",
+  device_reset: "Ikatan perangkat direset admin",
+  entitlement_sync: "Akses beta disinkronkan",
+  delete_request: "Permintaan hapus akun dicatat",
   release: "Kursi dibebaskan",
   erase: "Data dihapus",
   quota: "Kuota diubah",
 };
 const ACTORS: Record<string, string> = { form: "formulir", participant: "peserta", retention: "masa simpan" };
 
-const invitation = (nickname: string, link: string) => `Halo${nickname ? ` ${nickname}` : ""},
+const verificationMessage = (nickname: string, link: string) => `Halo${nickname ? ` ${nickname}` : ""},
 
 Ini dari Rupopi. Kamu terpilih untuk ikut uji coba Early Access selama 14 hari.
 
@@ -51,6 +57,16 @@ ${link}
 Kalau bukan kamu yang mendaftar, buka tautan yang sama lalu pilih "Bukan aku". Datanya langsung dihapus.
 
 Rupopi tidak pernah meminta kata sandi, PIN, atau nomor rekening.`;
+
+const inviteCodeMessage = (nickname: string, platform: string, code: string) => `Halo${nickname ? ` ${nickname}` : ""},
+
+Emailmu sudah terverifikasi! Berikut kode undangan beta Rupopi sekali pakai (berlaku 7 hari):
+${code}
+
+Cara mulai:
+${platform === "iphone" ? "1. Buka https://app.rupopi.com di Safari iPhone lalu Tambah ke Layar Utama.\n2. Masuk dengan email yang sama, lalu masukkan kode undangan di atas." : "1. Pasang aplikasi beta Rupopi di Android (atau buka https://app.rupopi.com).\n2. Masuk dengan email yang sama, lalu masukkan kode undangan di atas."}
+
+Kode ini terikat ke alamat emailmu dan hanya berlaku untuk 1 perangkat aktif.`;
 
 type Confirming = { label: string; question: string; body: Record<string, unknown> };
 
@@ -66,7 +82,9 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
   );
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [link, setLink] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [isCopied, setCopied] = useState(false);
+  const [isInviteCopied, setInviteCopied] = useState(false);
   const [history, setHistory] = useState<AuditEntry[] | null>(null);
   const [problem, setProblem] = useState("");
   const [isBusy, setBusy] = useState(false);
@@ -81,10 +99,19 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
     setProblem("");
     setConfirming(null);
     try {
-      const result = await post<{ registration: AdminRegistration | null; quota: Quota; verifyToken?: string }>(url, body);
+      const result = await post<{
+        registration: AdminRegistration | null;
+        quota: Quota;
+        verifyToken?: string;
+        inviteToken?: string;
+      }>(url, body);
       if (result.verifyToken) {
         setLink(`${window.location.origin}/early-access/verifikasi/#${result.verifyToken}`);
         setCopied(false);
+      }
+      if (result.inviteToken) {
+        setInviteCode(result.inviteToken);
+        setInviteCopied(false);
       }
       onChange(r.id, result.registration, result.quota);
     } catch (e) {
@@ -106,8 +133,13 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
   };
 
   const copy = async () => {
-    await navigator.clipboard.writeText(invitation(r.nickname, link));
+    await navigator.clipboard.writeText(verificationMessage(r.nickname, link));
     setCopied(true);
+  };
+
+  const copyInvite = async () => {
+    await navigator.clipboard.writeText(inviteCodeMessage(r.nickname, r.answers?.platform ?? "android", inviteCode));
+    setInviteCopied(true);
   };
 
   const a = r.answers;
@@ -121,6 +153,7 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
         ["Uji coba 14 hari", labelOf(COMMITMENTS, a.commitment)],
         ["Wawancara", a.interview ? labelOf(INTERVIEWS, a.interview) : "Tidak dijawab"],
         ["Email", r.isVerified ? "Sudah dipastikan" : "Belum dipastikan"],
+        ["Akun & perangkat", r.activatedUid ? (r.hasActiveDevice ? "Terhubung (1 perangkat aktif)" : "Terhubung (belum terikat perangkat)") : "Belum aktivasi"],
         ["Mendaftar", date(r.createdAt)],
         ["Dihapus otomatis", r.purgeAfter ? date(r.purgeAfter) : "-"],
       ]
@@ -139,8 +172,8 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
         </dl>
       ) : (
         <p className="text-[16px] leading-relaxed text-ink-soft">
-          Orangnya sudah menghapus datanya, tetapi ia pernah diundang. Cabut dulu aksesnya di TestFlight atau Google Play
-          beserta akun Rupopi-nya, baru bebaskan kursinya.
+          Orangnya sudah menghapus datanya, tetapi ia pernah diundang. Pastikan aksesnya di aplikasi Android (Google
+          Play) atau PWA iPhone (app.rupopi.com) sudah dicabut sebelum membebaskan kursinya.
         </p>
       )}
 
@@ -198,12 +231,47 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
               )}
               {r.status === "approved" && r.isVerified && (
                 <button type="button" aria-disabled={isBusy} onClick={() => move("invited")} className={PRIMARY}>
-                  Tandai sudah diundang
+                  Undang &amp; buat kode sekali pakai
+                </button>
+              )}
+              {r.status === "invited" && (
+                <button type="button" aria-disabled={isBusy} onClick={() => send({ type: "invite" })} className={SECONDARY}>
+                  {r.hasInvitePending || inviteCode ? "Buat kode undangan baru" : "Terbitkan kode undangan"}
                 </button>
               )}
               {next.includes("activated") && (
                 <button type="button" aria-disabled={isBusy} onClick={() => move("activated")} className={PRIMARY}>
-                  Tandai sudah aktif
+                  {r.status === "suspended" ? "Pulihkan akses" : "Tandai sudah aktif"}
+                </button>
+              )}
+              {r.status === "activated" && r.hasActiveDevice && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfirming({
+                      label: "Reset perangkat",
+                      question: "Lepas ikatan perangkat lama peserta ini agar bisa masuk dari HP baru?",
+                      body: { type: "reset_device" },
+                    })
+                  }
+                  className={SECONDARY}
+                >
+                  Reset perangkat
+                </button>
+              )}
+              {next.includes("suspended") && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    askMove(
+                      "suspended",
+                      "Tangguhkan",
+                      "Tangguhkan sementara akses beta peserta ini? Kursinya tetap disimpan agar bisa dipulihkan nanti."
+                    )
+                  }
+                  className={SECONDARY}
+                >
+                  Tangguhkan
                 </button>
               )}
               {isStuckSeat && (
@@ -239,7 +307,11 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
                 <button
                   type="button"
                   onClick={() =>
-                    askMove("revoked", "Cabut akses", "Ini hanya mencatat pencabutannya. Akses di TestFlight atau Google Play dan akun Rupopi-nya tetap harus kamu cabut sendiri.")
+                    askMove(
+                      "revoked",
+                      "Cabut akses",
+                      "Cabut akses beta peserta ini? Jika jembatan Firebase keuangan aktif, aksesnya di Firestore langsung diblokir."
+                    )
                   }
                   className={SECONDARY}
                 >
@@ -288,19 +360,45 @@ export function RegistrationDetail({ registration: r, quota, onChange }: Readonl
             <textarea
               readOnly
               rows={8}
-              value={invitation(r.nickname, link)}
+              value={verificationMessage(r.nickname, link)}
               aria-label="Pesan verifikasi"
               className="w-full resize-y rounded-[14px] bg-card p-3.5 text-[15px] leading-relaxed text-ink-main focus:outline-3 focus:outline-ink-main"
             />
             <div className="flex flex-wrap gap-2">
               <a
-                href={`mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Kamu terpilih untuk Early Access Rupopi")}&body=${encodeURIComponent(invitation(r.nickname, link))}`}
+                href={`mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Kamu terpilih untuk Early Access Rupopi")}&body=${encodeURIComponent(verificationMessage(r.nickname, link))}`}
                 className={`${PRIMARY} inline-flex items-center`}
               >
                 Tulis email
               </a>
               <button type="button" onClick={copy} className={`${BUTTON} bg-card text-ink-main`}>
                 {isCopied ? "Tersalin" : "Salin pesan"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {inviteCode && r.status === "invited" && (
+          <div className="flex flex-col gap-3 rounded-[20px] bg-mist p-4">
+            <p className="text-[15px] font-semibold">
+              Kode undangan sekali pakai untuk {r.email} (berlaku 7 hari, hanya tampil sekali):
+            </p>
+            <textarea
+              readOnly
+              rows={8}
+              value={inviteCodeMessage(r.nickname, r.answers?.platform ?? "android", inviteCode)}
+              aria-label="Pesan kode undangan"
+              className="w-full resize-y rounded-[14px] bg-card p-3.5 text-[15px] leading-relaxed text-ink-main focus:outline-3 focus:outline-ink-main"
+            />
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={`mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Kode Undangan Beta Rupopi")}&body=${encodeURIComponent(inviteCodeMessage(r.nickname, r.answers?.platform ?? "android", inviteCode))}`}
+                className={`${PRIMARY} inline-flex items-center`}
+              >
+                Kirim kode via email
+              </a>
+              <button type="button" onClick={copyInvite} className={`${BUTTON} bg-card text-ink-main`}>
+                {isInviteCopied ? "Tersalin" : "Salin pesan undangan"}
               </button>
             </div>
           </div>

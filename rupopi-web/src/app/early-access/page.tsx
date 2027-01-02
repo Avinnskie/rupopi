@@ -10,13 +10,13 @@ import { registrationMode } from "@/server/early-access/config";
 export const metadata: Metadata = {
   title: "Daftar Early Access",
   description:
-    "Rupopi masih dikembangkan. Daftar untuk ikut uji coba 14 hari di Android atau iPhone, dibuka bertahap untuk 20–30 peserta terpilih.",
+    "Rupopi sedang dalam closed beta terbatas untuk 20–30 peserta terpilih: aplikasi Android dan versi web/PWA untuk iPhone (app.rupopi.com).",
   alternates: { canonical: "/early-access/" },
 };
 
 const FACTS = [
-  "Uji cobanya 14 hari, di Android atau iPhone.",
-  "Belum ada yang perlu diunduh. Yang terpilih dihubungi lewat email.",
+  "Uji coba beta 14 hari: aplikasi Android dan versi web/PWA untuk pengguna iPhone.",
+  "Akses terbatas 20–30 peserta terpilih dengan kode undangan sekali pakai lewat email.",
   "Kami tidak menanyakan saldo, pemasukan, rekening, atau mutasimu.",
 ];
 

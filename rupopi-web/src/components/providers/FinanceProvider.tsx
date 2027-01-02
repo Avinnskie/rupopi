@@ -322,47 +322,44 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authInitializing) return;
     let cancelled = false;
-    setIsLoading(true);
-
-    if (typeof window !== "undefined") {
+    const cycleDay = profile?.allowanceCycleDay ?? 25;
+    const initTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      setIsLoading(true);
       try {
         const savedDismissed = window.localStorage.getItem(
           `rupopi_web_dismissed_weeks_${uid ?? "guest"}`
         );
-        if (savedDismissed) {
-          setDismissedWeekKeys(new Set(JSON.parse(savedDismissed) as string[]));
-        } else {
-          setDismissedWeekKeys(new Set());
-        }
+        setDismissedWeekKeys(
+          savedDismissed ? new Set(JSON.parse(savedDismissed) as string[]) : new Set()
+        );
         const savedAllowance = window.localStorage.getItem(
           `rupopi_web_allowance_date_${uid ?? "guest"}`
         );
         if (savedAllowance) {
           const parsed = new Date(savedAllowance);
-          if (!Number.isNaN(parsed.getTime()) && parsed > new Date()) {
-            setNextAllowanceDateState(parsed);
-          } else {
-            setNextAllowanceDateState(
-              nextCycleDateFromDay(profile?.allowanceCycleDay ?? 25)
-            );
-          }
-        } else {
           setNextAllowanceDateState(
-            nextCycleDateFromDay(profile?.allowanceCycleDay ?? 25)
+            !Number.isNaN(parsed.getTime()) && parsed > new Date()
+              ? parsed
+              : nextCycleDateFromDay(cycleDay)
           );
+        } else {
+          setNextAllowanceDateState(nextCycleDateFromDay(cycleDay));
         }
       } catch {
         // Ignore storage read issues
       }
-    }
+    }, 0);
 
     loadFinanceSnapshot(getFirebaseDb(), uid).then((loaded) => {
       if (cancelled) return;
+      window.clearTimeout(initTimer);
       setSnapshot(loaded);
       setIsLoading(false);
     });
 
     return () => {
+      window.clearTimeout(initTimer);
       cancelled = true;
     };
   }, [authInitializing, uid, profile?.allowanceCycleDay]);

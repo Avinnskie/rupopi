@@ -194,7 +194,8 @@ export function Finale() {
           ) : (
             <div className="lp-actions relative flex max-w-[27rem] flex-col items-center gap-7">
               <p className="text-pretty text-[18px] leading-relaxed">
-                Rupopi masih dikembangkan. Aksesnya dibuka bertahap untuk 20–30 peserta terpilih, di Android dan iPhone.
+                Rupopi sedang dalam closed beta terbatas untuk 20–30 peserta terpilih: aplikasi Android (segera tersedia)
+                dan versi web/PWA untuk iPhone.
               </p>
               <MainCta download="Download" className={`${BUTTON} bg-rupi text-night`} />
             </div>

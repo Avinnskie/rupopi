@@ -12,7 +12,15 @@ function toAction(body: Record<string, unknown>): AdminAction {
   if (cohort !== undefined && !isCohort(cohort)) throw new Problem(400, "Batch tidak dikenali.");
   if (type === "status" && isStatus(to) && isStatus(from)) return { type, to, from, cohort };
   if (type === "cohort" && cohort) return { type, cohort };
-  if (type === "verification" || type === "release" || type === "erase") return { type };
+  if (
+    type === "verification" ||
+    type === "invite" ||
+    type === "reset_device" ||
+    type === "release" ||
+    type === "erase"
+  ) {
+    return { type };
+  }
   throw new Problem(400, "Permintaan tidak dikenali.");
 }
 
