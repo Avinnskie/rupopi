@@ -7,8 +7,9 @@ import { Search } from "lucide-react";
 import { ThemeToggle } from "@/components/atoms";
 import { RupiMascot } from "@/components/landing/RupiMascot";
 import { HEADING } from "@/components/landing/styles";
-import { ControlCenterInsights } from "@/components/organisms";
+import { AdminFeatureFlagsPanel, ControlCenterInsights } from "@/components/organisms";
 import { ApiError, post } from "@/lib/early-access/client";
+import type { FeatureFlagConfig } from "@/lib/featureFlags";
 import {
   COHORTS,
   FREQUENCIES,
@@ -26,10 +27,11 @@ import { QuotaPanel } from "./QuotaPanel";
 import { RegistrationDetail } from "./RegistrationDetail";
 import { StatusTag } from "./StatusTag";
 
-type DashboardTab = "beta" | "overview" | "retention" | "reliability";
+type DashboardTab = "beta" | "flags" | "overview" | "retention" | "reliability";
 
 const DASHBOARD_TABS: readonly { value: DashboardTab; label: string }[] = [
   { value: "beta", label: "Manajemen Beta" },
+  { value: "flags", label: "Feature Flag" },
   { value: "overview", label: "Ringkasan & Funnel" },
   { value: "retention", label: "Retensi & Target" },
   { value: "reliability", label: "Reliabilitas & Riset UX" },
@@ -42,6 +44,7 @@ interface ControlCenterProps {
   telemetry: TelemetryDashboardData;
   initialResearch: UxResearchItem[];
   deletionRequests: DeletionRequestRow[];
+  initialFeatureFlags: FeatureFlagConfig;
   financeBridgeReady: boolean;
   email: string;
   mode: "open" | "trial" | "closed";
@@ -80,6 +83,7 @@ export function ControlCenter({
   telemetry,
   initialResearch,
   deletionRequests,
+  initialFeatureFlags,
   financeBridgeReady,
   email,
   mode,
@@ -171,7 +175,9 @@ export function ControlCenter({
         </div>
       </nav>
 
-      {activeTab !== "beta" ? (
+      {activeTab === "flags" ? (
+        <AdminFeatureFlagsPanel initialConfig={initialFeatureFlags} />
+      ) : activeTab !== "beta" ? (
         <ControlCenterInsights
           tab={activeTab}
           registrations={rows}

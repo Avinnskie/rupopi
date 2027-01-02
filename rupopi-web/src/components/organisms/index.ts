@@ -12,3 +12,4 @@ export { ReplanRecoveryModal } from "./ReplanRecoveryModal";
 export { WalletsSection } from "./WalletsSection";
 export { PlanningSections, type PlanningTabKey } from "./PlanningSections";
 export { ControlCenterInsights } from "./ControlCenterInsights";
+export { AdminFeatureFlagsPanel } from "./AdminFeatureFlagsPanel";

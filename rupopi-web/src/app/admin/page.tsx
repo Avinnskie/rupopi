@@ -4,6 +4,7 @@ import { ControlCenter } from "@/components/control-center/ControlCenter";
 import { SignIn } from "@/components/control-center/SignIn";
 import { isStorageReady, missingForOpening, registrationMode, webConfig } from "@/server/early-access/config";
 import { isFinanceBridgeReady } from "@/server/early-access/entitlement";
+import { getFeatureFlagConfig } from "@/server/early-access/featureFlags";
 import { overview } from "@/server/early-access/registrations";
 import { listDeletionRequests, listUxResearch } from "@/server/early-access/research";
 import { currentAdmin } from "@/server/early-access/session";
@@ -15,11 +16,12 @@ export default async function AdminPage() {
   const admin = await currentAdmin();
   if (!admin) return <SignIn config={isStorageReady ? webConfig : null} />;
 
-  const [regOverview, telemetry, research, deletionRequests] = await Promise.all([
+  const [regOverview, telemetry, research, deletionRequests, featureFlags] = await Promise.all([
     overview(),
     getControlCenterTelemetry(),
     listUxResearch(),
     listDeletionRequests(),
+    getFeatureFlagConfig(),
   ]);
 
   return (
@@ -28,6 +30,7 @@ export default async function AdminPage() {
       telemetry={telemetry}
       initialResearch={research}
       deletionRequests={deletionRequests}
+      initialFeatureFlags={featureFlags}
       financeBridgeReady={isFinanceBridgeReady()}
       email={admin.email}
       mode={registrationMode()}
