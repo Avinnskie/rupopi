@@ -10,3 +10,8 @@ export { AppShellTemplate } from "./AppShellTemplate";
 export { AppEntryTemplate } from "./AppEntryTemplate";
 export { PrivacyPolicyTemplate } from "./PrivacyPolicyTemplate";
 export { DeleteAccountTemplate } from "./DeleteAccountTemplate";
+export {
+  ControlCenterTemplate,
+  type ControlCenterTemplateProps,
+  type DashboardSection,
+} from "./ControlCenterTemplate";

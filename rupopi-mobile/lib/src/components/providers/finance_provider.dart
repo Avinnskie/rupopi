@@ -9,6 +9,7 @@ import '../../data/index.dart';
 import '../../data/payment_link.dart';
 import 'package:sakuflow/src/lib/index.dart';
 import 'package:sakuflow/src/lib/payday.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/receipt_header_reader.dart';
 import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
 
@@ -931,6 +932,7 @@ class FinanceProvider extends ChangeNotifier {
     String? note,
     DateTime? occurredAt,
     bool isFromReceipt = false,
+    RecordingMethod? recordingMethod,
     List<ReceiptLineItem> receiptItems = const [],
 
     /// Diisi kalau catatan ini membayar tagihan atau mencairkan titipan, lihat
@@ -1002,6 +1004,18 @@ class FinanceProvider extends ChangeNotifier {
       }
       rethrow;
     }
+    final effectiveMethod =
+        recordingMethod ??
+        (isFromReceipt ? RecordingMethod.receipt : RecordingMethod.manual);
+    ProductAnalytics.instance.log(
+      ProductEvent.transactionCreated(
+        method: effectiveMethod,
+        isOffline: isManualOfflineMode,
+      ),
+    );
+    unawaited(
+      ProductAnalytics.instance.logFirstTransactionIfNeeded(effectiveMethod),
+    );
     return tx;
   }
 
@@ -1316,6 +1330,7 @@ class FinanceProvider extends ChangeNotifier {
       () => _savingsGoals = [goal, ..._savingsGoals],
       (cloud) => cloud.saveSavingsGoal(goal),
     );
+    ProductAnalytics.instance.log(ProductEvent.savingGoalCreated());
     return goal;
   }
 
@@ -1448,6 +1463,7 @@ class FinanceProvider extends ChangeNotifier {
       () => _budgets = _withBudgets([model]),
       (cloud) => cloud.saveBudget(model),
     );
+    ProductAnalytics.instance.log(ProductEvent.budgetCreated());
   }
 
   /// [active] dari [currentMonthBudgets] yang siap diubah. Yang masih
@@ -1783,6 +1799,7 @@ class FinanceProvider extends ChangeNotifier {
       () => _plannedPurchases = [item, ..._plannedPurchases],
       (cloud) => cloud.savePlannedPurchase(item),
     );
+    ProductAnalytics.instance.log(ProductEvent.wishlistCreated());
     return item;
   }
 

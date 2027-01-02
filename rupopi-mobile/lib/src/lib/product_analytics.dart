@@ -17,7 +17,7 @@ enum WalletSetupStep { selection, balances, preferences }
 enum BalanceScanOutcome { confirmed, corrected, cancelled, unreadable }
 
 /// Metode pencatatan transaksi (hanya enum aman, tanpa isi transaksi).
-enum RecordingMethod { manual, receipt, voice, quickWidget }
+enum RecordingMethod { manual, receipt, voice, quickWidget, autoNotif }
 
 /// Kategori hasil operasi untuk analitik produk.
 enum AnalyticsOutcome { success, failed, cancelled, partial }
@@ -149,6 +149,21 @@ class ProductEvent {
   ProductEvent.financialInsightViewed({required String module})
     : this._('financial_insight_viewed', {'module': module});
 
+  ProductEvent.splitBillCreated() : this._('split_bill_created', const {});
+
+  ProductEvent.shareCardShared({required String channel})
+    : this._('share_card_shared', {'channel': channel});
+
+  ProductEvent.notificationAutoCaptureSaved()
+    : this._('notification_auto_capture_saved', const {});
+
+  ProductEvent.wishlistCreated() : this._('wishlist_created', const {});
+
+  ProductEvent.homeWidgetUsed() : this._('home_widget_used', const {});
+
+  ProductEvent.offlineModeToggled({required bool enabled})
+    : this._('offline_mode_toggled', {'mode': enabled ? 'offline' : 'online'});
+
   // --- Phase 5: Retention & Reliability ---
   ProductEvent.appOpened() : this._('app_opened', const {});
 
@@ -212,12 +227,15 @@ class ProductAnalytics {
     'mode',
     'corrected',
     'module',
+    'channel',
   };
 
   static final RegExp _safeTokenRe = RegExp(r'^[a-zA-Z0-9_.-]{1,40}$');
 
   void Function(ProductEvent event)? sink;
-  bool hasConsent = false;
+  final ValueNotifier<bool> consentListenable = ValueNotifier<bool>(false);
+  bool get hasConsent => consentListenable.value;
+  set hasConsent(bool value) => consentListenable.value = value;
   String? _researchId;
   bool _firstTxLogged = false;
   Uri? _endpoint;

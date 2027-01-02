@@ -57,6 +57,8 @@ class AccountTemplate extends StatelessWidget {
     this.autoCaptureValue,
     this.onOpenAutoCapture,
     this.onOpenSplitBill,
+    this.analyticsConsentValue,
+    this.onToggleAnalyticsConsent,
     this.onOpenStreak,
     this.onOpenHistory,
     this.onOpenVouchers,
@@ -118,6 +120,8 @@ class AccountTemplate extends StatelessWidget {
   final String? autoCaptureValue;
   final VoidCallback? onOpenAutoCapture;
   final VoidCallback? onOpenSplitBill;
+  final String? analyticsConsentValue;
+  final VoidCallback? onToggleAnalyticsConsent;
 
   final VoidCallback? onOpenStreak;
   final VoidCallback? onOpenHistory;
@@ -457,6 +461,13 @@ class AccountTemplate extends StatelessWidget {
         title: 'Auto-Catat Notifikasi',
         value: autoCaptureValue,
         onTap: onOpenAutoCapture,
+      ),
+    if (onToggleAnalyticsConsent != null)
+      SettingsRow(
+        icon: Icons.insights_outlined,
+        title: 'Analitik Produk Anonim',
+        value: analyticsConsentValue,
+        onTap: onToggleAnalyticsConsent,
       ),
   ];
 

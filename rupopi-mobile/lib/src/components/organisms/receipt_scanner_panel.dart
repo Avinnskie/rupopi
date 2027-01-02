@@ -11,6 +11,7 @@ import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/back_navigation_controller.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/receipt_ocr_service.dart';
 import 'package:sakuflow/src/lib/receipt_text_reader.dart';
 import 'package:sakuflow/src/lib/web_camera_bridge.dart';
@@ -954,6 +955,14 @@ class _ReceiptScannerPanelState extends State<ReceiptScannerPanel>
         await provider.markPlannedPurchaseStatus(
           _activeDraft!.plannedPurchaseId!,
           PlannedPurchaseStatus.bought,
+        );
+      }
+      if (isFromReceipt) {
+        ProductAnalytics.instance.log(
+          ProductEvent.receiptScanCompleted(
+            outcome: AnalyticsOutcome.success,
+            elapsed: const Duration(seconds: 15),
+          ),
         );
       }
 

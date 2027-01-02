@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 
 import '../components/organisms/index.dart';
 import '../components/providers/finance_provider.dart';
@@ -44,6 +45,9 @@ class _InsightPageState extends State<InsightPage> {
     super.initState();
     _activeTab = widget.initialTab;
     _dateFilter = widget.initialFilter ?? InsightDateFilter.thisMonth();
+    ProductAnalytics.instance.log(
+      ProductEvent.financialInsightViewed(module: _activeTab.name),
+    );
   }
 
   void _onDateFilterChanged(InsightDateFilter filter) {

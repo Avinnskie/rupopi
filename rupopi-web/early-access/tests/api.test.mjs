@@ -633,6 +633,30 @@ test("telemetri bebas-PII, target beta, riset UX, dan permintaan hapus akun", as
         params: { method: "receipt", description: "rahasia beli kopi", balance: 5000000 },
       },
       {
+        event: "transaction_created",
+        platform: "pwa_ios",
+        app_version: "1.0.0+1",
+        research_id: "r_tester_beta_0001",
+        occurred_at: Date.now(),
+        params: { method: "receipt" },
+      },
+      {
+        event: "split_bill_created",
+        platform: "pwa_ios",
+        app_version: "1.0.0+1",
+        research_id: "r_tester_beta_0001",
+        occurred_at: Date.now(),
+        params: {},
+      },
+      {
+        event: "share_card_shared",
+        platform: "pwa_ios",
+        app_version: "1.0.0+1",
+        research_id: "r_tester_beta_0001",
+        occurred_at: Date.now(),
+        params: { channel: "ig_story" },
+      },
+      {
         event: "unknown_evil_event",
         platform: "pwa_ios",
         research_id: "r_tester_beta_0001",
@@ -640,13 +664,23 @@ test("telemetri bebas-PII, target beta, riset UX, dan permintaan hapus akun", as
     ],
   });
   assert.equal(telRes.status, 200, telRes.text);
-  assert.equal(telRes.data.accepted, 2);
+  assert.equal(telRes.data.accepted, 5);
 
-  const researchUsers = JSON.stringify(await stored("researchUsers"));
+  const storedResearch = await stored("researchUsers");
+  const researchUsers = JSON.stringify(storedResearch);
   assert.ok(researchUsers.includes("r_tester_beta_0001"));
   assert.ok(!researchUsers.includes("999000"), "nominal tidak boleh masuk telemetri");
   assert.ok(!researchUsers.includes("bocor@contoh.test"), "email tidak boleh masuk telemetri");
   assert.ok(!researchUsers.includes("rahasia"), "deskripsi tidak boleh masuk telemetri");
+  const userDoc = storedResearch.find((d) => d.id === "r_tester_beta_0001");
+  assert.equal(userDoc.fields.totalEvents.integerValue, "5");
+  assert.equal(userDoc.fields.methodCounts.mapValue.fields.receipt.integerValue, "2");
+  assert.equal(userDoc.fields.eventCounts.mapValue.fields.split_bill_created.integerValue, "1");
+  assert.equal(userDoc.fields.eventCounts.mapValue.fields.share_card_shared.integerValue, "1");
+
+  const cicaHtml = await call("/cica/", null, { method: "GET", headers: { Cookie: cookie } });
+  assert.equal(cicaHtml.status, 200);
+  assert.ok(cicaHtml.text.includes("Analitik User"));
 
   // Update target beta butuh admin.
   assert.equal((await call("/api/cica/targets/", { onboardingPct: 85 })).status, 401);

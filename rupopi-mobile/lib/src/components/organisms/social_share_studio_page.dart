@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/finance_planner_engine.dart';
 import 'package:sakuflow/src/lib/insight_date_filter.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/social_share_card_data.dart';
 
 import '../../data/savings_goal_model.dart';
@@ -173,6 +174,9 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
         bottomColorHex: ShareBackdropMoodX.toHex(bottom),
         origin: _shareOrigin(),
       );
+      ProductAnalytics.instance.log(
+        ProductEvent.shareCardShared(channel: 'ig_story'),
+      );
     } catch (_) {
       if (mounted) {
         SakuToast.warning(
@@ -198,6 +202,9 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
         kind: widget.payload.kind,
         caption: widget.payload.shareCaption(hideAmounts: _hideAmounts),
         origin: _shareOrigin(),
+      );
+      ProductAnalytics.instance.log(
+        ProductEvent.shareCardShared(channel: 'whatsapp'),
       );
     } catch (_) {
       if (mounted) {
@@ -225,6 +232,9 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
         caption: widget.payload.shareCaption(hideAmounts: _hideAmounts),
         origin: _shareOrigin(),
       );
+      ProductAnalytics.instance.log(
+        ProductEvent.shareCardShared(channel: 'system'),
+      );
     } catch (_) {
       if (mounted) {
         SakuToast.warning(
@@ -248,6 +258,9 @@ class _SocialShareStudioPageState extends State<SocialShareStudioPage> {
       final path = await SocialShareService.savePng(
         boundary: combined,
         kind: widget.payload.kind,
+      );
+      ProductAnalytics.instance.log(
+        ProductEvent.shareCardShared(channel: 'save'),
       );
       if (!mounted) return;
       SakuToast.show(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_platform.dart';
 import 'package:sakuflow/src/lib/feature_environment.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import '../components/molecules/pro_feature_gate_sheet.dart';
 import '../components/organisms/notification_auto_capture_page.dart';
 import '../components/organisms/split_bill_page.dart';
@@ -43,6 +44,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     widget.backController?.attach(_handleBack);
+    ProductAnalytics.instance.log(ProductEvent.safeToSpendViewed());
   }
 
   @override

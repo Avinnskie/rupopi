@@ -8,6 +8,7 @@ import 'package:sakuflow/src/lib/finance_planner_engine.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/price_screenshot_parser.dart';
 import 'package:sakuflow/src/lib/purchase_verdict.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/receipt_ocr_service.dart';
 
 import '../../data/category_catalog.dart';
@@ -90,6 +91,11 @@ class _TryFirstSimulatorPageState extends State<TryFirstSimulatorPage> {
     _altPriceCtrl = TextEditingController();
     _quickBalanceCtrl = TextEditingController();
     _categoryId = widget.initialCategoryId ?? 'shopping';
+    ProductAnalytics.instance.log(
+      ProductEvent.purchaseSimulationCompleted(
+        outcome: AnalyticsOutcome.success,
+      ),
+    );
   }
 
   @override

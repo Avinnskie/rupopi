@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
 import 'package:sakuflow/src/lib/sound_feedback_service.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:sakuflow/src/lib/voice_hints.dart';
 import 'package:sakuflow/src/lib/voice_speech_service.dart';
 import 'package:sakuflow/src/lib/voice_transaction_parser.dart';
@@ -638,11 +639,18 @@ class _VoiceExpensePageState extends State<VoiceExpensePage>
               ? draft.discountAmount
               : 0,
           occurredAt: draft.occurredAt,
+          recordingMethod: RecordingMethod.voice,
           note: transcript.isNotEmpty
               ? 'Dicatat lewat suara: "$transcript"'
               : 'Dicatat lewat suara',
         );
       }
+      ProductAnalytics.instance.log(
+        ProductEvent.voiceRecordingCompleted(
+          outcome: AnalyticsOutcome.success,
+          elapsed: const Duration(seconds: 15),
+        ),
+      );
     } on SaveFailure catch (failure) {
       if (!mounted) return;
       setState(() => _formError = failure.message);

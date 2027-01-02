@@ -2,8 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/split_bill_model.dart';
 import '../../data/split_bill_repository.dart';
-import '../../lib/firebase_config.dart';
-import '../../lib/split_bill_engine.dart';
+import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
+import 'package:sakuflow/src/lib/split_bill_engine.dart';
 
 /// State environment untuk fitur Split Bill (siap dihubungkan ke UI kalkulator,
 /// hasil AI Scan Struk, dan Dompet Bersama).
@@ -75,6 +76,7 @@ class SplitBillProvider extends ChangeNotifier {
           : bill.status,
       updatedAt: DateTime.now(),
     );
+    final isNew = !_bills.any((b) => b.id == normalized.id);
     final before = _bills;
     _bills = [
       normalized,
@@ -85,6 +87,9 @@ class SplitBillProvider extends ChangeNotifier {
     try {
       await _repository.saveLocalCache(_bills);
       await _repository.saveBill(normalized);
+      if (isNew) {
+        ProductAnalytics.instance.log(ProductEvent.splitBillCreated());
+      }
       return normalized;
     } catch (_) {
       _bills = before;

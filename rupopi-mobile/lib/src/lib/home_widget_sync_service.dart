@@ -11,6 +11,7 @@ import '../data/quick_log.dart';
 import '../data/transaction_model.dart';
 import '../data/wallet_model.dart';
 import 'finance_planner_engine.dart';
+import 'product_analytics.dart';
 
 /// Platform bridge abstraction for `home_widget` so unit and widget tests can
 /// verify cross-platform widget data sync and deep-link handling cleanly.
@@ -284,8 +285,10 @@ class HomeWidgetSyncService {
             amount: entry.amount,
             discountAmount: entry.discountAmount,
             occurredAt: entry.at,
+            recordingMethod: RecordingMethod.quickWidget,
             note: entry.note,
           );
+          ProductAnalytics.instance.log(ProductEvent.homeWidgetUsed());
           taken++;
         }
         _quickLogsDone.add(entry.id);

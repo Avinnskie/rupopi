@@ -93,7 +93,7 @@ export function AdminFeatureFlagsPanel({
   const renderBadge = (mode: FeatureFlagMode) => {
     if (mode === "off") {
       return (
-        <span className="rounded-full bg-surface px-2.5 py-1 text-[12px] font-bold text-ink-soft">
+        <span className="rounded-full bg-mist px-2.5 py-1 text-[12px] font-bold text-ink-soft">
           Nonaktif
         </span>
       );
@@ -122,7 +122,7 @@ export function AdminFeatureFlagsPanel({
   return (
     <section aria-label="Pengaturan Feature Flag" className="flex flex-col gap-6">
       {/* Kartu master switch & ringkasan */}
-      <div className="rounded-[24px] bg-card p-6 desk:p-7">
+      <div className="rounded-[20px] border border-line bg-card p-5 tab:p-6">
         <div className="flex flex-col justify-between gap-5 tab:flex-row tab:items-center">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-rupi/25 px-3 py-1 text-[12px] font-bold text-ink-main">
@@ -135,7 +135,7 @@ export function AdminFeatureFlagsPanel({
             <p className="max-w-2xl text-[14px] leading-relaxed text-ink-soft">
               Kendalikan akses fitur secara terpusat untuk seluruh aplikasi Android & PWA tanpa
               menampilkan tombol lab kepada pengguna. Aplikasi membaca snapshot read-only dari{" "}
-              <code className="rounded bg-surface px-1.5 py-0.5 text-[12.5px] text-ink-main">
+              <code className="rounded bg-mist px-1.5 py-0.5 text-[12.5px] text-ink-main">
                 /api/feature-flags/
               </code>
               .
@@ -147,7 +147,7 @@ export function AdminFeatureFlagsPanel({
               type="button"
               onClick={resetDefaults}
               disabled={saving}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 text-[14px] font-semibold text-ink-main disabled:opacity-50"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-mist px-4 text-[14px] font-semibold text-ink-main disabled:opacity-50"
             >
               <RotateCcw className="size-4" aria-hidden />
               Reset Bawaan
@@ -165,7 +165,7 @@ export function AdminFeatureFlagsPanel({
         </div>
 
         {/* Toggle Buka Semua Closed Beta */}
-        <div className="mt-6 flex flex-col justify-between gap-4 rounded-[18px] border border-line bg-surface p-4 tab:flex-row tab:items-center">
+        <div className="mt-6 flex flex-col justify-between gap-4 rounded-[16px] border border-line bg-mist/50 p-4 tab:flex-row tab:items-center">
           <div>
             <div className="flex items-center gap-2">
               <Sparkles className="size-4 text-ink-main" aria-hidden />
@@ -196,16 +196,16 @@ export function AdminFeatureFlagsPanel({
 
         {/* Ringkasan cepat */}
         <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-          <div className="rounded-[16px] bg-surface px-3 py-3">
-            <div className="text-[22px] font-extrabold text-ink-main">{counts.openForFree}</div>
+          <div className="rounded-[14px] border border-line bg-mist/40 px-3 py-3">
+            <div className="text-[22px] font-extrabold text-ink-main tabular-nums">{counts.openForFree}</div>
             <div className="text-[12px] font-medium text-ink-soft">Terbuka untuk Gratis</div>
           </div>
-          <div className="rounded-[16px] bg-surface px-3 py-3">
-            <div className="text-[22px] font-extrabold text-ink-main">{counts.proGated}</div>
+          <div className="rounded-[14px] border border-line bg-mist/40 px-3 py-3">
+            <div className="text-[22px] font-extrabold text-ink-main tabular-nums">{counts.proGated}</div>
             <div className="text-[12px] font-medium text-ink-soft">Terkunci Pro / Beta</div>
           </div>
-          <div className="rounded-[16px] bg-surface px-3 py-3">
-            <div className="text-[22px] font-extrabold text-ink-main">{counts.disabled}</div>
+          <div className="rounded-[14px] border border-line bg-mist/40 px-3 py-3">
+            <div className="text-[22px] font-extrabold text-ink-main tabular-nums">{counts.disabled}</div>
             <div className="text-[12px] font-medium text-ink-soft">Nonaktif</div>
           </div>
         </div>
@@ -245,8 +245,8 @@ export function AdminFeatureFlagsPanel({
               return (
                 <div
                   key={item.key}
-                  className={`flex flex-col justify-between gap-4 rounded-[20px] bg-card p-5 ${
-                    changed ? "ring-2 ring-rupi" : ""
+                  className={`flex flex-col justify-between gap-4 rounded-[18px] border bg-card p-5 transition-colors ${
+                    changed ? "border-rupi ring-1 ring-rupi" : "border-line"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -259,7 +259,7 @@ export function AdminFeatureFlagsPanel({
                     <div className="shrink-0">{renderBadge(currentMode)}</div>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-1.5 rounded-full bg-surface p-1">
+                  <div className="grid grid-cols-4 gap-1.5 rounded-full bg-mist p-1">
                     {FEATURE_FLAG_MODES.map((m) => {
                       const active = currentMode === m.value;
                       return (

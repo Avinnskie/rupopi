@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:sakuflow/src/lib/firebase_config.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/shared_wallet_model.dart';
@@ -274,6 +275,7 @@ class SharedWalletProvider extends ChangeNotifier {
       members: {uid: SharedMember(id: uid, name: myName, photoUrl: myPhotoUrl)},
     );
     await store.createWallet(wallet);
+    ProductAnalytics.instance.log(ProductEvent.sharedWalletCreated());
     if (!owns(wallet.id)) {
       _wallets = [..._wallets, wallet]
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));

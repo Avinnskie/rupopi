@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { ControlCenter } from "@/components/control-center/ControlCenter";
+import { ControlCenterTemplate } from "@/components/templates";
 import { SignIn } from "@/components/control-center/SignIn";
 import { admins, isStorageReady, missingForOpening, registrationMode, webConfig } from "@/server/early-access/config";
 import { isFinanceBridgeReady } from "@/server/early-access/entitlement";
@@ -51,7 +51,7 @@ export default async function CicaPage() {
   ]);
 
   return (
-    <ControlCenter
+    <ControlCenterTemplate
       {...regOverview}
       telemetry={telemetry}
       initialResearch={research}

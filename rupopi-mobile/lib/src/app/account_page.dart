@@ -72,7 +72,9 @@ class AccountPage extends StatelessWidget {
             tier: auth.planTier,
           );
 
-    return AccountTemplate(
+    return ValueListenableBuilder<bool>(
+      valueListenable: ProductAnalytics.instance.consentListenable,
+      builder: (context, analyticsEnabled, _) => AccountTemplate(
       embeddedInShell: embeddedInShell,
       isSignedInCloud: auth.isSignedInCloud,
       isLoading: auth.isLoading,
@@ -121,6 +123,9 @@ class AccountPage extends StatelessWidget {
           : () async {
               final next = !finance.isManualOfflineMode;
               await finance.setManualOfflineMode(next);
+              ProductAnalytics.instance.log(
+                ProductEvent.offlineModeToggled(enabled: next),
+              );
               if (!context.mounted) return;
               SakuToast.show(
                 context,
@@ -163,6 +168,28 @@ class AccountPage extends StatelessWidget {
       autoCaptureValue: autoCaptureAccess.isAllowed
           ? (featureFlags?.closedBetaUnlockAll == true ? 'Beta · Pro' : 'Pro')
           : 'Rupopi Pro',
+      analyticsConsentValue: analyticsEnabled
+          ? 'Aktif · Tanpa nominal'
+          : 'Nonaktif',
+      onToggleAnalyticsConsent: () async {
+        final next = !analyticsEnabled;
+        await ProductAnalytics.instance.setConsent(next);
+        if (next) {
+          ProductAnalytics.instance.log(ProductEvent.sessionStarted());
+          unawaited(ProductAnalytics.instance.flush());
+        }
+        if (!context.mounted) return;
+        SakuToast.show(
+          context,
+          title: next
+              ? 'Analitik anonim diaktifkan'
+              : 'Analitik anonim dimatikan',
+          subtitle: next
+              ? 'Hanya mencatat pemakaian fitur & platform — tanpa nominal, saldo, atau email'
+              : 'Data penggunaan fitur tidak dikirim lagi dari perangkat ini',
+          icon: next ? Icons.insights_outlined : Icons.visibility_off_outlined,
+        );
+      },
       onOpenAutoCapture: (!isWeb && autoCaptureAccess.isEnvironmentEnabled)
           ? () => NotificationAutoCapturePage.open(context)
           : null,
@@ -344,6 +371,7 @@ class AccountPage extends StatelessWidget {
           );
         }
       },
+      ),
     );
   }
 

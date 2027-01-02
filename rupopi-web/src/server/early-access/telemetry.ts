@@ -38,6 +38,12 @@ export const ALLOWED_EVENTS = new Set([
   "purchase_simulation_completed",
   "shared_wallet_created",
   "financial_insight_viewed",
+  "split_bill_created",
+  "share_card_shared",
+  "notification_auto_capture_saved",
+  "wishlist_created",
+  "home_widget_used",
+  "offline_mode_toggled",
   // Retention & reliability
   "app_opened",
   "sync_failed",
@@ -71,6 +77,17 @@ const ALLOWED_PARAM_KEYS = new Set([
   "mode",
   "corrected",
   "module",
+  "channel",
+]);
+
+const ALLOWED_METHODS = new Set([
+  "manual",
+  "receipt",
+  "voice",
+  "quickwidget",
+  "quick_widget",
+  "autonotif",
+  "auto_notif",
 ]);
 
 const SAFE_TOKEN_RE = /^[a-zA-Z0-9_.-]{1,40}$/;
@@ -105,7 +122,33 @@ export interface FeatureAdoptionItem {
   key: string;
   label: string;
   uniqueUsers: number;
+  totalUses: number;
   adoptionPct: number | null;
+  avgUsesPerUser: number | null;
+}
+
+export interface RecordingMethodItem {
+  key: string;
+  label: string;
+  totalUses: number;
+  uniqueUsers: number;
+  sharePct: number | null;
+}
+
+export interface DailyActivePoint {
+  dateKey: string;
+  label: string;
+  activeUsers: number;
+}
+
+export interface ActiveUserSummaryRow {
+  id: string;
+  platform: string;
+  appVersion: string;
+  activeDaysCount: number;
+  totalEvents: number;
+  topFeature: string;
+  lastSeenAt: number;
 }
 
 export interface ReliabilityErrorRow {
@@ -123,7 +166,16 @@ export interface TelemetryDashboardData {
   totalTrackedUsers: number;
   dau: number;
   wau: number;
+  mau: number;
+  stickinessDauWauPct: number | null;
+  stickinessDauMauPct: number | null;
+  totalTransactionsLogged: number;
+  totalFeatureActions: number;
+  dailyActiveSeries: DailyActivePoint[];
   platformCounts: Record<string, number>;
+  versionCounts: Record<string, number>;
+  recordingMethods: RecordingMethodItem[];
+  recentActiveUsers: ActiveUserSummaryRow[];
   funnelCounts: {
     onboardingCompleted: number;
     walletSetupCompleted: number;
@@ -157,16 +209,31 @@ interface StoredResearchUser {
   activeDays: string[];
   events: string[];
   methods: string[];
+  eventCounts?: Record<string, number>;
+  methodCounts?: Record<string, number>;
+  totalEvents?: number;
 }
 
 const wibDayKey = (ms: number): string =>
   new Date(ms + WIB_OFFSET_MS).toISOString().slice(0, 10);
+
+const shortDayLabel = (dateKey: string): string => {
+  const [, m, d] = dateKey.split("-");
+  return `${Number(d)}/${Number(m)}`;
+};
 
 const dayDiff = (fromDay: string, toDay: string): number => {
   const a = Date.parse(`${fromDay}T00:00:00Z`);
   const b = Date.parse(`${toDay}T00:00:00Z`);
   return Math.round((b - a) / DAY_MS);
 };
+
+function normalizeMethodKey(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (lower === "quickwidget") return "quick_widget";
+  if (lower === "autonotif") return "auto_notif";
+  return lower;
+}
 
 function sanitizeParams(raw: unknown): Record<string, string | number | boolean> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
@@ -222,19 +289,11 @@ export async function recordTelemetryEvents(rawEvents: unknown): Promise<{ accep
         : nowMs;
     const dayKey = wibDayKey(occurredMs);
     const params = sanitizeParams(obj.params);
+    const rawMethod =
+      eventName === "transaction_created" && typeof params.method === "string" ? params.method : null;
+    const safeMethod = rawMethod && ALLOWED_METHODS.has(rawMethod) ? normalizeMethodKey(rawMethod) : null;
 
     const userRef = usersCol.doc(researchId);
-    const updateData: Record<string, unknown> = {
-      platform,
-      appVersion,
-      lastSeenAt: Timestamp.fromMillis(occurredMs),
-      activeDays: FieldValue.arrayUnion(dayKey),
-      events: FieldValue.arrayUnion(eventName),
-      purgeAfter,
-    };
-    if (eventName === "transaction_created" && typeof params.method === "string") {
-      updateData.methods = FieldValue.arrayUnion(params.method);
-    }
 
     await db().runTransaction(async (tx) => {
       const snap = await tx.get(userRef);
@@ -246,13 +305,27 @@ export async function recordTelemetryEvents(rawEvents: unknown): Promise<{ accep
           lastSeenAt: Timestamp.fromMillis(occurredMs),
           activeDays: [dayKey],
           events: [eventName],
-          methods:
-            eventName === "transaction_created" && typeof params.method === "string"
-              ? [params.method]
-              : [],
+          methods: safeMethod ? [safeMethod] : [],
+          eventCounts: { [eventName]: 1 },
+          methodCounts: safeMethod ? { [safeMethod]: 1 } : {},
+          totalEvents: 1,
           purgeAfter,
         });
       } else {
+        const updateData: Record<string, unknown> = {
+          platform,
+          appVersion,
+          lastSeenAt: Timestamp.fromMillis(occurredMs),
+          activeDays: FieldValue.arrayUnion(dayKey),
+          events: FieldValue.arrayUnion(eventName),
+          [`eventCounts.${eventName}`]: FieldValue.increment(1),
+          totalEvents: FieldValue.increment(1),
+          purgeAfter,
+        };
+        if (safeMethod) {
+          updateData.methods = FieldValue.arrayUnion(safeMethod);
+          updateData[`methodCounts.${safeMethod}`] = FieldValue.increment(1);
+        }
         tx.update(userRef, updateData);
       }
     });
@@ -266,7 +339,12 @@ export async function recordTelemetryEvents(rawEvents: unknown): Promise<{ accep
       await errorsCol.add({
         researchId,
         event: eventName,
-        feature: typeof params.feature === "string" ? params.feature : typeof params.method === "string" ? params.method : "app",
+        feature:
+          typeof params.feature === "string"
+            ? params.feature
+            : typeof params.method === "string"
+              ? params.method
+              : "app",
         errorCode: typeof params.error_code === "string" ? params.error_code : "unknown",
         platform,
         appVersion,
@@ -365,6 +443,73 @@ export async function saveBetaTargets(next: BetaTargets): Promise<BetaTargets> {
   return next;
 }
 
+function eventCountOf(u: StoredResearchUser, eventName: string): number {
+  const fromMap = u.eventCounts?.[eventName];
+  if (typeof fromMap === "number" && fromMap > 0) return fromMap;
+  return (u.events ?? []).includes(eventName) ? 1 : 0;
+}
+
+function methodCountOf(u: StoredResearchUser, methodKey: string): number {
+  const aliases =
+    methodKey === "quick_widget"
+      ? ["quick_widget", "quickwidget"]
+      : methodKey === "auto_notif"
+        ? ["auto_notif", "autonotif"]
+        : [methodKey];
+  let sum = 0;
+  for (const alias of aliases) {
+    const v = u.methodCounts?.[alias];
+    if (typeof v === "number" && v > 0) sum += v;
+  }
+  if (sum > 0) return sum;
+  return aliases.some((a) => (u.methods ?? []).includes(a)) ? 1 : 0;
+}
+
+const FEATURE_DEFINITIONS: readonly {
+  key: string;
+  label: string;
+  uses: (u: StoredResearchUser) => number;
+}[] = [
+  { key: "manual", label: "Catat Manual", uses: (u) => methodCountOf(u, "manual") },
+  {
+    key: "receipt",
+    label: "Scan Struk",
+    uses: (u) => Math.max(methodCountOf(u, "receipt"), eventCountOf(u, "receipt_scan_completed")),
+  },
+  {
+    key: "voice",
+    label: "Catat Suara",
+    uses: (u) => Math.max(methodCountOf(u, "voice"), eventCountOf(u, "voice_recording_completed")),
+  },
+  {
+    key: "auto_notif",
+    label: "Auto-Catat Notif Bank",
+    uses: (u) => Math.max(methodCountOf(u, "auto_notif"), eventCountOf(u, "notification_auto_capture_saved")),
+  },
+  {
+    key: "quick_widget",
+    label: "Widget Homescreen",
+    uses: (u) => Math.max(methodCountOf(u, "quick_widget"), eventCountOf(u, "home_widget_used")),
+  },
+  { key: "safe", label: "Sisa Aman", uses: (u) => eventCountOf(u, "safe_to_spend_viewed") },
+  { key: "try", label: "Coba Dulu", uses: (u) => eventCountOf(u, "purchase_simulation_completed") },
+  { key: "wishlist", label: "Wishlist ↔ Tabungan", uses: (u) => eventCountOf(u, "wishlist_created") },
+  { key: "budget", label: "Budget Bulanan", uses: (u) => eventCountOf(u, "budget_created") },
+  { key: "savings", label: "Target Tabungan", uses: (u) => eventCountOf(u, "saving_goal_created") },
+  { key: "shared", label: "Dompet Bersama", uses: (u) => eventCountOf(u, "shared_wallet_created") },
+  { key: "split_bill", label: "Split Bill", uses: (u) => eventCountOf(u, "split_bill_created") },
+  { key: "share_card", label: "Kartu Share Rupi", uses: (u) => eventCountOf(u, "share_card_shared") },
+  { key: "insight", label: "Insight Keuangan", uses: (u) => eventCountOf(u, "financial_insight_viewed") },
+];
+
+const RECORDING_METHOD_DEFS: readonly { key: string; label: string }[] = [
+  { key: "manual", label: "Manual" },
+  { key: "receipt", label: "Scan Struk" },
+  { key: "voice", label: "Catat Suara" },
+  { key: "auto_notif", label: "Auto-Notif Bank" },
+  { key: "quick_widget", label: "Widget Cepat" },
+];
+
 export async function getControlCenterTelemetry(): Promise<TelemetryDashboardData> {
   const [usersSnap, errorsSnap, targets] = await Promise.all([
     db().collection("researchUsers").limit(500).get(),
@@ -372,44 +517,49 @@ export async function getControlCenterTelemetry(): Promise<TelemetryDashboardDat
     getBetaTargets(),
   ]);
 
-  const users = usersSnap.docs.map((d) => d.data() as StoredResearchUser);
+  const userEntries = usersSnap.docs.map((d) => ({
+    id: d.id,
+    data: d.data() as StoredResearchUser,
+  }));
+  const users = userEntries.map((e) => e.data);
   const nowMs = Date.now();
   const todayKey = wibDayKey(nowMs);
 
   const platformCounts: Record<string, number> = {};
+  const versionCounts: Record<string, number> = {};
   let dau = 0;
   let wau = 0;
+  let mau = 0;
   let onboardingCompleted = 0;
   let walletSetupCompleted = 0;
   let firstTransaction = 0;
+  let totalTransactionsLogged = 0;
 
-  const featureMap: { key: string; label: string; match: (u: StoredResearchUser) => boolean }[] = [
-    { key: "manual", label: "Catat Manual", match: (u) => (u.methods ?? []).includes("manual") },
-    {
-      key: "receipt",
-      label: "Scan Struk",
-      match: (u) => (u.methods ?? []).includes("receipt") || (u.events ?? []).includes("receipt_scan_completed"),
-    },
-    {
-      key: "voice",
-      label: "Catat Suara",
-      match: (u) => (u.methods ?? []).includes("voice") || (u.events ?? []).includes("voice_recording_completed"),
-    },
-    { key: "budget", label: "Budget Bulanan", match: (u) => (u.events ?? []).includes("budget_created") },
-    { key: "savings", label: "Target Tabungan", match: (u) => (u.events ?? []).includes("saving_goal_created") },
-    { key: "safe", label: "Sisa Aman", match: (u) => (u.events ?? []).includes("safe_to_spend_viewed") },
-    { key: "try", label: "Coba Dulu", match: (u) => (u.events ?? []).includes("purchase_simulation_completed") },
-    { key: "shared", label: "Dompet Bersama", match: (u) => (u.events ?? []).includes("shared_wallet_created") },
-    { key: "insight", label: "Insight Keuangan", match: (u) => (u.events ?? []).includes("financial_insight_viewed") },
-  ];
+  const last14Keys: string[] = [];
+  const dailyActiveMap = new Map<string, number>();
+  for (let i = 13; i >= 0; i--) {
+    const k = wibDayKey(nowMs - i * DAY_MS);
+    last14Keys.push(k);
+    dailyActiveMap.set(k, 0);
+  }
 
   const cohortBuckets = new Map<string, StoredResearchUser[]>();
 
   for (const u of users) {
     platformCounts[u.platform] = (platformCounts[u.platform] ?? 0) + 1;
+    const ver = u.appVersion || "unknown";
+    versionCounts[ver] = (versionCounts[ver] ?? 0) + 1;
+
     const days = u.activeDays ?? [];
     if (days.includes(todayKey)) dau++;
     if (days.some((d) => dayDiff(d, todayKey) >= 0 && dayDiff(d, todayKey) < 7)) wau++;
+    if (days.some((d) => dayDiff(d, todayKey) >= 0 && dayDiff(d, todayKey) < 30)) mau++;
+
+    for (const d of days) {
+      if (dailyActiveMap.has(d)) {
+        dailyActiveMap.set(d, (dailyActiveMap.get(d) ?? 0) + 1);
+      }
+    }
 
     const ev = u.events ?? [];
     if (ev.includes("onboarding_completed")) onboardingCompleted++;
@@ -419,12 +569,19 @@ export async function getControlCenterTelemetry(): Promise<TelemetryDashboardDat
     if (ev.includes("first_transaction_created") || ev.includes("transaction_created")) {
       firstTransaction++;
     }
+    totalTransactionsLogged += eventCountOf(u, "transaction_created");
 
     const firstDay = wibDayKey(u.firstSeenAt?.toMillis() ?? nowMs);
     const list = cohortBuckets.get(firstDay) ?? [];
     list.push(u);
     cohortBuckets.set(firstDay, list);
   }
+
+  const dailyActiveSeries: DailyActivePoint[] = last14Keys.map((dateKey) => ({
+    dateKey,
+    label: shortDayLabel(dateKey),
+    activeUsers: dailyActiveMap.get(dateKey) ?? 0,
+  }));
 
   const calcRetention = (day: 1 | 7 | 14): RetentionWindowMetric => {
     let eligible = 0;
@@ -459,15 +616,75 @@ export async function getControlCenterTelemetry(): Promise<TelemetryDashboardDat
     });
 
   const denom = users.length;
-  const featureAdoption: FeatureAdoptionItem[] = featureMap.map((f) => {
-    const uniqueUsers = users.filter(f.match).length;
+  let totalFeatureActions = 0;
+  const featureAdoption: FeatureAdoptionItem[] = FEATURE_DEFINITIONS.map((f) => {
+    let uniqueUsers = 0;
+    let totalUses = 0;
+    for (const u of users) {
+      const uses = f.uses(u);
+      if (uses > 0) {
+        uniqueUsers++;
+        totalUses += uses;
+      }
+    }
+    totalFeatureActions += totalUses;
     return {
       key: f.key,
       label: f.label,
       uniqueUsers,
+      totalUses,
       adoptionPct: denom > 0 ? Math.round((uniqueUsers / denom) * 100) : null,
+      avgUsesPerUser: uniqueUsers > 0 ? Math.round((totalUses / uniqueUsers) * 10) / 10 : null,
     };
+  }).sort((a, b) => b.totalUses - a.totalUses || b.uniqueUsers - a.uniqueUsers);
+
+  const rawMethods = RECORDING_METHOD_DEFS.map((m) => {
+    let uniqueUsers = 0;
+    let totalUses = 0;
+    for (const u of users) {
+      const uses = methodCountOf(u, m.key);
+      if (uses > 0) {
+        uniqueUsers++;
+        totalUses += uses;
+      }
+    }
+    return { key: m.key, label: m.label, totalUses, uniqueUsers };
   });
+  const totalMethodUses = rawMethods.reduce((sum, m) => sum + m.totalUses, 0);
+  const recordingMethods: RecordingMethodItem[] = rawMethods
+    .map((m) => ({
+      ...m,
+      sharePct: totalMethodUses > 0 ? Math.round((m.totalUses / totalMethodUses) * 100) : null,
+    }))
+    .sort((a, b) => b.totalUses - a.totalUses || b.uniqueUsers - a.uniqueUsers);
+
+  const recentActiveUsers: ActiveUserSummaryRow[] = userEntries
+    .map(({ id, data: u }) => {
+      let topFeature = "Baru buka aplikasi";
+      let topUses = 0;
+      for (const f of FEATURE_DEFINITIONS) {
+        const uses = f.uses(u);
+        if (uses > topUses) {
+          topUses = uses;
+          topFeature = f.label;
+        }
+      }
+      const totalEvents =
+        typeof u.totalEvents === "number" && u.totalEvents > 0
+          ? u.totalEvents
+          : Object.values(u.eventCounts ?? {}).reduce((a, b) => a + b, 0) || (u.events ?? []).length;
+      return {
+        id: id.length > 14 ? `${id.slice(0, 10)}…${id.slice(-3)}` : id,
+        platform: u.platform || "unknown",
+        appVersion: u.appVersion || "unknown",
+        activeDaysCount: (u.activeDays ?? []).length,
+        totalEvents,
+        topFeature,
+        lastSeenAt: u.lastSeenAt?.toMillis() ?? nowMs,
+      };
+    })
+    .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
+    .slice(0, 12);
 
   const recent: ReliabilityErrorRow[] = [];
   let syncFailures = 0;
@@ -502,7 +719,16 @@ export async function getControlCenterTelemetry(): Promise<TelemetryDashboardDat
     totalTrackedUsers: users.length,
     dau,
     wau,
+    mau,
+    stickinessDauWauPct: wau > 0 ? Math.round((dau / wau) * 100) : null,
+    stickinessDauMauPct: mau > 0 ? Math.round((dau / mau) * 100) : null,
+    totalTransactionsLogged,
+    totalFeatureActions,
+    dailyActiveSeries,
     platformCounts,
+    versionCounts,
+    recordingMethods,
+    recentActiveUsers,
     funnelCounts: { onboardingCompleted, walletSetupCompleted, firstTransaction },
     retention: [calcRetention(1), calcRetention(7), calcRetention(14)],
     cohorts,

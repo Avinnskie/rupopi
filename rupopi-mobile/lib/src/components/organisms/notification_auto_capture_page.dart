@@ -10,6 +10,7 @@ import 'package:sakuflow/src/lib/app_theme.dart';
 import 'package:sakuflow/src/lib/bank_notification_parser.dart';
 import 'package:sakuflow/src/lib/feature_environment.dart';
 import 'package:sakuflow/src/lib/formatters.dart';
+import 'package:sakuflow/src/lib/product_analytics.dart';
 
 import '../atoms/index.dart';
 import '../molecules/index.dart';
@@ -207,8 +208,10 @@ class _NotificationAutoCapturePageState
       type: draft.type,
       amount: draft.amount,
       occurredAt: draft.capturedAt,
+      recordingMethod: RecordingMethod.autoNotif,
       note: 'Auto-catat dari notifikasi ${draft.sourceApp}',
     );
+    ProductAnalytics.instance.log(ProductEvent.notificationAutoCaptureSaved());
     await _dismissDraft(draft);
     if (!mounted) return;
     SakuToast.show(

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Lock } from "lucide-react";
 import { deleteApp, initializeApp } from "firebase/app";
 import {
   connectAuthEmulator,
@@ -63,34 +64,49 @@ export function SignIn({
   };
 
   return (
-    <main className="relative flex min-h-svh flex-col items-center justify-center gap-6 px-gutter py-16 text-center">
+    <main className="relative flex min-h-svh flex-col items-center justify-center px-gutter py-16">
       <div className="absolute right-gutter top-[max(16px,env(safe-area-inset-top,0px))]">
         <ThemeToggle variant="surface" />
       </div>
-      <RupiMascot mood={config ? "calm" : "shy"} className="w-[140px]" />
-      <div className="flex max-w-[26rem] flex-col gap-3">
-        <h1 className={`${HEADING} text-[clamp(2.1rem,7vw,3rem)]`}>Rupopi Control Center</h1>
-        <p className="text-[17px] leading-relaxed text-ink-soft">
-          {config
-            ? "Khusus pengelola. Masuk dengan akun Google yang sudah didaftarkan."
-            : missingHint || "Penyimpanan Early Access belum disiapkan di server ini."}
-        </p>
+      <div className="flex w-full max-w-[440px] flex-col items-center gap-6 rounded-[28px] border border-line bg-card px-7 py-10 text-center shadow-sm">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-3 py-1 text-[12px] font-bold uppercase tracking-wider text-ink-soft">
+          <Lock className="size-3.5" aria-hidden />
+          Khusus Pengelola
+        </span>
+        <RupiMascot mood={config ? "calm" : "shy"} className="w-[120px]" />
+        <div className="flex flex-col gap-2">
+          <h1 className={`${HEADING} text-[clamp(1.85rem,5vw,2.35rem)]`}>
+            Rupopi Control Center
+          </h1>
+          <p className="text-[15.5px] leading-relaxed text-ink-soft">
+            {config
+              ? "Masuk dengan akun Google admin yang sudah didaftarkan untuk memantau analitik, beta, dan feature flag."
+              : missingHint || "Penyimpanan Early Access belum disiapkan di server ini."}
+          </p>
+        </div>
+        {config && (
+          <button
+            type="button"
+            onClick={start}
+            aria-disabled={isBusy}
+            className={`${BUTTON} w-full cursor-pointer bg-ink-fill text-white transition-opacity disabled:opacity-50`}
+          >
+            {isBusy
+              ? "Memeriksa sesi..."
+              : config.emulator
+                ? "Masuk sebagai admin percobaan"
+                : "Masuk dengan Google"}
+          </button>
+        )}
+        {problem && (
+          <p
+            role="alert"
+            className="w-full rounded-[14px] bg-danger-bg px-4 py-3 text-[14px] font-semibold text-danger-text"
+          >
+            {problem}
+          </p>
+        )}
       </div>
-      {config && (
-        <button
-          type="button"
-          onClick={start}
-          aria-disabled={isBusy}
-          className={`${BUTTON} cursor-pointer bg-ink-fill text-white`}
-        >
-          {isBusy ? "Memeriksa..." : config.emulator ? "Masuk sebagai admin percobaan" : "Masuk dengan Google"}
-        </button>
-      )}
-      {problem && (
-        <p role="alert" className="max-w-[26rem] text-[16px] font-semibold text-danger-text">
-          {problem}
-        </p>
-      )}
     </main>
   );
 }

@@ -7,3 +7,6 @@ export { MetricPillCard } from "./MetricPillCard";
 export { PasswordStrengthMeter } from "./PasswordStrengthMeter";
 export { CameraViewfinderOverlay } from "./CameraViewfinderOverlay";
 export { IosInstallBanner } from "./IosInstallBanner";
+export { DashboardStatCard, type DashboardStatCardProps, type StatTone } from "./DashboardStatCard";
+export { ActiveUsersAreaChart, type DailySeriesPoint } from "./ActiveUsersAreaChart";
+export { PlatformDonutChart, type DonutSlice } from "./PlatformDonutChart";

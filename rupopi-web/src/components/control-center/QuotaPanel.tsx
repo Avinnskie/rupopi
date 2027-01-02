@@ -58,7 +58,7 @@ export function QuotaPanel({ quota, onChange }: Readonly<{ quota: Quota; onChang
   };
 
   return (
-    <section aria-label="Kuota peserta" className="rounded-[24px] bg-card px-5 py-6 text-ink-main desk:px-7">
+    <section aria-label="Kuota peserta" className="rounded-[20px] border border-line bg-card px-5 py-5 text-ink-main tab:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[20px] font-bold">
           {used} dari {quota.total} kursi terpakai
